@@ -7,6 +7,7 @@ import time
 import unittest
 from functools import lru_cache
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -111,6 +112,119 @@ class GomokuTests(unittest.TestCase):
                     snapshot = [row[:] for row in board]
                     self.assertEqual(ai.get_move(board, None, 0.1), target)
                     self.assertEqual(board, snapshot)
+
+    def test_k_equals_board_size_immediate_win_and_block(self):
+        n = k = 15
+        win_board = blank(n)
+        win_board[0][:14] = [1] * 14
+        block_board = blank(n)
+        block_board[1][:14] = [2] * 14
+        for config in ("baseline", "tt", "tt_extension"):
+            with self.subTest(config=config, tactic="win"):
+                ai = GomokuAI(1, n, k).configure(config)
+                self.assertEqual(ai.get_move(win_board, None, 0.05), (0, 14))
+            with self.subTest(config=config, tactic="block"):
+                ai = GomokuAI(1, n, k).configure(config)
+                self.assertEqual(ai.get_move(block_board, None, 0.05), (1, 14))
+
+    def test_progressive_neighborhood_r1_and_r2_sets(self):
+        n, k = 7, 4
+        board = blank(n)
+        board[3][3] = 1
+        ai = GomokuAI(1, n, k).configure("B3")
+        position = _Position(ai, board)
+        expected_r1 = {r * n + c for r in range(n) for c in range(n)
+                       if max(abs(r - 3), abs(c - 3)) == 1}
+        expected_r2 = {r * n + c for r in range(n) for c in range(n)
+                       if 1 <= max(abs(r - 3), abs(c - 3)) <= 2}
+        actual_r1 = {cell for cell, count in enumerate(position.neighbors_r1) if count}
+        actual_r2 = {cell for cell, count in enumerate(position.neighbors) if count}
+        saved_r1 = position.neighbors_r1[:]
+        saved_r2 = position.neighbors[:]
+        self.assertEqual(actual_r1, expected_r1)
+        self.assertEqual(actual_r2, expected_r2)
+        self.assertEqual(len(actual_r2 - actual_r1), 16)
+        candidates = ai.generate_candidates(position, 1, expanded=False)
+        inner_order = [i for i, cell in enumerate(candidates) if cell in actual_r1]
+        outer_order = [i for i, cell in enumerate(candidates) if cell in actual_r2 - actual_r1]
+        self.assertTrue(inner_order and outer_order)
+        self.assertLess(max(inner_order), min(outer_order))
+        cell = 0
+        position.put(cell, 2)
+        fresh = _Position(ai, [position.cells[r * n:(r + 1) * n] for r in range(n)])
+        self.assertEqual(position.neighbors_r1, fresh.neighbors_r1)
+        self.assertEqual(position.neighbors, fresh.neighbors)
+        position.undo(cell, 2)
+        self.assertEqual(position.neighbors_r1, saved_r1)
+        self.assertEqual(position.neighbors, saved_r2)
+
+    def test_progressive_neighborhood_keeps_forced_moves_uncapped(self):
+        n = k = 15
+        for player, row in ((1, 0), (2, 1)):
+            board = blank(n)
+            board[row][:14] = [player] * 14
+            ai = GomokuAI(1, n, k).configure("B3")
+            ai.candidate_limit = 1
+            position = _Position(ai, board)
+            target = row, 14
+            candidates = ai.generate_candidates(position, 1, expanded=False)
+            self.assertIn(target[0] * n + target[1], candidates)
+            self.assertGreaterEqual(ai.stats["pn_tier0_candidates"], 1)
+
+    def test_progressive_neighborhood_disabled_aliases_preserve_moves(self):
+        n = k = 15
+        board = blank(n)
+        board[0][:14] = [1] * 14
+        for old, new in (("baseline", "B0"), ("tt", "B1"),
+                         ("tt_extension", "B2")):
+            old_ai = GomokuAI(1, n, k).configure(old)
+            new_ai = GomokuAI(1, n, k).configure(new)
+            self.assertFalse(new_ai.enable_progressive_neighborhood)
+            self.assertEqual(old_ai.generate_candidates(_Position(old_ai, board), 1),
+                             new_ai.generate_candidates(_Position(new_ai, board), 1))
+            self.assertEqual(old_ai.get_move(board, None, 0.05),
+                             new_ai.get_move(board, None, 0.05))
+
+    def test_module_presets_and_independent_switches(self):
+        expected = {
+            "B0": (False, False, False, False),
+            "B1": (True, False, False, False),
+            "B2": (True, True, False, False),
+            "B3": (True, True, True, False),
+            "B4": (True, True, True, True),
+        }
+        for name, flags in expected.items():
+            ai = GomokuAI(1, 9, 5).configure(name)
+            self.assertEqual((ai.enable_tt, ai.enable_threat_extension,
+                              ai.enable_progressive_neighborhood, ai.enable_opening_book), flags)
+        ai = GomokuAI(1, 9, 5).configure("B4")
+        ai.enable_tt = False
+        ai.enable_threat_extension = False
+        ai.enable_progressive_neighborhood = False
+        ai.enable_opening_book = False
+        self.assertEqual((ai.use_tt, ai.use_threat_extension,
+                          ai.enable_progressive_neighborhood, ai.enable_opening_book),
+                         (False, False, False, False))
+
+    def test_progressive_neighborhood_shallow_search_includes_outer_ring(self):
+        class CaptureRoot(GomokuAI):
+            def _search_root(self, position, depth, moves):
+                self.root_moves = list(moves)
+                return moves[0], MATE
+
+        n, k = 7, 4
+        board = blank(n)
+        board[3][3] = 1
+        ai = CaptureRoot(1, n, k).configure("B3")
+        position = _Position(ai, board)
+        initial = ai.generate_candidates(position, 1, expanded=False)
+        ai._deadline = 0.001
+        with patch("gomoku_ai.perf_counter", return_value=0.0):
+            ai._iterative_deepening(position, initial, initial[0])
+        outer = {cell for cell, value in enumerate(position.cells)
+                 if value == 0 and position.neighbors[cell] and not position.neighbors_r1[cell]}
+        self.assertTrue(set(ai.root_moves) & outer)
+        self.assertLessEqual(len(set(ai.root_moves) & outer), 2)
 
     def test_own_win_precedes_block(self):
         board = blank(7)

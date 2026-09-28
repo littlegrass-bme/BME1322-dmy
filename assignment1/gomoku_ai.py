@@ -1,10 +1,13 @@
 """Generalized connect-K AI. The protocol entry points are kept unchanged."""
 
 from time import perf_counter
+from pathlib import Path
 
 NAME = "K-Window AlphaBeta"
 DIRECTIONS = ((0, 1), (1, 0), (1, 1), (1, -1))
 MATE = 1e12
+PN_FULL_R2_MIN_REMAINING_SECONDS = 0.02
+PN_SHALLOW_R2_CANDIDATES = 2
 
 
 class SearchTimeout(Exception):
@@ -16,11 +19,15 @@ class _Position:
 
     def __init__(self, ai, board):
         self.ai = ai
+        if ai.enable_progressive_neighborhood:
+            ai._ensure_progressive_neighborhoods()
         self.cells = [value for row in board for value in row]
         self.empty_count = self.cells.count(0)
         self.counts = [[0, 0, 0] for _ in ai.windows]
         self.wins = [None, {}, {}]  # empty cell -> number of K-1 windows
         self.neighbors = [0] * len(self.cells)
+        self.neighbors_r1 = ([0] * len(self.cells)
+                             if ai.enable_progressive_neighborhood else None)
         self.bits = [0, 0, 0]
         self.window_score = 0.0  # always black minus white
         for cell, player in enumerate(self.cells):
@@ -32,6 +39,9 @@ class _Position:
                     self.counts[wid][player] += 1
                 for near in ai.neighborhoods[cell]:
                     self.neighbors[near] += 1
+                if self.neighbors_r1 is not None:
+                    for near in ai.neighborhoods_r1[cell]:
+                        self.neighbors_r1[near] += 1
         for wid in range(len(ai.windows)):
             if wid % 32 == 0:
                 ai._check_time()
@@ -60,6 +70,9 @@ class _Position:
         self.empty_count -= 1
         for near in self.ai.neighborhoods[cell]:
             self.neighbors[near] += 1
+        if self.neighbors_r1 is not None:
+            for near in self.ai.neighborhoods_r1[cell]:
+                self.neighbors_r1[near] += 1
         for wid in self.ai.cell_windows[cell]:
             self.counts[wid][player] += 1
             self.window_score += self.ai._window_value(self.counts[wid])
@@ -75,6 +88,9 @@ class _Position:
         self.empty_count += 1
         for near in self.ai.neighborhoods[cell]:
             self.neighbors[near] -= 1
+        if self.neighbors_r1 is not None:
+            for near in self.ai.neighborhoods_r1[cell]:
+                self.neighbors_r1[near] -= 1
         for wid in self.ai.cell_windows[cell]:
             self.counts[wid][player] -= 1
             self.window_score += self.ai._window_value(self.counts[wid])
@@ -90,12 +106,17 @@ class GomokuAI:
         self.win_length = win_length
         self.radius = min(2, win_length - 1)
         self.candidate_limit = max(12, 2 * win_length + 4)
+        self.enable_progressive_neighborhood = False
+        self.enable_opening_book = False
+        self.opening_book_path = Path(__file__).resolve().parent / "experiments" / "opening_book_15_5.json.gz"
+        self._opening_book = None
         # Missing-stone powers avoid overflow for large K; terminal is separate.
         self.weights = [0.0] + [100000.0 * 0.25 ** (win_length - count)
                                 for count in range(1, win_length + 1)]
         self.windows = []
         self.cell_windows = [[] for _ in range(board_size * board_size)]
         self.neighborhoods = []
+        self.neighborhoods_r1 = None
         n, k = board_size, win_length
         for r in range(n):
             for c in range(n):
@@ -120,13 +141,71 @@ class GomokuAI:
         self._tt = {}
         self.stats = {}
 
+    def _ensure_progressive_neighborhoods(self):
+        if self.neighborhoods_r1 is not None:
+            return
+        n = self.board_size
+        self.neighborhoods_r1 = [
+            tuple(rr * n + cc
+                  for rr in range(max(0, r - 1), min(n, r + 2))
+                  for cc in range(max(0, c - 1), min(n, c + 2))
+                  if (rr, cc) != (r, c))
+            for r in range(n) for c in range(n)]
+
     def configure(self, name):
         """Experiment switch; the required constructor and get_move stay fixed."""
-        options = {"baseline": (False, False), "tt": (True, False),
-                   "tt_extension": (True, True)}
-        self.use_tt, self.use_threat_extension = options[name]
+        options = {
+            "baseline": (False, False, False, False),
+            "tt": (True, False, False, False),
+            "tt_extension": (True, True, False, False),
+            "B0": (False, False, False, False),
+            "B1": (True, False, False, False),
+            "B2": (True, True, False, False),
+            "B3": (True, True, True, False),
+            "B4": (True, True, True, True),
+        }
+        (self.use_tt, self.use_threat_extension,
+         self.enable_progressive_neighborhood, self.enable_opening_book) = options[name]
         self._tt.clear()
         return self
+
+    @property
+    def enable_tt(self):
+        return self.use_tt
+
+    @enable_tt.setter
+    def enable_tt(self, enabled):
+        self.use_tt = bool(enabled)
+
+    @property
+    def enable_threat_extension(self):
+        """Explicit configuration alias while retaining the original internal name."""
+        return self.use_threat_extension
+
+    @enable_threat_extension.setter
+    def enable_threat_extension(self, enabled):
+        self.use_threat_extension = bool(enabled)
+
+    def _lookup_opening_book(self, board):
+        """Lazy optional import/load; any unavailable or invalid book is a miss."""
+        started = perf_counter()
+        self.stats["book_lookups"] = self.stats.get("book_lookups", 0) + 1
+        try:
+            if self._opening_book is None:
+                try:
+                    from opening_book import OpeningBook
+                except Exception:
+                    return None
+                self._opening_book = OpeningBook(self.opening_book_path)
+            result = self._opening_book.lookup(
+                board, self.player_id, self.board_size, self.win_length)
+            if result is not None:
+                self.stats["book_hits"] = self.stats.get("book_hits", 0) + 1
+                return result[0]
+            return None
+        finally:
+            self.stats["book_lookup_seconds"] = (
+                self.stats.get("book_lookup_seconds", 0.0) + perf_counter() - started)
 
     def check_win(self, board, row, col, player):
         """Four-direction >= K test; an empty/foreign origin never wins."""
@@ -200,8 +279,16 @@ class GomokuAI:
         ranked.sort(reverse=True)
         return [cell for _, cell in ranked]
 
-    def generate_candidates(self, position, player):
+    def generate_candidates(self, position, player, expanded=None):
         """Local moves; every immediate win/block survives the ordinary cap."""
+        if self.enable_progressive_neighborhood:
+            if self.board_size * self.board_size == position.empty_count:
+                return [min(range(len(position.cells)), key=self._center_distance)]
+            if self.stats is None:
+                self.stats = {}
+            if expanded is None:
+                expanded = (self._deadline - perf_counter() >= PN_FULL_R2_MIN_REMAINING_SECONDS)
+            return self._generate_progressive_candidates(position, player, expanded)[0]
         forced = set(position.wins[player]) | set(position.wins[3 - player])
         if position.empty_count == self.board_size * self.board_size:
             return [min(range(len(position.cells)), key=self._center_distance)]
@@ -215,6 +302,55 @@ class GomokuAI:
         regular = [cell for cell in ordered if cell not in forced][:self.candidate_limit]
         kept = forced | set(regular)
         return [cell for cell in ordered if cell in kept]
+
+    def _generate_progressive_candidates(self, position, player, expanded):
+        """Return tier-ordered PN candidates and the emitted per-tier counts."""
+        forced = set(position.wins[player]) | set(position.wins[3 - player])
+        tactical = set(forced)
+        # A move completing a K-2 window creates an immediate one-cell threat.
+        for cell, value in enumerate(position.cells):
+            if value:
+                continue
+            if cell % 32 == 0:
+                self._check_time()
+            for wid in self.cell_windows[cell]:
+                counts = position.counts[wid]
+                if ((counts[player] == self.win_length - 2 and not counts[3 - player])
+                        or (counts[3 - player] == self.win_length - 2 and not counts[player])):
+                    tactical.add(cell)
+                    break
+        tier1, tier2 = [], []
+        for cell, value in enumerate(position.cells):
+            if value or cell in tactical:
+                continue
+            if position.neighbors_r1[cell]:
+                tier1.append(cell)
+            elif position.neighbors[cell]:
+                tier2.append(cell)
+        ordered0 = self.order_moves(position, sorted(tactical), player) if tactical else []
+        ordered1 = self.order_moves(position, tier1, player) if tier1 else []
+        tier1 = ordered1[:self.candidate_limit]
+        if expanded:
+            ordered2 = self.order_moves(position, tier2, player) if tier2 else []
+            tier2 = ordered2[:self.candidate_limit]
+        elif tier2:
+            # Preserve a small outer-ring sample in shallow/low-budget layers
+            # without spending time evaluating every R2 move first.
+            stones = [cell for cell, value in enumerate(position.cells) if value]
+
+            def quick_outer_rank(cell):
+                self._check_time()
+                row, col = divmod(cell, self.board_size)
+                near = min(max(abs(row - sr), abs(col - sc))
+                           for stone in stones
+                           for sr, sc in [divmod(stone, self.board_size)])
+                return near, self._center_distance(cell), cell
+
+            tier2 = sorted(tier2, key=quick_outer_rank)[:PN_SHALLOW_R2_CANDIDATES]
+        self.stats["pn_tier0_candidates"] = self.stats.get("pn_tier0_candidates", 0) + len(ordered0)
+        self.stats["pn_tier1_candidates"] = self.stats.get("pn_tier1_candidates", 0) + len(tier1)
+        self.stats["pn_tier2_candidates"] = self.stats.get("pn_tier2_candidates", 0) + len(tier2)
+        return ordered0 + tier1 + tier2, (len(ordered0), len(tier1), len(tier2)), expanded
 
     def _check_time(self):
         if perf_counter() >= self._deadline:
@@ -314,6 +450,13 @@ class GomokuAI:
         for depth in range(1, min(self.max_depth, position.empty_count) + 1):
             try:
                 self._check_time()
+                if self.enable_progressive_neighborhood:
+                    remaining = self._deadline - perf_counter()
+                    expanded = remaining >= PN_FULL_R2_MIN_REMAINING_SECONDS
+                    moves, _, _ = self._generate_progressive_candidates(position, self.player_id, expanded)
+                    if expanded:
+                        layers = self.stats.setdefault("pn_expanded_layers", [])
+                        layers.append(depth)
                 cell, score = self._search_root(position, depth, moves)
                 self._check_time()
             except SearchTimeout:
@@ -331,7 +474,11 @@ class GomokuAI:
     def get_move(self, board, last_opponent_move, time_limit):
         start = perf_counter()
         self.stats = {"nodes": 0, "cutoffs": 0, "depth": 0, "timed_out": False,
-                      "tt_hits": 0, "tt_stores": 0, "extensions": 0}
+                      "tt_hits": 0, "tt_stores": 0, "extensions": 0,
+                      "book_lookups": 0, "book_hits": 0, "book_lookup_seconds": 0.0}
+        if self.enable_progressive_neighborhood:
+            self.stats.update({"pn_tier0_candidates": 0, "pn_tier1_candidates": 0,
+                               "pn_tier2_candidates": 0, "pn_expanded_layers": []})
         self._tt.clear()  # no cross-turn values or cross-game memory
         # Establish a legal fallback before any window construction or sorting.
         n = self.board_size
@@ -353,6 +500,11 @@ class GomokuAI:
             # A first move needs no search; symmetry permits the central cell.
             if position.empty_count == n * n:
                 return fallback
+            # The book is advisory only: proven immediate tactics always win.
+            if self.enable_opening_book and n * n - position.empty_count <= 6:
+                book_move = self._lookup_opening_book(board)
+                if book_move is not None:
+                    return book_move
             moves = self.generate_candidates(position, self.player_id)
             fallback = divmod(moves[0], n)
             cell = self._iterative_deepening(position, moves, moves[0])

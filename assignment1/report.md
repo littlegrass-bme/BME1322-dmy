@@ -1,12 +1,13 @@
 # 广义五子棋 AI 作业报告
 
-实验日期：2026-09-28。默认配置 N=15、K=5；棋盘和连珠数均由构造参数决定。
+实验日期：2026-09-29。默认配置 N=15、K=5；棋盘和连珠数均由构造参数决定。
 
 ## 1. 完成内容与文件组织
 
 ```text
 assignment1/
-├── gomoku_ai.py           # 可独立加载的统一协议 AI
+├── gomoku_ai.py           # 固定协议 AI，主体及可选搜索模块
+├── opening_book.py        # D4/执棋方归一化的压缩离线开局库
 ├── gomoku_game.py         # 参数化棋局状态、胜负与和棋管理
 ├── main.py                # 人人、人机、机机 CLI
 ├── arena.py               # 课程裁判原样复制
@@ -14,18 +15,24 @@ assignment1/
 ├── requirements.txt       # 仅 Python 标准库
 ├── report.md              # 本报告
 ├── tests/
-│   └── test_gomoku.py      # 21 项回归测试，内部覆盖多组参数和局面
+│   ├── test_gomoku.py      # 通用规则、接口、搜索及 PN 回归测试
+│   └── test_opening_book.py # D4、归一化、命中与 miss 回归测试
 ├── experiments/
 │   ├── benchmark.py        # 可复现实验，固定种子与配置开关
-│   └── results.json        # 逐局、逐步与固定局面的原始实验数据
+│   ├── experiment_suite.py # 正式三模式 N×K 实验 runner
+│   ├── module_ablation.py  # B0–B4 递增模块消融及定向指标
+│   ├── build_opening_book.py # 使用项目自身 B2 搜索离线建库
+│   └── opening_book_15_5.json.gz # 当前 15×15/K=5 开局库
 └── docs/
     ├── interface_baseline.md
     └── test_report.md
 ```
 
-作业强制要求已实现：固定文件名和接口、参数化 N/K、MiniMax + Alpha-Beta、深度截断、评估函数、局部候选、限时合法落子、三种游戏模式和 Markdown 报告。
+**课堂要求：** 固定文件名和接口、参数化 N/K、MiniMax/Negamax、Alpha-Beta、深度截断、评估函数、候选生成、限时合法落子。公开 `GomokuAI.__init__` 与 `get_move` 接口保持不变。
 
-迭代加深、威胁排序、增量状态与双威胁评分用于提升主体算法；额外可比较模块是 TT 和有界 Threat Extension。未引入 MCTS、神经网络、外部模型或网络棋局引擎。
+**已有增强：** Transposition Table（TT）、有限 Threat Extension（TE）、迭代加深、威胁排序、增量状态和双威胁评分。
+
+**本次新增：** 可关闭的 Progressive Neighborhood（PN）与由本项目搜索离线生成的“离线预计算开局库”（Opening Book，OB）。未使用网络棋谱、MCTS、神经网络或外部模型。
 
 ## 2. 运行方式
 
@@ -50,6 +57,13 @@ ai = GomokuAI(player_id, board_size, win_length)
 ai.configure("baseline")      # 完整主体：无 TT、无延伸
 ai.configure("tt")            # 主体 + TT
 ai.configure("tt_extension")  # 主体 + TT + Threat Extension，默认
+ai.configure("B0")             # 同 baseline
+ai.configure("B1")             # 同 tt
+ai.configure("B2")             # 同 tt_extension
+ai.configure("B3")             # B2 + Progressive Neighborhood
+ai.configure("B4")             # B3 + Opening Book
+ai.enable_progressive_neighborhood = False  # PN 可独立关闭
+ai.enable_opening_book = False              # OB 可独立关闭
 ai.max_depth = 4              # 可选的实验深度上限；默认上限 64
 ```
 
@@ -349,7 +363,7 @@ python -B -X utf8 -m unittest discover -s tests -p 'test_*.py' -v
 python gui.py --smoke-test
 ```
 
-49 项回归测试已通过：22 项核心规则/搜索回归，16 项轮次调度与真实 worker 测试，6 项旧批量统计/输出测试，另有 5 项新实验 runner 测试。核心覆盖不同 N/K、所有 N=5..15 合法 K、合法落子、长连、固定接口、输入只读和超短 time_limit。新增覆盖两方 last_move 独立性、15/5 秒模拟时钟、按时完成但延迟轮询、模式切换与待展示落子、重开/关闭隔离、真实搜索取消、剩余预算扣除构造时间及线程启动失败处理。
+63 项回归测试已通过：28 项核心规则/搜索回归、16 项 GUI controller/worker、6 项批量 runner、5 项正式实验 suite、8 项开局库回归。覆盖不同 N/K、合法落子、固定接口、输入只读、超短时限、PN 邻域/强制战术/旧行为兼容、模块独立开关，以及 D4 八变换、逆变换、执棋方与颜色归一化、压缩读写、命中和 miss fallback。
 
 真实 Tk 隐藏窗口 smoke 使用 `after` 与后台线程，完成一局 Random 对战，实际经历 Step 暂停、Watch 至少 2 秒间隔、Real-time 继续，并验证黑白各一个标记及关闭。没有使用自动鼠标点击测试。另在真实 15×15 AI 搜索过程中检查了窗口响应与关闭取消。
 
@@ -400,4 +414,31 @@ python experiments/experiment_suite.py random --games 100 --time-limit 5 --seed 
 
 ```powershell
 python experiments/experiment_suite.py head-to-head --board 15 --win 15 --time-limit 5 --seed 20260928 --output-dir experiments/experiment_results
+```
+
+### 9.7 15×15/K=15 异常核查与新增模块 smoke
+
+先核查了已有 `experiments/board15_k15_smoke/results.json`。K=N=15 时，胜利窗口共有 32 个（15 横、15 竖、2 条长对角线）；没有发现窗口生成、即时胜/挡、协议非法着法或异常退出的实现 bug。原数据中 Baseline 为 10胜/0和/0负，TT 为9胜/1和/0负，TT+Extension 为0胜/10和/0负；因此 Extension 的“0胜”全部是和棋，不能描述成10败。该轮每步预算仅0.05秒，实际内部搜索预算约0.0425秒。TT+Extension 平均完成深度1.862、339节点，1125次调用中1085次未能完成下一迭代层；Baseline 平均深度1.171、169节点。这支持“有限预算下 TE 增加搜索工作，且 K=N 更容易进入满盘平局”的解释，但10局 smoke 不能证明战略原因，也不足以评价正式强度。保留原结果，没有按结果改算法或数据。
+
+本次增加的配置链为 B0（Baseline）→B1（+TT）→B2（+Threat Extension）→B3（+Progressive Neighborhood）→B4（+Opening Book）。TT、TE、PN、OB 均可独立关闭；`configure("B0"…"B4")` 提供规定的递增消融组。老师要求的公开构造器和 `get_move` 签名没有改变。
+
+PN 固定 R1/R2 的 Chebyshev 邻域分别为1/2。Tier0 保留立即胜、必须挡和形成 K−1 单空威胁的着法，不受普通候选上限影响；Tier1 为 R1；Tier2 为 R2−R1。每层迭代加深开始时，剩余预算至少20ms则评估并纳入常规 R2 候选；预算较紧时，仍将按距离/中心快速排序的前2个外圈候选放进浅层，避免第一圈单独搜索至深层。默认 PN 关闭。
+
+OB 是标准库 JSON.gz，当前 15×15/K=5 文件包含21个状态、308字节。builder 以 B2 的 AlphaBeta/Negamax 搜索生成每个非首手 best move；第一手按规则固定中心。每个状态最多六子，只收中心附近的5×5局部。canonical key 包含 N、K 和相对当前行动方重标号后的25格局面；八种 D4 坐标变换取字典序最小 key，best move 同步变换存储，lookup 通过所选变换的逆变换还原。偶数棋盘使用几何中心对称的局部方块。即时胜/挡检查先于书查询；缺书、坏书、越界局面或 miss 均继续正常搜索。默认 OB 关闭。
+
+使用本次实验脚本运行递增消融（输出 JSON 与 Markdown）：
+
+```powershell
+python experiments/module_ablation.py --boards 5 15 --wins 3 5 --games 2 --time-limit 0.05 --seed 20260929 --output experiments/ablation_smoke/results.json
+python experiments/build_opening_book.py --board-size 15 --win-length 5 --max-plies 6 --output experiments/opening_book_15_5.json.gz
+```
+
+本次 0.05秒、每配置每合法组合2局的 B0–B4 smoke 共40局，均无失败；所有配置在四个小型组合中均未输，`N=5,K=5` 的 B2 为1胜1和，其余为2胜。样本过小，仅用于检查链路。PN 定向局面中 baseline 候选数为12，PN浅层为18（Tier0/1/2=8/8/2），两者本次返回同一着法，深度均为1。TE horizon 测试触发一次延伸，延伸值与静态估值不同。固定深度 TT 测试中冷启动 B0/B1 都是329节点且得分相同；同一 B1 局面重搜为1节点、命中1次缓存，说明此固定局面只观察到复用收益，没有观察到冷启动剪枝收益。
+
+OB 定向查询命中，返回合法着法，单次 lookup 约0.000087秒；状态文件21条/308字节。B4 对 Random 的 15×5 smoke 中为0/6命中，因为随机回复多数不在该开局库已覆盖的位置；不能据此宣称开局耗时已降低。该组所有 B4 与其他模式结果详见 `experiments/ablation_smoke/summary.md` 和 `results.json`。实际 5秒时限的 15×15/K=15 B3、B4 搜索分别用时4.25秒，合法返回、输入棋盘不变；B3/B4均完成深度4后安全结束迭代。
+
+本轮未运行 B0–B4 正式胜率实验，也未运行正式三配置 N×K 的100局网格或正式 15×15/K=15 每模式100局。旧 15×15/K=15 数据继续仅作为 smoke。完整测试命令：
+
+```powershell
+python -B -X utf8 -m unittest discover -s tests -v
 ```
