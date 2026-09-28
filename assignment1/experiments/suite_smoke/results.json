@@ -1,0 +1,2347 @@
+{
+  "schema_version": 1,
+  "metadata": {
+    "python": "3.13.9",
+    "random_seed": 20260929,
+    "last_writer": "head-to-head",
+    "merge_policy": "subcommand sections are replaced independently"
+  },
+  "random": {
+    "seed": 20260929,
+    "boards": [
+      5
+    ],
+    "wins": [
+      3
+    ],
+    "games_per_pair": 4,
+    "time_limit": 0.05,
+    "pairs": {
+      "baseline": {
+        "5x3": {
+          "N": 5,
+          "K": 3,
+          "config": "baseline",
+          "status": "completed",
+          "requested_games": 4,
+          "games_count": 4,
+          "wins": 4,
+          "draws": 0,
+          "losses": 0,
+          "win_rate": 1.0,
+          "mean_move_time": 0.0035152533285630247,
+          "max_move_time": 0.02099279995309189,
+          "mean_depth": 0.8666666666666667,
+          "mean_nodes": 42.2,
+          "total_plies": 28,
+          "mean_plies": 7,
+          "failures": 0,
+          "games": [
+            {
+              "N": 5,
+              "K": 3,
+              "seed": 20260929,
+              "time_limit": 0.05,
+              "black": "baseline",
+              "white": "random",
+              "winner": 1,
+              "plies": 5,
+              "failure": null,
+              "moves": [
+                {
+                  "player": 1,
+                  "config": "baseline",
+                  "move": [
+                    2,
+                    2
+                  ],
+                  "elapsed": 0.0006447999621741474,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 9.789998875930905e-05
+                  },
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "random",
+                  "move": [
+                    2,
+                    3
+                  ],
+                  "elapsed": 0.00019949994748458266,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "baseline",
+                  "move": [
+                    1,
+                    2
+                  ],
+                  "elapsed": 0.0008806000114418566,
+                  "stats": {
+                    "nodes": 12,
+                    "cutoffs": 0,
+                    "depth": 1,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "score": 999999999997.0,
+                    "elapsed": 0.0007162999827414751
+                  },
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "random",
+                  "move": [
+                    3,
+                    4
+                  ],
+                  "elapsed": 0.00013880000915378332,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "baseline",
+                  "move": [
+                    0,
+                    2
+                  ],
+                  "elapsed": 0.00025509996339678764,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 6.59999786876142e-05
+                  },
+                  "error": null
+                }
+              ],
+              "colors": {
+                "black": "baseline",
+                "white": "random"
+              }
+            },
+            {
+              "N": 5,
+              "K": 3,
+              "seed": 20260930,
+              "time_limit": 0.05,
+              "black": "random",
+              "white": "baseline",
+              "winner": 2,
+              "plies": 12,
+              "failure": null,
+              "moves": [
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    2,
+                    4
+                  ],
+                  "elapsed": 0.00013100000796839595,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "baseline",
+                  "move": [
+                    1,
+                    4
+                  ],
+                  "elapsed": 0.02099279995309189,
+                  "stats": {
+                    "nodes": 265,
+                    "cutoffs": 63,
+                    "depth": 4,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "score": -999999999994.0,
+                    "elapsed": 0.020784599997568876
+                  },
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    2,
+                    3
+                  ],
+                  "elapsed": 0.00018550001550465822,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "baseline",
+                  "move": [
+                    2,
+                    2
+                  ],
+                  "elapsed": 0.00011750002158805728,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 2.889998722821474e-05
+                  },
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    4,
+                    4
+                  ],
+                  "elapsed": 7.750000804662704e-05,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "baseline",
+                  "move": [
+                    3,
+                    4
+                  ],
+                  "elapsed": 9.699998190626502e-05,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 2.4300010409206152e-05
+                  },
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    1,
+                    2
+                  ],
+                  "elapsed": 7.510004797950387e-05,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "baseline",
+                  "move": [
+                    0,
+                    1
+                  ],
+                  "elapsed": 0.0001105000264942646,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 2.400000812485814e-05
+                  },
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    3,
+                    0
+                  ],
+                  "elapsed": 7.160002132877707e-05,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "baseline",
+                  "move": [
+                    2,
+                    1
+                  ],
+                  "elapsed": 9.709998266771436e-05,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 2.4500011932104826e-05
+                  },
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    3,
+                    3
+                  ],
+                  "elapsed": 6.890000076964498e-05,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "baseline",
+                  "move": [
+                    1,
+                    1
+                  ],
+                  "elapsed": 9.620003402233124e-05,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 2.7200032491236925e-05
+                  },
+                  "error": null
+                }
+              ],
+              "colors": {
+                "black": "random",
+                "white": "baseline"
+              }
+            },
+            {
+              "N": 5,
+              "K": 3,
+              "seed": 20260931,
+              "time_limit": 0.05,
+              "black": "baseline",
+              "white": "random",
+              "winner": 1,
+              "plies": 5,
+              "failure": null,
+              "moves": [
+                {
+                  "player": 1,
+                  "config": "baseline",
+                  "move": [
+                    2,
+                    2
+                  ],
+                  "elapsed": 0.00012660003267228603,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 2.4499953724443913e-05
+                  },
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "random",
+                  "move": [
+                    0,
+                    4
+                  ],
+                  "elapsed": 0.00010229996405541897,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "baseline",
+                  "move": [
+                    1,
+                    2
+                  ],
+                  "elapsed": 0.0006424000021070242,
+                  "stats": {
+                    "nodes": 12,
+                    "cutoffs": 0,
+                    "depth": 1,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "score": 999999999997.0,
+                    "elapsed": 0.0005543999723158777
+                  },
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "random",
+                  "move": [
+                    1,
+                    1
+                  ],
+                  "elapsed": 0.00010190001921728253,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "baseline",
+                  "move": [
+                    0,
+                    2
+                  ],
+                  "elapsed": 0.00014779996126890182,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 3.360002301633358e-05
+                  },
+                  "error": null
+                }
+              ],
+              "colors": {
+                "black": "baseline",
+                "white": "random"
+              }
+            },
+            {
+              "N": 5,
+              "K": 3,
+              "seed": 20260932,
+              "time_limit": 0.05,
+              "black": "random",
+              "white": "baseline",
+              "winner": 2,
+              "plies": 6,
+              "failure": null,
+              "moves": [
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    1,
+                    4
+                  ],
+                  "elapsed": 0.00029779999749735,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "baseline",
+                  "move": [
+                    2,
+                    4
+                  ],
+                  "elapsed": 0.020588000013958663,
+                  "stats": {
+                    "nodes": 209,
+                    "cutoffs": 58,
+                    "depth": 4,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "score": -999999999994.0,
+                    "elapsed": 0.02043150004465133
+                  },
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    3,
+                    0
+                  ],
+                  "elapsed": 0.00020589999621734023,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "baseline",
+                  "move": [
+                    1,
+                    3
+                  ],
+                  "elapsed": 0.007729900011327118,
+                  "stats": {
+                    "nodes": 135,
+                    "cutoffs": 20,
+                    "depth": 3,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "score": 999999999995.0,
+                    "elapsed": 0.0075792999705299735
+                  },
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    0,
+                    1
+                  ],
+                  "elapsed": 0.00017259997548535466,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "baseline",
+                  "move": [
+                    0,
+                    2
+                  ],
+                  "elapsed": 0.00020249997032806277,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 4.4199987314641476e-05
+                  },
+                  "error": null
+                }
+              ],
+              "colors": {
+                "black": "random",
+                "white": "baseline"
+              }
+            }
+          ]
+        }
+      },
+      "tt": {
+        "5x3": {
+          "N": 5,
+          "K": 3,
+          "config": "tt",
+          "status": "completed",
+          "requested_games": 4,
+          "games_count": 4,
+          "wins": 4,
+          "draws": 0,
+          "losses": 0,
+          "win_rate": 1.0,
+          "mean_move_time": 0.0036565714274599615,
+          "max_move_time": 0.020529599976725876,
+          "mean_depth": 1,
+          "mean_nodes": 44.142857142857146,
+          "total_plies": 26,
+          "mean_plies": 6.5,
+          "failures": 0,
+          "games": [
+            {
+              "N": 5,
+              "K": 3,
+              "seed": 20260933,
+              "time_limit": 0.05,
+              "black": "tt",
+              "white": "random",
+              "winner": 1,
+              "plies": 5,
+              "failure": null,
+              "moves": [
+                {
+                  "player": 1,
+                  "config": "tt",
+                  "move": [
+                    2,
+                    2
+                  ],
+                  "elapsed": 0.00017359998309984803,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 2.2899999748915434e-05
+                  },
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "random",
+                  "move": [
+                    0,
+                    2
+                  ],
+                  "elapsed": 0.00010170001769438386,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "tt",
+                  "move": [
+                    1,
+                    1
+                  ],
+                  "elapsed": 0.0006553999846801162,
+                  "stats": {
+                    "nodes": 12,
+                    "cutoffs": 0,
+                    "depth": 1,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "score": 999999999997.0,
+                    "elapsed": 0.0005722999921999872
+                  },
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "random",
+                  "move": [
+                    2,
+                    4
+                  ],
+                  "elapsed": 0.000145800004247576,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "tt",
+                  "move": [
+                    0,
+                    0
+                  ],
+                  "elapsed": 0.00013319996651262045,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 2.7999980375170708e-05
+                  },
+                  "error": null
+                }
+              ],
+              "colors": {
+                "black": "tt",
+                "white": "random"
+              }
+            },
+            {
+              "N": 5,
+              "K": 3,
+              "seed": 20260934,
+              "time_limit": 0.05,
+              "black": "random",
+              "white": "tt",
+              "winner": 2,
+              "plies": 10,
+              "failure": null,
+              "moves": [
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    0,
+                    2
+                  ],
+                  "elapsed": 0.00013370002852752805,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "tt",
+                  "move": [
+                    0,
+                    1
+                  ],
+                  "elapsed": 0.020081199996639043,
+                  "stats": {
+                    "nodes": 247,
+                    "cutoffs": 55,
+                    "depth": 4,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 83,
+                    "extensions": 0,
+                    "score": -999999999994.0,
+                    "elapsed": 0.019907500012777746
+                  },
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    1,
+                    1
+                  ],
+                  "elapsed": 0.0001604999997653067,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "tt",
+                  "move": [
+                    2,
+                    0
+                  ],
+                  "elapsed": 0.00010980002116411924,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 2.7900037821382284e-05
+                  },
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    0,
+                    4
+                  ],
+                  "elapsed": 7.509998977184296e-05,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "tt",
+                  "move": [
+                    0,
+                    3
+                  ],
+                  "elapsed": 9.079999290406704e-05,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 2.1899992134422064e-05
+                  },
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    3,
+                    2
+                  ],
+                  "elapsed": 6.849999772384763e-05,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "tt",
+                  "move": [
+                    1,
+                    2
+                  ],
+                  "elapsed": 0.0005665000062435865,
+                  "stats": {
+                    "nodes": 12,
+                    "cutoffs": 0,
+                    "depth": 1,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "score": 999999999997.0,
+                    "elapsed": 0.0004935999750159681
+                  },
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    1,
+                    4
+                  ],
+                  "elapsed": 7.419998291879892e-05,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "tt",
+                  "move": [
+                    2,
+                    1
+                  ],
+                  "elapsed": 0.00012640003114938736,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 2.9999995604157448e-05
+                  },
+                  "error": null
+                }
+              ],
+              "colors": {
+                "black": "random",
+                "white": "tt"
+              }
+            },
+            {
+              "N": 5,
+              "K": 3,
+              "seed": 20260935,
+              "time_limit": 0.05,
+              "black": "tt",
+              "white": "random",
+              "winner": 1,
+              "plies": 5,
+              "failure": null,
+              "moves": [
+                {
+                  "player": 1,
+                  "config": "tt",
+                  "move": [
+                    2,
+                    2
+                  ],
+                  "elapsed": 0.00012020004214718938,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 1.9600032828748226e-05
+                  },
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "random",
+                  "move": [
+                    3,
+                    0
+                  ],
+                  "elapsed": 8.159998105838895e-05,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "tt",
+                  "move": [
+                    1,
+                    2
+                  ],
+                  "elapsed": 0.0006144000217318535,
+                  "stats": {
+                    "nodes": 12,
+                    "cutoffs": 0,
+                    "depth": 1,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "score": 999999999997.0,
+                    "elapsed": 0.000542099995072931
+                  },
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "random",
+                  "move": [
+                    0,
+                    1
+                  ],
+                  "elapsed": 7.309997454285622e-05,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "tt",
+                  "move": [
+                    0,
+                    2
+                  ],
+                  "elapsed": 9.109999518841505e-05,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 2.459995448589325e-05
+                  },
+                  "error": null
+                }
+              ],
+              "colors": {
+                "black": "tt",
+                "white": "random"
+              }
+            },
+            {
+              "N": 5,
+              "K": 3,
+              "seed": 20260936,
+              "time_limit": 0.05,
+              "black": "random",
+              "white": "tt",
+              "winner": 2,
+              "plies": 6,
+              "failure": null,
+              "moves": [
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    4,
+                    2
+                  ],
+                  "elapsed": 0.00010330002987757325,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "tt",
+                  "move": [
+                    4,
+                    1
+                  ],
+                  "elapsed": 0.020529599976725876,
+                  "stats": {
+                    "nodes": 247,
+                    "cutoffs": 55,
+                    "depth": 4,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 83,
+                    "extensions": 0,
+                    "score": -999999999994.0,
+                    "elapsed": 0.020298700022976846
+                  },
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    0,
+                    4
+                  ],
+                  "elapsed": 0.00019299995619803667,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "tt",
+                  "move": [
+                    3,
+                    2
+                  ],
+                  "elapsed": 0.007789099996443838,
+                  "stats": {
+                    "nodes": 88,
+                    "cutoffs": 22,
+                    "depth": 3,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 30,
+                    "extensions": 0,
+                    "score": 999999999995.0,
+                    "elapsed": 0.007658099988475442
+                  },
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    1,
+                    2
+                  ],
+                  "elapsed": 0.00012969999806955457,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "tt",
+                  "move": [
+                    2,
+                    3
+                  ],
+                  "elapsed": 0.00011069996980950236,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 2.540001878514886e-05
+                  },
+                  "error": null
+                }
+              ],
+              "colors": {
+                "black": "random",
+                "white": "tt"
+              }
+            }
+          ]
+        }
+      },
+      "tt_extension": {
+        "5x3": {
+          "N": 5,
+          "K": 3,
+          "config": "tt_extension",
+          "status": "completed",
+          "requested_games": 4,
+          "games_count": 4,
+          "wins": 4,
+          "draws": 0,
+          "losses": 0,
+          "win_rate": 1.0,
+          "mean_move_time": 0.0019963750043340647,
+          "max_move_time": 0.012867000012192875,
+          "mean_depth": 0.75,
+          "mean_nodes": 31.666666666666668,
+          "total_plies": 22,
+          "mean_plies": 5.5,
+          "failures": 0,
+          "games": [
+            {
+              "N": 5,
+              "K": 3,
+              "seed": 20260937,
+              "time_limit": 0.05,
+              "black": "tt_extension",
+              "white": "random",
+              "winner": 1,
+              "plies": 5,
+              "failure": null,
+              "moves": [
+                {
+                  "player": 1,
+                  "config": "tt_extension",
+                  "move": [
+                    2,
+                    2
+                  ],
+                  "elapsed": 0.000159399991389364,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 2.269999822601676e-05
+                  },
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "random",
+                  "move": [
+                    4,
+                    2
+                  ],
+                  "elapsed": 0.00013180001405999064,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "tt_extension",
+                  "move": [
+                    3,
+                    1
+                  ],
+                  "elapsed": 0.0007076000329107046,
+                  "stats": {
+                    "nodes": 17,
+                    "cutoffs": 5,
+                    "depth": 1,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 5,
+                    "extensions": 5,
+                    "score": 999999999997.0,
+                    "elapsed": 0.0006040000007487833
+                  },
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "random",
+                  "move": [
+                    2,
+                    1
+                  ],
+                  "elapsed": 0.00010409997776150703,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "tt_extension",
+                  "move": [
+                    1,
+                    3
+                  ],
+                  "elapsed": 0.00013020000187680125,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 2.9099988751113415e-05
+                  },
+                  "error": null
+                }
+              ],
+              "colors": {
+                "black": "tt_extension",
+                "white": "random"
+              }
+            },
+            {
+              "N": 5,
+              "K": 3,
+              "seed": 20260938,
+              "time_limit": 0.05,
+              "black": "random",
+              "white": "tt_extension",
+              "winner": 2,
+              "plies": 6,
+              "failure": null,
+              "moves": [
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    4,
+                    3
+                  ],
+                  "elapsed": 8.220004383474588e-05,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "tt_extension",
+                  "move": [
+                    4,
+                    2
+                  ],
+                  "elapsed": 0.012867000012192875,
+                  "stats": {
+                    "nodes": 222,
+                    "cutoffs": 63,
+                    "depth": 3,
+                    "timed_out": false,
+                    "tt_hits": 1,
+                    "tt_stores": 96,
+                    "extensions": 56,
+                    "score": -999999999994.0,
+                    "elapsed": 0.012720600003376603
+                  },
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    2,
+                    4
+                  ],
+                  "elapsed": 0.0001680999994277954,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "tt_extension",
+                  "move": [
+                    2,
+                    2
+                  ],
+                  "elapsed": 0.00314539996907115,
+                  "stats": {
+                    "nodes": 62,
+                    "cutoffs": 20,
+                    "depth": 2,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 27,
+                    "extensions": 15,
+                    "score": 999999999995.0,
+                    "elapsed": 0.0030242999782785773
+                  },
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    0,
+                    2
+                  ],
+                  "elapsed": 0.0002785999677143991,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "tt_extension",
+                  "move": [
+                    3,
+                    2
+                  ],
+                  "elapsed": 0.00014940003165975213,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 3.060000017285347e-05
+                  },
+                  "error": null
+                }
+              ],
+              "colors": {
+                "black": "random",
+                "white": "tt_extension"
+              }
+            },
+            {
+              "N": 5,
+              "K": 3,
+              "seed": 20260939,
+              "time_limit": 0.05,
+              "black": "tt_extension",
+              "white": "random",
+              "winner": 1,
+              "plies": 5,
+              "failure": null,
+              "moves": [
+                {
+                  "player": 1,
+                  "config": "tt_extension",
+                  "move": [
+                    2,
+                    2
+                  ],
+                  "elapsed": 0.00011080002877861261,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 1.810002140700817e-05
+                  },
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "random",
+                  "move": [
+                    3,
+                    3
+                  ],
+                  "elapsed": 0.00010070001007989049,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "tt_extension",
+                  "move": [
+                    2,
+                    3
+                  ],
+                  "elapsed": 0.0007260999991558492,
+                  "stats": {
+                    "nodes": 18,
+                    "cutoffs": 6,
+                    "depth": 1,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 6,
+                    "extensions": 6,
+                    "score": 999999999997.0,
+                    "elapsed": 0.0006128999521024525
+                  },
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "random",
+                  "move": [
+                    3,
+                    0
+                  ],
+                  "elapsed": 0.00012149999383836985,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "tt_extension",
+                  "move": [
+                    2,
+                    1
+                  ],
+                  "elapsed": 0.00011119997361674905,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 3.1100003980100155e-05
+                  },
+                  "error": null
+                }
+              ],
+              "colors": {
+                "black": "tt_extension",
+                "white": "random"
+              }
+            },
+            {
+              "N": 5,
+              "K": 3,
+              "seed": 20260940,
+              "time_limit": 0.05,
+              "black": "random",
+              "white": "tt_extension",
+              "winner": 2,
+              "plies": 6,
+              "failure": null,
+              "moves": [
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    3,
+                    2
+                  ],
+                  "elapsed": 8.019997039809823e-05,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "tt_extension",
+                  "move": [
+                    2,
+                    2
+                  ],
+                  "elapsed": 0.00551460002316162,
+                  "stats": {
+                    "nodes": 61,
+                    "cutoffs": 19,
+                    "depth": 2,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 22,
+                    "extensions": 10,
+                    "score": -999999999996.0,
+                    "elapsed": 0.005400900030508637
+                  },
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    3,
+                    3
+                  ],
+                  "elapsed": 0.00018400000408291817,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "tt_extension",
+                  "move": [
+                    3,
+                    1
+                  ],
+                  "elapsed": 0.0002163999597541988,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 3.2699957955628633e-05
+                  },
+                  "error": null
+                },
+                {
+                  "player": 1,
+                  "config": "random",
+                  "move": [
+                    3,
+                    0
+                  ],
+                  "elapsed": 0.00010659999679774046,
+                  "stats": {},
+                  "error": null
+                },
+                {
+                  "player": 2,
+                  "config": "tt_extension",
+                  "move": [
+                    1,
+                    3
+                  ],
+                  "elapsed": 0.00011840002844110131,
+                  "stats": {
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "depth": 0,
+                    "timed_out": false,
+                    "tt_hits": 0,
+                    "tt_stores": 0,
+                    "extensions": 0,
+                    "elapsed": 2.7800037059932947e-05
+                  },
+                  "error": null
+                }
+              ],
+              "colors": {
+                "black": "random",
+                "white": "tt_extension"
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "head_to_head": {
+    "5x3": {
+      "N": 5,
+      "K": 3,
+      "seed": 20260939,
+      "time_limit": 0.05,
+      "games": [
+        {
+          "N": 5,
+          "K": 3,
+          "seed": 20260940,
+          "time_limit": 0.05,
+          "black": "baseline",
+          "white": "tt",
+          "winner": 1,
+          "plies": 5,
+          "failure": null,
+          "moves": [
+            {
+              "player": 1,
+              "config": "baseline",
+              "move": [
+                2,
+                2
+              ],
+              "elapsed": 0.0005129999481141567,
+              "stats": {
+                "nodes": 0,
+                "cutoffs": 0,
+                "depth": 0,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "elapsed": 2.9799994081258774e-05
+              },
+              "error": null
+            },
+            {
+              "player": 2,
+              "config": "tt",
+              "move": [
+                1,
+                2
+              ],
+              "elapsed": 0.007320399978198111,
+              "stats": {
+                "nodes": 47,
+                "cutoffs": 11,
+                "depth": 2,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 12,
+                "extensions": 0,
+                "score": -999999999996.0,
+                "elapsed": 0.007156800013035536
+              },
+              "error": null
+            },
+            {
+              "player": 1,
+              "config": "baseline",
+              "move": [
+                2,
+                1
+              ],
+              "elapsed": 0.0006912000244483352,
+              "stats": {
+                "nodes": 12,
+                "cutoffs": 0,
+                "depth": 1,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "score": 999999999997.0,
+                "elapsed": 0.000533199985511601
+              },
+              "error": null
+            },
+            {
+              "player": 2,
+              "config": "tt",
+              "move": [
+                2,
+                0
+              ],
+              "elapsed": 0.00013810000382363796,
+              "stats": {
+                "nodes": 0,
+                "cutoffs": 0,
+                "depth": 0,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "elapsed": 3.200001083314419e-05
+              },
+              "error": null
+            },
+            {
+              "player": 1,
+              "config": "baseline",
+              "move": [
+                2,
+                3
+              ],
+              "elapsed": 0.00011889997404068708,
+              "stats": {
+                "nodes": 0,
+                "cutoffs": 0,
+                "depth": 0,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "elapsed": 2.370000584051013e-05
+              },
+              "error": null
+            }
+          ],
+          "colors": {
+            "black": "baseline",
+            "white": "tt"
+          },
+          "black_timing": {
+            "move_count": 3,
+            "total_move_time": 0.001323099946603179,
+            "mean_move_time": 0.000441033315534393,
+            "mean_depth": 0.3333333333333333,
+            "mean_nodes": 4
+          },
+          "white_timing": {
+            "move_count": 2,
+            "total_move_time": 0.007458499982021749,
+            "mean_move_time": 0.0037292499910108745,
+            "mean_depth": 1,
+            "mean_nodes": 23.5
+          },
+          "outcome": "Black win"
+        },
+        {
+          "N": 5,
+          "K": 3,
+          "seed": 20260941,
+          "time_limit": 0.05,
+          "black": "baseline",
+          "white": "tt_extension",
+          "winner": 1,
+          "plies": 5,
+          "failure": null,
+          "moves": [
+            {
+              "player": 1,
+              "config": "baseline",
+              "move": [
+                2,
+                2
+              ],
+              "elapsed": 0.00010890001431107521,
+              "stats": {
+                "nodes": 0,
+                "cutoffs": 0,
+                "depth": 0,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "elapsed": 1.9400031305849552e-05
+              },
+              "error": null
+            },
+            {
+              "player": 2,
+              "config": "tt_extension",
+              "move": [
+                1,
+                2
+              ],
+              "elapsed": 0.0056650000042282045,
+              "stats": {
+                "nodes": 53,
+                "cutoffs": 17,
+                "depth": 2,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 18,
+                "extensions": 6,
+                "score": -999999999996.0,
+                "elapsed": 0.00558270001783967
+              },
+              "error": null
+            },
+            {
+              "player": 1,
+              "config": "baseline",
+              "move": [
+                2,
+                1
+              ],
+              "elapsed": 0.0006111999973654747,
+              "stats": {
+                "nodes": 12,
+                "cutoffs": 0,
+                "depth": 1,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "score": 999999999997.0,
+                "elapsed": 0.0005255000432953238
+              },
+              "error": null
+            },
+            {
+              "player": 2,
+              "config": "tt_extension",
+              "move": [
+                2,
+                0
+              ],
+              "elapsed": 9.960000170394778e-05,
+              "stats": {
+                "nodes": 0,
+                "cutoffs": 0,
+                "depth": 0,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "elapsed": 2.4499953724443913e-05
+              },
+              "error": null
+            },
+            {
+              "player": 1,
+              "config": "baseline",
+              "move": [
+                2,
+                3
+              ],
+              "elapsed": 0.00011139997513964772,
+              "stats": {
+                "nodes": 0,
+                "cutoffs": 0,
+                "depth": 0,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "elapsed": 2.2499996703118086e-05
+              },
+              "error": null
+            }
+          ],
+          "colors": {
+            "black": "baseline",
+            "white": "tt_extension"
+          },
+          "black_timing": {
+            "move_count": 3,
+            "total_move_time": 0.0008314999868161976,
+            "mean_move_time": 0.0002771666622720659,
+            "mean_depth": 0.3333333333333333,
+            "mean_nodes": 4
+          },
+          "white_timing": {
+            "move_count": 2,
+            "total_move_time": 0.005764600005932152,
+            "mean_move_time": 0.002882300002966076,
+            "mean_depth": 1,
+            "mean_nodes": 26.5
+          },
+          "outcome": "Black win"
+        },
+        {
+          "N": 5,
+          "K": 3,
+          "seed": 20260942,
+          "time_limit": 0.05,
+          "black": "tt",
+          "white": "baseline",
+          "winner": 1,
+          "plies": 5,
+          "failure": null,
+          "moves": [
+            {
+              "player": 1,
+              "config": "tt",
+              "move": [
+                2,
+                2
+              ],
+              "elapsed": 0.00010090001160278916,
+              "stats": {
+                "nodes": 0,
+                "cutoffs": 0,
+                "depth": 0,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "elapsed": 1.8799968529492617e-05
+              },
+              "error": null
+            },
+            {
+              "player": 2,
+              "config": "baseline",
+              "move": [
+                1,
+                2
+              ],
+              "elapsed": 0.006891599972732365,
+              "stats": {
+                "nodes": 47,
+                "cutoffs": 11,
+                "depth": 2,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "score": -999999999996.0,
+                "elapsed": 0.006773800007067621
+              },
+              "error": null
+            },
+            {
+              "player": 1,
+              "config": "tt",
+              "move": [
+                2,
+                1
+              ],
+              "elapsed": 0.0006849000346846879,
+              "stats": {
+                "nodes": 12,
+                "cutoffs": 0,
+                "depth": 1,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "score": 999999999997.0,
+                "elapsed": 0.0005400000372901559
+              },
+              "error": null
+            },
+            {
+              "player": 2,
+              "config": "baseline",
+              "move": [
+                2,
+                0
+              ],
+              "elapsed": 0.00011750002158805728,
+              "stats": {
+                "nodes": 0,
+                "cutoffs": 0,
+                "depth": 0,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "elapsed": 2.4200009647756815e-05
+              },
+              "error": null
+            },
+            {
+              "player": 1,
+              "config": "tt",
+              "move": [
+                2,
+                3
+              ],
+              "elapsed": 9.210000280290842e-05,
+              "stats": {
+                "nodes": 0,
+                "cutoffs": 0,
+                "depth": 0,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "elapsed": 2.2299995180219412e-05
+              },
+              "error": null
+            }
+          ],
+          "colors": {
+            "black": "tt",
+            "white": "baseline"
+          },
+          "black_timing": {
+            "move_count": 3,
+            "total_move_time": 0.0008779000490903854,
+            "mean_move_time": 0.00029263334969679516,
+            "mean_depth": 0.3333333333333333,
+            "mean_nodes": 4
+          },
+          "white_timing": {
+            "move_count": 2,
+            "total_move_time": 0.007009099994320422,
+            "mean_move_time": 0.003504549997160211,
+            "mean_depth": 1,
+            "mean_nodes": 23.5
+          },
+          "outcome": "Black win"
+        },
+        {
+          "N": 5,
+          "K": 3,
+          "seed": 20260944,
+          "time_limit": 0.05,
+          "black": "tt",
+          "white": "tt_extension",
+          "winner": 1,
+          "plies": 5,
+          "failure": null,
+          "moves": [
+            {
+              "player": 1,
+              "config": "tt",
+              "move": [
+                2,
+                2
+              ],
+              "elapsed": 0.00011049996828660369,
+              "stats": {
+                "nodes": 0,
+                "cutoffs": 0,
+                "depth": 0,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "elapsed": 2.0300038158893585e-05
+              },
+              "error": null
+            },
+            {
+              "player": 2,
+              "config": "tt_extension",
+              "move": [
+                1,
+                2
+              ],
+              "elapsed": 0.005705400020815432,
+              "stats": {
+                "nodes": 53,
+                "cutoffs": 17,
+                "depth": 2,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 18,
+                "extensions": 6,
+                "score": -999999999996.0,
+                "elapsed": 0.005593599984422326
+              },
+              "error": null
+            },
+            {
+              "player": 1,
+              "config": "tt",
+              "move": [
+                2,
+                1
+              ],
+              "elapsed": 0.000650899950414896,
+              "stats": {
+                "nodes": 12,
+                "cutoffs": 0,
+                "depth": 1,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "score": 999999999997.0,
+                "elapsed": 0.000522000016644597
+              },
+              "error": null
+            },
+            {
+              "player": 2,
+              "config": "tt_extension",
+              "move": [
+                2,
+                0
+              ],
+              "elapsed": 9.90999978967011e-05,
+              "stats": {
+                "nodes": 0,
+                "cutoffs": 0,
+                "depth": 0,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "elapsed": 2.5600020308047533e-05
+              },
+              "error": null
+            },
+            {
+              "player": 1,
+              "config": "tt",
+              "move": [
+                2,
+                3
+              ],
+              "elapsed": 8.749996777623892e-05,
+              "stats": {
+                "nodes": 0,
+                "cutoffs": 0,
+                "depth": 0,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "elapsed": 2.1499989088624716e-05
+              },
+              "error": null
+            }
+          ],
+          "colors": {
+            "black": "tt",
+            "white": "tt_extension"
+          },
+          "black_timing": {
+            "move_count": 3,
+            "total_move_time": 0.0008488998864777386,
+            "mean_move_time": 0.0002829666288259129,
+            "mean_depth": 0.3333333333333333,
+            "mean_nodes": 4
+          },
+          "white_timing": {
+            "move_count": 2,
+            "total_move_time": 0.005804500018712133,
+            "mean_move_time": 0.0029022500093560666,
+            "mean_depth": 1,
+            "mean_nodes": 26.5
+          },
+          "outcome": "Black win"
+        },
+        {
+          "N": 5,
+          "K": 3,
+          "seed": 20260945,
+          "time_limit": 0.05,
+          "black": "tt_extension",
+          "white": "baseline",
+          "winner": 1,
+          "plies": 5,
+          "failure": null,
+          "moves": [
+            {
+              "player": 1,
+              "config": "tt_extension",
+              "move": [
+                2,
+                2
+              ],
+              "elapsed": 0.00010529998689889908,
+              "stats": {
+                "nodes": 0,
+                "cutoffs": 0,
+                "depth": 0,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "elapsed": 2.210005186498165e-05
+              },
+              "error": null
+            },
+            {
+              "player": 2,
+              "config": "baseline",
+              "move": [
+                1,
+                2
+              ],
+              "elapsed": 0.007557900040410459,
+              "stats": {
+                "nodes": 47,
+                "cutoffs": 11,
+                "depth": 2,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "score": -999999999996.0,
+                "elapsed": 0.0074348000343889
+              },
+              "error": null
+            },
+            {
+              "player": 1,
+              "config": "tt_extension",
+              "move": [
+                2,
+                1
+              ],
+              "elapsed": 0.0007758999709039927,
+              "stats": {
+                "nodes": 18,
+                "cutoffs": 6,
+                "depth": 1,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 6,
+                "extensions": 6,
+                "score": 999999999997.0,
+                "elapsed": 0.0006136999581940472
+              },
+              "error": null
+            },
+            {
+              "player": 2,
+              "config": "baseline",
+              "move": [
+                2,
+                0
+              ],
+              "elapsed": 0.00013299996498972178,
+              "stats": {
+                "nodes": 0,
+                "cutoffs": 0,
+                "depth": 0,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "elapsed": 2.6999972760677338e-05
+              },
+              "error": null
+            },
+            {
+              "player": 1,
+              "config": "tt_extension",
+              "move": [
+                2,
+                3
+              ],
+              "elapsed": 0.00010750000365078449,
+              "stats": {
+                "nodes": 0,
+                "cutoffs": 0,
+                "depth": 0,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "elapsed": 2.340000355616212e-05
+              },
+              "error": null
+            }
+          ],
+          "colors": {
+            "black": "tt_extension",
+            "white": "baseline"
+          },
+          "black_timing": {
+            "move_count": 3,
+            "total_move_time": 0.0009886999614536762,
+            "mean_move_time": 0.0003295666538178921,
+            "mean_depth": 0.3333333333333333,
+            "mean_nodes": 6
+          },
+          "white_timing": {
+            "move_count": 2,
+            "total_move_time": 0.007690900005400181,
+            "mean_move_time": 0.0038454500027000904,
+            "mean_depth": 1,
+            "mean_nodes": 23.5
+          },
+          "outcome": "Black win"
+        },
+        {
+          "N": 5,
+          "K": 3,
+          "seed": 20260946,
+          "time_limit": 0.05,
+          "black": "tt_extension",
+          "white": "tt",
+          "winner": 1,
+          "plies": 5,
+          "failure": null,
+          "moves": [
+            {
+              "player": 1,
+              "config": "tt_extension",
+              "move": [
+                2,
+                2
+              ],
+              "elapsed": 0.00010629999451339245,
+              "stats": {
+                "nodes": 0,
+                "cutoffs": 0,
+                "depth": 0,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "elapsed": 1.8700025975704193e-05
+              },
+              "error": null
+            },
+            {
+              "player": 2,
+              "config": "tt",
+              "move": [
+                1,
+                2
+              ],
+              "elapsed": 0.005566500010900199,
+              "stats": {
+                "nodes": 47,
+                "cutoffs": 11,
+                "depth": 2,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 12,
+                "extensions": 0,
+                "score": -999999999996.0,
+                "elapsed": 0.005484800029080361
+              },
+              "error": null
+            },
+            {
+              "player": 1,
+              "config": "tt_extension",
+              "move": [
+                2,
+                1
+              ],
+              "elapsed": 0.0006800999981351197,
+              "stats": {
+                "nodes": 18,
+                "cutoffs": 6,
+                "depth": 1,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 6,
+                "extensions": 6,
+                "score": 999999999997.0,
+                "elapsed": 0.0005984000163152814
+              },
+              "error": null
+            },
+            {
+              "player": 2,
+              "config": "tt",
+              "move": [
+                2,
+                0
+              ],
+              "elapsed": 0.00011439999798312783,
+              "stats": {
+                "nodes": 0,
+                "cutoffs": 0,
+                "depth": 0,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "elapsed": 2.6300025638192892e-05
+              },
+              "error": null
+            },
+            {
+              "player": 1,
+              "config": "tt_extension",
+              "move": [
+                2,
+                3
+              ],
+              "elapsed": 9.630003478378057e-05,
+              "stats": {
+                "nodes": 0,
+                "cutoffs": 0,
+                "depth": 0,
+                "timed_out": false,
+                "tt_hits": 0,
+                "tt_stores": 0,
+                "extensions": 0,
+                "elapsed": 2.4200009647756815e-05
+              },
+              "error": null
+            }
+          ],
+          "colors": {
+            "black": "tt_extension",
+            "white": "tt"
+          },
+          "black_timing": {
+            "move_count": 3,
+            "total_move_time": 0.0008827000274322927,
+            "mean_move_time": 0.0002942333424774309,
+            "mean_depth": 0.3333333333333333,
+            "mean_nodes": 6
+          },
+          "white_timing": {
+            "move_count": 2,
+            "total_move_time": 0.005680900008883327,
+            "mean_move_time": 0.0028404500044416636,
+            "mean_depth": 1,
+            "mean_nodes": 23.5
+          },
+          "outcome": "Black win"
+        }
+      ],
+      "matrix": {
+        "baseline": {
+          "baseline": "—",
+          "tt": "Black win",
+          "tt_extension": "Black win"
+        },
+        "tt": {
+          "baseline": "Black win",
+          "tt": "—",
+          "tt_extension": "Black win"
+        },
+        "tt_extension": {
+          "baseline": "Black win",
+          "tt": "Black win",
+          "tt_extension": "—"
+        }
+      }
+    }
+  }
+}
