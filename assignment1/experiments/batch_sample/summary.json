@@ -1,0 +1,4677 @@
+{
+  "metadata": {
+    "boards": [
+      5
+    ],
+    "wins": [
+      3,
+      4,
+      6
+    ],
+    "configs": [
+      "baseline",
+      "tt",
+      "tt_extension"
+    ],
+    "games_per_combination": 40,
+    "games_as_black_per_combination": 20,
+    "games_as_white_per_combination": 20,
+    "time_limit_seconds": 0.05,
+    "base_seed": 20260928,
+    "skipped_K_greater_than_N": [
+      {
+        "N": 5,
+        "K": 6
+      }
+    ],
+    "requested_combinations": 6,
+    "completed_combinations": 6,
+    "completed": true,
+    "win_rate_definition": "W / games; draws are not fractional wins",
+    "time_unit": "seconds",
+    "failed_games": 0,
+    "elapsed_seconds": 11.609731199976522
+  },
+  "summary": [
+    {
+      "config": "baseline",
+      "N": 5,
+      "K": 3,
+      "games": 40,
+      "time_limit": 0.05,
+      "W": 40,
+      "D": 0,
+      "L": 0,
+      "win_rate": 1.0,
+      "avg_move_time": 0.0037858000005750606,
+      "max_move_time": 0.04274840001016855
+    },
+    {
+      "config": "tt",
+      "N": 5,
+      "K": 3,
+      "games": 40,
+      "time_limit": 0.05,
+      "W": 39,
+      "D": 0,
+      "L": 1,
+      "win_rate": 0.975,
+      "avg_move_time": 0.0036124829236016706,
+      "max_move_time": 0.04269129998283461
+    },
+    {
+      "config": "tt_extension",
+      "N": 5,
+      "K": 3,
+      "games": 40,
+      "time_limit": 0.05,
+      "W": 40,
+      "D": 0,
+      "L": 0,
+      "win_rate": 1.0,
+      "avg_move_time": 0.002184596001170576,
+      "max_move_time": 0.04272099997615442
+    },
+    {
+      "config": "baseline",
+      "N": 5,
+      "K": 4,
+      "games": 40,
+      "time_limit": 0.05,
+      "W": 40,
+      "D": 0,
+      "L": 0,
+      "win_rate": 1.0,
+      "avg_move_time": 0.01863972834133379,
+      "max_move_time": 0.04285289999097586
+    },
+    {
+      "config": "tt",
+      "N": 5,
+      "K": 4,
+      "games": 40,
+      "time_limit": 0.05,
+      "W": 40,
+      "D": 0,
+      "L": 0,
+      "win_rate": 1.0,
+      "avg_move_time": 0.018175881563792493,
+      "max_move_time": 0.042833900020923465
+    },
+    {
+      "config": "tt_extension",
+      "N": 5,
+      "K": 4,
+      "games": 40,
+      "time_limit": 0.05,
+      "W": 40,
+      "D": 0,
+      "L": 0,
+      "win_rate": 1.0,
+      "avg_move_time": 0.019221495080591674,
+      "max_move_time": 0.04298229998676106
+    }
+  ],
+  "games": [
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260928,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.0012507999781519175,
+          "avg_seconds": 0.00041693332605063915,
+          "max_seconds": 0.0006552999839186668
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260929,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.006097600038629025,
+          "avg_seconds": 0.002032533346209675,
+          "max_seconds": 0.005858500022441149
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260930,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.0008762999786995351,
+          "avg_seconds": 0.00029209999289984506,
+          "max_seconds": 0.0006556999869644642
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260931,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.04363639996154234,
+          "avg_seconds": 0.014545466653847447,
+          "max_seconds": 0.042736099974717945
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260932,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.0009737999644130468,
+          "avg_seconds": 0.00032459998813768226,
+          "max_seconds": 0.0006694999756291509
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260933,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.03009160002693534,
+          "avg_seconds": 0.010030533342311779,
+          "max_seconds": 0.020601500000339
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260934,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.0014302999479696155,
+          "avg_seconds": 0.00047676664932320517,
+          "max_seconds": 0.0011439999798312783
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260935,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.029975600016769022,
+          "avg_seconds": 0.009991866672256341,
+          "max_seconds": 0.02269049995811656
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260936,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.0016928000841289759,
+          "avg_seconds": 0.0005642666947096586,
+          "max_seconds": 0.0013644000282511115
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260937,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.023005799972452223,
+          "avg_seconds": 0.007668599990817408,
+          "max_seconds": 0.022710299992468208
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260938,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.0009110999526455998,
+          "avg_seconds": 0.00030369998421519995,
+          "max_seconds": 0.0006562999915331602
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260939,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.006011500023305416,
+          "avg_seconds": 0.0020038333411018052,
+          "max_seconds": 0.005187799979466945
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260940,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.0013067999389022589,
+          "avg_seconds": 0.0004355999796340863,
+          "max_seconds": 0.0006626999820582569
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260941,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.0071013999986462295,
+          "avg_seconds": 0.0023671333328820765,
+          "max_seconds": 0.006328199990093708
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260942,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.0009503000183030963,
+          "avg_seconds": 0.00031676667276769876,
+          "max_seconds": 0.0006529000238515437
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260943,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.029886500036809593,
+          "avg_seconds": 0.009962166678936532,
+          "max_seconds": 0.02164599997922778
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260944,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.0009780999971553683,
+          "avg_seconds": 0.0003260333323851228,
+          "max_seconds": 0.0007096999906934798
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260945,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.005335299880243838,
+          "avg_seconds": 0.0017784332934146125,
+          "max_seconds": 0.005093099956866354
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260946,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.0010231999913230538,
+          "avg_seconds": 0.0003410666637743513,
+          "max_seconds": 0.0006930999807082117
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260947,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.043371799984015524,
+          "avg_seconds": 0.014457266661338508,
+          "max_seconds": 0.04267469997284934
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260948,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.0008351000142283738,
+          "avg_seconds": 0.0002783666714094579,
+          "max_seconds": 0.0006422000005841255
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260949,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.028325800027232617,
+          "avg_seconds": 0.009441933342410872,
+          "max_seconds": 0.021374500007368624
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260950,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.002040299994405359,
+          "avg_seconds": 0.0006800999981351197,
+          "max_seconds": 0.0017589000053703785
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260951,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.005407499964348972,
+          "avg_seconds": 0.001802499988116324,
+          "max_seconds": 0.005139900022186339
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260952,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.0010422999621368945,
+          "avg_seconds": 0.00034743332071229815,
+          "max_seconds": 0.0007130000158213079
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260953,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.030979600094724447,
+          "avg_seconds": 0.01032653336490815,
+          "max_seconds": 0.02329660003306344
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260954,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.0017776000313460827,
+          "avg_seconds": 0.0005925333437820276,
+          "max_seconds": 0.0015316000208258629
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260955,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.005630299972835928,
+          "avg_seconds": 0.0018767666576119761,
+          "max_seconds": 0.00486260000616312
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260956,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.000957600015681237,
+          "avg_seconds": 0.000319200005227079,
+          "max_seconds": 0.0006415999960154295
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260957,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.043435500061605126,
+          "avg_seconds": 0.014478500020535042,
+          "max_seconds": 0.04274170001735911
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260958,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.0008666000212542713,
+          "avg_seconds": 0.0002888666737514238,
+          "max_seconds": 0.0006080000312067568
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260959,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.03123229998163879,
+          "avg_seconds": 0.010410766660546264,
+          "max_seconds": 0.023490499996114522
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260960,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.000991600041743368,
+          "avg_seconds": 0.0003305333472477893,
+          "max_seconds": 0.0007466000388376415
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260961,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.043391100014559925,
+          "avg_seconds": 0.014463700004853308,
+          "max_seconds": 0.04274840001016855
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260962,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.0007747000199742615,
+          "avg_seconds": 0.0002582333399914205,
+          "max_seconds": 0.0005913000204600394
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260963,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.007635599991772324,
+          "avg_seconds": 0.0025451999972574413,
+          "max_seconds": 0.006915800040587783
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260964,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.0007806000066921115,
+          "avg_seconds": 0.00026020000223070383,
+          "max_seconds": 0.0005969000048935413
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260965,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.005896899965591729,
+          "avg_seconds": 0.0019656333218639097,
+          "max_seconds": 0.005095799977425486
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260966,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.000819200009573251,
+          "avg_seconds": 0.00027306666985775035,
+          "max_seconds": 0.0006226999685168266
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260967,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 3,
+          "total_seconds": 0.005568800086621195,
+          "avg_seconds": 0.0018562666955403984,
+          "max_seconds": 0.005373600055463612
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260968,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.001184099935926497,
+          "avg_seconds": 0.00039469997864216566,
+          "max_seconds": 0.0006581999477930367
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260969,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.005806200031656772,
+          "avg_seconds": 0.0019354000105522573,
+          "max_seconds": 0.005103999981656671
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260970,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0008058000239543617,
+          "avg_seconds": 0.0002686000079847872,
+          "max_seconds": 0.0006072000251151621
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260971,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.02753539994591847,
+          "avg_seconds": 0.00917846664863949,
+          "max_seconds": 0.02060459996573627
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260972,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.000777200039010495,
+          "avg_seconds": 0.000259066679670165,
+          "max_seconds": 0.00058970000827685
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260973,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0057490000617690384,
+          "avg_seconds": 0.0019163333539230127,
+          "max_seconds": 0.005421100009698421
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260974,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0008582999580539763,
+          "avg_seconds": 0.0002860999860179921,
+          "max_seconds": 0.0006164999795146286
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260975,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.00505680002970621,
+          "avg_seconds": 0.00168560000990207,
+          "max_seconds": 0.004853299993555993
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260976,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0007781999884173274,
+          "avg_seconds": 0.00025939999613910913,
+          "max_seconds": 0.0005933000356890261
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260977,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.028736100008245558,
+          "avg_seconds": 0.00957870000274852,
+          "max_seconds": 0.020457300008274615
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260978,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0007864999352023005,
+          "avg_seconds": 0.00026216664506743353,
+          "max_seconds": 0.0005938999820500612
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260979,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.04340510000474751,
+          "avg_seconds": 0.01446836666824917,
+          "max_seconds": 0.0426867000060156
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260980,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0008760999771766365,
+          "avg_seconds": 0.00029203332572554547,
+          "max_seconds": 0.0006334999925456941
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260981,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.02721089997794479,
+          "avg_seconds": 0.009070299992648264,
+          "max_seconds": 0.020073799998499453
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260982,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0010158999357372522,
+          "avg_seconds": 0.0003386333119124174,
+          "max_seconds": 0.0006881000008434057
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260983,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.007014300033915788,
+          "avg_seconds": 0.002338100011305263,
+          "max_seconds": 0.005815099983010441
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260984,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0010564999538473785,
+          "avg_seconds": 0.0003521666512824595,
+          "max_seconds": 0.000721599964890629
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260985,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.005555199983064085,
+          "avg_seconds": 0.0018517333276880283,
+          "max_seconds": 0.005226499983109534
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260986,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0009014999959617853,
+          "avg_seconds": 0.00030049999865392846,
+          "max_seconds": 0.0006453999667428434
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260987,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.021048099966719747,
+          "avg_seconds": 0.007016033322239916,
+          "max_seconds": 0.020667599979788065
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260988,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0011732999701052904,
+          "avg_seconds": 0.0003910999900350968,
+          "max_seconds": 0.000845799979288131
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260989,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 5,
+          "total_seconds": 0.005730800039600581,
+          "avg_seconds": 0.0011461600079201162,
+          "max_seconds": 0.005205900000873953
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260990,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0009463999886065722,
+          "avg_seconds": 0.0003154666628688574,
+          "max_seconds": 0.0007112000021152198
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260991,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.043443000060506165,
+          "avg_seconds": 0.014481000020168722,
+          "max_seconds": 0.04267780005466193
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260992,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0008927999879233539,
+          "avg_seconds": 0.0002975999959744513,
+          "max_seconds": 0.0006394999800249934
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260993,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.02772079996066168,
+          "avg_seconds": 0.009240266653553894,
+          "max_seconds": 0.019758299982640892
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260994,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.000993399997241795,
+          "avg_seconds": 0.00033113333241393167,
+          "max_seconds": 0.0007090999861247838
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260995,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.043450500001199543,
+          "avg_seconds": 0.014483500000399848,
+          "max_seconds": 0.04268399998545647
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260996,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0008685999782755971,
+          "avg_seconds": 0.0002895333260918657,
+          "max_seconds": 0.0006049000076018274
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260997,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.04343329998664558,
+          "avg_seconds": 0.014477766662215194,
+          "max_seconds": 0.04265869996743277
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260998,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0008509000181220472,
+          "avg_seconds": 0.00028363333937401575,
+          "max_seconds": 0.0006374000222422183
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260999,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.025332899938803166,
+          "avg_seconds": 0.0063332249847007915,
+          "max_seconds": 0.020218999998178333
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261000,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0009504999616183341,
+          "avg_seconds": 0.0003168333205394447,
+          "max_seconds": 0.0007041000062599778
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261001,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 2,
+          "total_seconds": 0.005219799990300089,
+          "avg_seconds": 0.0026098999951500446,
+          "max_seconds": 0.005117599968798459
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261002,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0007906999671831727,
+          "avg_seconds": 0.00026356665572772425,
+          "max_seconds": 0.0006149999680928886
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261003,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.04337859991937876,
+          "avg_seconds": 0.014459533306459585,
+          "max_seconds": 0.04269129998283461
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261004,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0008702999912202358,
+          "avg_seconds": 0.00029009999707341194,
+          "max_seconds": 0.0006590000120922923
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261005,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0056038000038824975,
+          "avg_seconds": 0.0018679333346274991,
+          "max_seconds": 0.004902199958451092
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261006,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 3,
+          "total_seconds": 0.0008184999460354447,
+          "avg_seconds": 0.00027283331534514826,
+          "max_seconds": 0.0005941999843344092
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261007,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.005709300108719617,
+          "avg_seconds": 0.0014273250271799043,
+          "max_seconds": 0.0054098000400699675
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261008,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.00101940002059564,
+          "avg_seconds": 0.00033980000686521333,
+          "max_seconds": 0.0007419000030495226
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261009,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.016455500037409365,
+          "avg_seconds": 0.005485166679136455,
+          "max_seconds": 0.013619200035464019
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261010,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0008289000252261758,
+          "avg_seconds": 0.00027630000840872526,
+          "max_seconds": 0.0006492999964393675
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261011,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.01688910002121702,
+          "avg_seconds": 0.00562970000707234,
+          "max_seconds": 0.013518400024622679
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261012,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0009583000210113823,
+          "avg_seconds": 0.00031943334033712745,
+          "max_seconds": 0.0006790999905206263
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261013,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.016175400058273226,
+          "avg_seconds": 0.005391800019424409,
+          "max_seconds": 0.013487199961673468
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261014,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0009050999651663005,
+          "avg_seconds": 0.0003016999883887668,
+          "max_seconds": 0.000685799983330071
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261015,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.0077646999270655215,
+          "avg_seconds": 0.0019411749817663804,
+          "max_seconds": 0.007445399998687208
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261016,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0008380000363104045,
+          "avg_seconds": 0.0002793333454368015,
+          "max_seconds": 0.0006634999881498516
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261017,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.005904900026507676,
+          "avg_seconds": 0.0019683000088358917,
+          "max_seconds": 0.00499300000956282
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261018,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0009256000048480928,
+          "avg_seconds": 0.00030853333494936425,
+          "max_seconds": 0.0006871999939903617
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261019,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.007085899997036904,
+          "avg_seconds": 0.002361966665678968,
+          "max_seconds": 0.00620039994828403
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261020,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0008771999855525792,
+          "avg_seconds": 0.0002923999951841931,
+          "max_seconds": 0.0006548999808728695
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261021,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 5,
+          "total_seconds": 0.006404800049494952,
+          "avg_seconds": 0.0012809600098989903,
+          "max_seconds": 0.005457199993543327
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261022,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0008551999926567078,
+          "avg_seconds": 0.0002850666642189026,
+          "max_seconds": 0.0006512000109069049
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261023,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.006411299924366176,
+          "avg_seconds": 0.0021370999747887254,
+          "max_seconds": 0.006216399953700602
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261024,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0008670000825077295,
+          "avg_seconds": 0.00028900002750257653,
+          "max_seconds": 0.0006616000318899751
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261025,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.008170599990990013,
+          "avg_seconds": 0.0027235333303300044,
+          "max_seconds": 0.006074099976103753
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261026,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0010985999833792448,
+          "avg_seconds": 0.00036619999445974827,
+          "max_seconds": 0.0007469999836757779
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261027,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.04351489996770397,
+          "avg_seconds": 0.014504966655901322,
+          "max_seconds": 0.04272099997615442
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261028,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0008558999397791922,
+          "avg_seconds": 0.0002852999799263974,
+          "max_seconds": 0.0006722999969497323
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261029,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.005506000074092299,
+          "avg_seconds": 0.0018353333580307662,
+          "max_seconds": 0.005301900033373386
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261030,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0011605999898165464,
+          "avg_seconds": 0.00038686666327218216,
+          "max_seconds": 0.0008323999936692417
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261031,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.01384399994276464,
+          "avg_seconds": 0.004614666647588213,
+          "max_seconds": 0.013598399993497878
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261032,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0008402999956160784,
+          "avg_seconds": 0.0002800999985386928,
+          "max_seconds": 0.0006652000010944903
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261033,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.013522799999918789,
+          "avg_seconds": 0.003380699999979697,
+          "max_seconds": 0.01265869999770075
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261034,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.000839299988001585,
+          "avg_seconds": 0.000279766662667195,
+          "max_seconds": 0.0006587000098079443
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261035,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.008148200053256005,
+          "avg_seconds": 0.0020370500133140013,
+          "max_seconds": 0.007866600004490465
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261036,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0008464999846182764,
+          "avg_seconds": 0.00028216666153942543,
+          "max_seconds": 0.0006742000114172697
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261037,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.016999599989503622,
+          "avg_seconds": 0.00566653332983454,
+          "max_seconds": 0.014367899973876774
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261038,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0011036999640055,
+          "avg_seconds": 0.0003678999880018334,
+          "max_seconds": 0.0006924999761395156
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261039,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.016540299984626472,
+          "avg_seconds": 0.005513433328208824,
+          "max_seconds": 0.01323209999827668
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261040,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0008821999654173851,
+          "avg_seconds": 0.0002940666551391284,
+          "max_seconds": 0.0006888000061735511
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261041,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.006939999992027879,
+          "avg_seconds": 0.0023133333306759596,
+          "max_seconds": 0.006075599987525493
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261042,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0009494000696577132,
+          "avg_seconds": 0.0003164666898859044,
+          "max_seconds": 0.0007111000013537705
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261043,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.005238600017037243,
+          "avg_seconds": 0.001746200005679081,
+          "max_seconds": 0.004996999981813133
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261044,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0009277000208385289,
+          "avg_seconds": 0.0003092333402795096,
+          "max_seconds": 0.0006877999985590577
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261045,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.016800400044303387,
+          "avg_seconds": 0.005600133348101129,
+          "max_seconds": 0.014417900005355477
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261046,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0009674000320956111,
+          "avg_seconds": 0.0003224666773652037,
+          "max_seconds": 0.0007256999961100519
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20261047,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.016211199981626123,
+          "avg_seconds": 0.005403733327208708,
+          "max_seconds": 0.0121507000294514
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261048,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.0583178999950178,
+          "avg_seconds": 0.011663579999003559,
+          "max_seconds": 0.04269570001633838
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261049,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.12869690009392798,
+          "avg_seconds": 0.025739380018785597,
+          "max_seconds": 0.04272840003250167
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261050,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 11,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 6,
+          "total_seconds": 0.09768840012839064,
+          "avg_seconds": 0.01628140002139844,
+          "max_seconds": 0.042675400036387146
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261051,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.1287418999709189,
+          "avg_seconds": 0.02574837999418378,
+          "max_seconds": 0.04270260001067072
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261052,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.0924846000270918,
+          "avg_seconds": 0.01849692000541836,
+          "max_seconds": 0.0426869000075385
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261053,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.09880000003613532,
+          "avg_seconds": 0.019760000007227062,
+          "max_seconds": 0.042668099980801344
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261054,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.057288499956484884,
+          "avg_seconds": 0.011457699991296977,
+          "max_seconds": 0.042718500015325844
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261055,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 4,
+          "total_seconds": 0.0859432999859564,
+          "avg_seconds": 0.0214858249964891,
+          "max_seconds": 0.04273089999333024
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261056,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 4,
+          "total_seconds": 0.04347050003707409,
+          "avg_seconds": 0.010867625009268522,
+          "max_seconds": 0.042716800002381206
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261057,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.12863240001024678,
+          "avg_seconds": 0.025726480002049357,
+          "max_seconds": 0.042724500002805144
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261058,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.06078449991764501,
+          "avg_seconds": 0.012156899983529002,
+          "max_seconds": 0.04270839999662712
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261059,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.1287426999770105,
+          "avg_seconds": 0.0257485399954021,
+          "max_seconds": 0.042712300026323646
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261060,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.057585000060498714,
+          "avg_seconds": 0.011517000012099743,
+          "max_seconds": 0.04265260003739968
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261061,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 4,
+          "total_seconds": 0.0859913999447599,
+          "avg_seconds": 0.021497849986189976,
+          "max_seconds": 0.042697699973359704
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261062,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 4,
+          "total_seconds": 0.04336959990905598,
+          "avg_seconds": 0.010842399977263995,
+          "max_seconds": 0.04265079996548593
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261063,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 4,
+          "total_seconds": 0.08603099995525554,
+          "avg_seconds": 0.021507749988813885,
+          "max_seconds": 0.042715399991720915
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261064,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.05453339999075979,
+          "avg_seconds": 0.010906679998151958,
+          "max_seconds": 0.04266729997470975
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261065,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.10081949998857453,
+          "avg_seconds": 0.020163899997714906,
+          "max_seconds": 0.04269339999882504
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261066,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 4,
+          "total_seconds": 0.043530299968551844,
+          "avg_seconds": 0.010882574992137961,
+          "max_seconds": 0.04272179998224601
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261067,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.1290630999719724,
+          "avg_seconds": 0.025812619994394482,
+          "max_seconds": 0.04275419999612495
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261068,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 4,
+          "total_seconds": 0.04351090005366132,
+          "avg_seconds": 0.01087772501341533,
+          "max_seconds": 0.042651600029785186
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261069,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.129014800011646,
+          "avg_seconds": 0.0258029600023292,
+          "max_seconds": 0.04278120002709329
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261070,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.08600870007649064,
+          "avg_seconds": 0.017201740015298127,
+          "max_seconds": 0.042673899966757745
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261071,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 4,
+          "total_seconds": 0.128308100043796,
+          "avg_seconds": 0.032077025010949,
+          "max_seconds": 0.0427919999929145
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261072,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 4,
+          "total_seconds": 0.04366859997389838,
+          "avg_seconds": 0.010917149993474595,
+          "max_seconds": 0.04285289999097586
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261073,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 4,
+          "total_seconds": 0.08606950001558289,
+          "avg_seconds": 0.021517375003895722,
+          "max_seconds": 0.04270260001067072
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261074,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.057547799951862544,
+          "avg_seconds": 0.011509559990372509,
+          "max_seconds": 0.042739199998322874
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261075,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.1287639000802301,
+          "avg_seconds": 0.025752780016046018,
+          "max_seconds": 0.04276490001939237
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261076,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.057126699946820736,
+          "avg_seconds": 0.011425339989364148,
+          "max_seconds": 0.042684399988502264
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261077,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 4,
+          "total_seconds": 0.08592450001742691,
+          "avg_seconds": 0.021481125004356727,
+          "max_seconds": 0.04266539996024221
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261078,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 4,
+          "total_seconds": 0.04339269996853545,
+          "avg_seconds": 0.010848174992133863,
+          "max_seconds": 0.04267579998122528
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261079,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 4,
+          "total_seconds": 0.08602479990804568,
+          "avg_seconds": 0.02150619997701142,
+          "max_seconds": 0.04270009999163449
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261080,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 4,
+          "total_seconds": 0.04341350001050159,
+          "avg_seconds": 0.010853375002625398,
+          "max_seconds": 0.04267649998655543
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261081,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 12,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 6,
+          "total_seconds": 0.20596409996505827,
+          "avg_seconds": 0.03432734999417638,
+          "max_seconds": 0.04276819998631254
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261082,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 4,
+          "total_seconds": 0.04348839994054288,
+          "avg_seconds": 0.01087209998513572,
+          "max_seconds": 0.04270569997606799
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261083,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.09727510006632656,
+          "avg_seconds": 0.019455020013265312,
+          "max_seconds": 0.04270829999586567
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261084,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 4,
+          "total_seconds": 0.043928900035098195,
+          "avg_seconds": 0.010982225008774549,
+          "max_seconds": 0.04270689998520538
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261085,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 12,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 6,
+          "total_seconds": 0.17828649992588907,
+          "avg_seconds": 0.029714416654314846,
+          "max_seconds": 0.042737300042063
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261086,
+      "time_limit": 0.05,
+      "black": "baseline",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.05823989992495626,
+          "avg_seconds": 0.011647979984991253,
+          "max_seconds": 0.04267459997208789
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261087,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "baseline",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "baseline": {
+          "move_calls": 5,
+          "total_seconds": 0.12915689998771995,
+          "avg_seconds": 0.02583137999754399,
+          "max_seconds": 0.04283150000264868
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261088,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.04416529997251928,
+          "avg_seconds": 0.01104132499312982,
+          "max_seconds": 0.04269680002471432
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261089,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 12,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 6,
+          "total_seconds": 0.1386667000479065,
+          "avg_seconds": 0.023111116674651083,
+          "max_seconds": 0.04274760000407696
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261090,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.044448999979067594,
+          "avg_seconds": 0.011112249994766898,
+          "max_seconds": 0.04278169997269288
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261091,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.0859255000250414,
+          "avg_seconds": 0.02148137500626035,
+          "max_seconds": 0.042673899966757745
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261092,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 5,
+          "total_seconds": 0.05743089993484318,
+          "avg_seconds": 0.011486179986968636,
+          "max_seconds": 0.0426609999849461
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261093,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.08626239997101948,
+          "avg_seconds": 0.02156559999275487,
+          "max_seconds": 0.042723000049591064
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261094,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.0434178999857977,
+          "avg_seconds": 0.010854474996449426,
+          "max_seconds": 0.042681399965658784
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261095,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 5,
+          "total_seconds": 0.12868349999189377,
+          "avg_seconds": 0.025736699998378753,
+          "max_seconds": 0.04270600003656
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261096,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.04350410000188276,
+          "avg_seconds": 0.01087602500047069,
+          "max_seconds": 0.0426805000170134
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261097,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.08598950004670769,
+          "avg_seconds": 0.021497375011676922,
+          "max_seconds": 0.0427174000069499
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261098,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.043448499927762896,
+          "avg_seconds": 0.010862124981940724,
+          "max_seconds": 0.04264749999856576
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261099,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.08608390000881627,
+          "avg_seconds": 0.021520975002204068,
+          "max_seconds": 0.04271000000881031
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261100,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 5,
+          "total_seconds": 0.05807679990539327,
+          "avg_seconds": 0.011615359981078655,
+          "max_seconds": 0.04266269999789074
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261101,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.08670160011388361,
+          "avg_seconds": 0.021675400028470904,
+          "max_seconds": 0.042833900020923465
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261102,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.043531899980735034,
+          "avg_seconds": 0.010882974995183758,
+          "max_seconds": 0.04266569996252656
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261103,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.08699069998692721,
+          "avg_seconds": 0.021747674996731803,
+          "max_seconds": 0.04273139999713749
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261104,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 5,
+          "total_seconds": 0.09508980007376522,
+          "avg_seconds": 0.019017960014753043,
+          "max_seconds": 0.04279480001423508
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261105,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 5,
+          "total_seconds": 0.12866360001498833,
+          "avg_seconds": 0.025732720002997665,
+          "max_seconds": 0.04272249998757616
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261106,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.04347799997776747,
+          "avg_seconds": 0.010869499994441867,
+          "max_seconds": 0.0426978999748826
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261107,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.08604020002530888,
+          "avg_seconds": 0.02151005000632722,
+          "max_seconds": 0.04271609999705106
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261108,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 5,
+          "total_seconds": 0.057620199921075255,
+          "avg_seconds": 0.011524039984215051,
+          "max_seconds": 0.042773299966938794
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261109,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.08607749996008351,
+          "avg_seconds": 0.02151937499002088,
+          "max_seconds": 0.042714000039268285
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261110,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.04390379990218207,
+          "avg_seconds": 0.010975949975545518,
+          "max_seconds": 0.04266300000017509
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261111,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 5,
+          "total_seconds": 0.1287719999672845,
+          "avg_seconds": 0.0257543999934569,
+          "max_seconds": 0.0427178000099957
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261112,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.043373099935706705,
+          "avg_seconds": 0.010843274983926676,
+          "max_seconds": 0.04265719995601103
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261113,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 5,
+          "total_seconds": 0.12887990003218874,
+          "avg_seconds": 0.02577598000643775,
+          "max_seconds": 0.04272510000737384
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261114,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 5,
+          "total_seconds": 0.0862100999802351,
+          "avg_seconds": 0.01724201999604702,
+          "max_seconds": 0.042744899983517826
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261115,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 5,
+          "total_seconds": 0.16646300005959347,
+          "avg_seconds": 0.033292600011918694,
+          "max_seconds": 0.04271050001261756
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261116,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.04368820000672713,
+          "avg_seconds": 0.010922050001681782,
+          "max_seconds": 0.04269580001709983
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261117,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 5,
+          "total_seconds": 0.13682980003068224,
+          "avg_seconds": 0.027365960006136447,
+          "max_seconds": 0.042718400014564395
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261118,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.04355590004706755,
+          "avg_seconds": 0.010888975011766888,
+          "max_seconds": 0.04266229999484494
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261119,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 5,
+          "total_seconds": 0.14128989999881014,
+          "avg_seconds": 0.02825797999976203,
+          "max_seconds": 0.0427289999788627
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261120,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.043545200082007796,
+          "avg_seconds": 0.010886300020501949,
+          "max_seconds": 0.042696200020145625
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261121,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.0859690000070259,
+          "avg_seconds": 0.021492250001756474,
+          "max_seconds": 0.04266979999374598
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261122,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 5,
+          "total_seconds": 0.05542369995964691,
+          "avg_seconds": 0.011084739991929382,
+          "max_seconds": 0.042730199988000095
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261123,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 5,
+          "total_seconds": 0.12868639995576814,
+          "avg_seconds": 0.025737279991153626,
+          "max_seconds": 0.04271299997344613
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261124,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.04354859999148175,
+          "avg_seconds": 0.010887149997870438,
+          "max_seconds": 0.04268970002885908
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261125,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 12,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 6,
+          "total_seconds": 0.12905190006131306,
+          "avg_seconds": 0.021508650010218844,
+          "max_seconds": 0.04273240000475198
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261126,
+      "time_limit": 0.05,
+      "black": "tt",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 4,
+          "total_seconds": 0.04341810004552826,
+          "avg_seconds": 0.010854525011382066,
+          "max_seconds": 0.04267900000559166
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261127,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "tt": {
+          "move_calls": 5,
+          "total_seconds": 0.1005767000024207,
+          "avg_seconds": 0.02011534000048414,
+          "max_seconds": 0.04275269998470321
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261128,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.04368320002686232,
+          "avg_seconds": 0.01092080000671558,
+          "max_seconds": 0.04284690000349656
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261129,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.1282371999695897,
+          "avg_seconds": 0.03205929999239743,
+          "max_seconds": 0.04272810003021732
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261130,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 5,
+          "total_seconds": 0.0591443000594154,
+          "avg_seconds": 0.01182886001188308,
+          "max_seconds": 0.04265220003435388
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261131,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.08597020001616329,
+          "avg_seconds": 0.021492550004040822,
+          "max_seconds": 0.04270290001295507
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261132,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 5,
+          "total_seconds": 0.0861243000254035,
+          "avg_seconds": 0.0172248600050807,
+          "max_seconds": 0.042703700019046664
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261133,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.08605480002006516,
+          "avg_seconds": 0.02151370000501629,
+          "max_seconds": 0.042746599996462464
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261134,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 5,
+          "total_seconds": 0.08633749996079132,
+          "avg_seconds": 0.017267499992158264,
+          "max_seconds": 0.04273400001693517
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261135,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 18,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 9,
+          "total_seconds": 0.33250649983529,
+          "avg_seconds": 0.03694516664836556,
+          "max_seconds": 0.042797599977348
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261136,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.04351639997912571,
+          "avg_seconds": 0.010879099994781427,
+          "max_seconds": 0.042697599972598255
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261137,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 5,
+          "total_seconds": 0.1288539999513887,
+          "avg_seconds": 0.02577079999027774,
+          "max_seconds": 0.0427483000094071
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261138,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 5,
+          "total_seconds": 0.08612030005315319,
+          "avg_seconds": 0.017224060010630638,
+          "max_seconds": 0.042699000041466206
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261139,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.08605209994129837,
+          "avg_seconds": 0.02151302498532459,
+          "max_seconds": 0.04273980000289157
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261140,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.04345860000466928,
+          "avg_seconds": 0.01086465000116732,
+          "max_seconds": 0.0426803000154905
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261141,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 5,
+          "total_seconds": 0.12881409999681637,
+          "avg_seconds": 0.025762819999363272,
+          "max_seconds": 0.042748000007122755
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261142,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 5,
+          "total_seconds": 0.08636240003397688,
+          "avg_seconds": 0.017272480006795377,
+          "max_seconds": 0.04272050003055483
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261143,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.08601819997420534,
+          "avg_seconds": 0.021504549993551336,
+          "max_seconds": 0.042711000016424805
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261144,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.04348830005619675,
+          "avg_seconds": 0.010872075014049187,
+          "max_seconds": 0.042648800008464605
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261145,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.08648090000497177,
+          "avg_seconds": 0.021620225001242943,
+          "max_seconds": 0.04298229998676106
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261146,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 5,
+          "total_seconds": 0.062139299989212304,
+          "avg_seconds": 0.012427859997842461,
+          "max_seconds": 0.042735899973195046
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261147,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 12,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 6,
+          "total_seconds": 0.14157089992659166,
+          "avg_seconds": 0.02359514998776528,
+          "max_seconds": 0.0428173000109382
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261148,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.04363780003041029,
+          "avg_seconds": 0.010909450007602572,
+          "max_seconds": 0.04278299998259172
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261149,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.08601999998791143,
+          "avg_seconds": 0.021504999996977858,
+          "max_seconds": 0.042663600004743785
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261150,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.04353570006787777,
+          "avg_seconds": 0.010883925016969442,
+          "max_seconds": 0.04269520001253113
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261151,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 5,
+          "total_seconds": 0.09968469996238127,
+          "avg_seconds": 0.019936939992476255,
+          "max_seconds": 0.042704999970737845
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261152,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.04341669997666031,
+          "avg_seconds": 0.010854174994165078,
+          "max_seconds": 0.042659099970478565
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261153,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 12,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 6,
+          "total_seconds": 0.14468119986122474,
+          "avg_seconds": 0.024113533310204122,
+          "max_seconds": 0.04274089995305985
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261154,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 5,
+          "total_seconds": 0.058512500079814345,
+          "avg_seconds": 0.01170250001596287,
+          "max_seconds": 0.04266140004619956
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261155,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.08615450002253056,
+          "avg_seconds": 0.02153862500563264,
+          "max_seconds": 0.04272760002641007
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261156,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 5,
+          "total_seconds": 0.08714849996613339,
+          "avg_seconds": 0.017429699993226678,
+          "max_seconds": 0.04269720002776012
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261157,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.08613180002430454,
+          "avg_seconds": 0.021532950006076135,
+          "max_seconds": 0.04270570003427565
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261158,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.04357840004377067,
+          "avg_seconds": 0.010894600010942668,
+          "max_seconds": 0.04267610004171729
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261159,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.1282786000519991,
+          "avg_seconds": 0.03206965001299977,
+          "max_seconds": 0.04275020002387464
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261160,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 5,
+          "total_seconds": 0.06093520001741126,
+          "avg_seconds": 0.012187040003482252,
+          "max_seconds": 0.04277060000458732
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261161,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.08598299999721348,
+          "avg_seconds": 0.02149574999930337,
+          "max_seconds": 0.042681400023866445
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261162,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.04353510000510141,
+          "avg_seconds": 0.010883775001275353,
+          "max_seconds": 0.04271900001913309
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261163,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.08598530007293448,
+          "avg_seconds": 0.02149632501823362,
+          "max_seconds": 0.042651399970054626
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261164,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 7,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.04368049994809553,
+          "avg_seconds": 0.010920124987023883,
+          "max_seconds": 0.042676699988078326
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261165,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 8,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 4,
+          "total_seconds": 0.12831619993085042,
+          "avg_seconds": 0.032079049982712604,
+          "max_seconds": 0.04272040002979338
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261166,
+      "time_limit": 0.05,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 9,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 5,
+          "total_seconds": 0.058431999932508916,
+          "avg_seconds": 0.011686399986501783,
+          "max_seconds": 0.04268230003071949
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 4,
+      "seed": 20261167,
+      "time_limit": 0.05,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 10,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 5,
+          "total_seconds": 0.12895239994395524,
+          "avg_seconds": 0.025790479988791047,
+          "max_seconds": 0.04282749997219071
+        }
+      }
+    }
+  ]
+}

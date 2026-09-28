@@ -233,3 +233,126 @@ TT 分别减少约 11.3% 和 4.4% 的节点，并与 baseline 返回同一评分
 - 课程提供的 `arena.py`、`random_ai.py`：裁判与随机基线，按原样保留。
 
 新增算法代码依据以上要求与方案编写，开发与审查使用 Codex 辅助；未检索或复制 GitHub、博客、开源五子棋项目或网络现成算法代码。
+
+
+## 9. GUI 与批量胜率矩阵扩展（2026-09-28）
+
+本次在 `D:\大三上\人工智能\BME1322-dmy\assignment1` 的现有实现上扩展，先完整阅读 AI、棋局、CLI、随机 AI、裁判、实验脚本、已有结果和报告。保留前文历史实验；本节只记录这次实际运行的新验证。没有重写核心 AI，`gomoku_ai.py`、`gomoku_game.py`、`arena.py`、`random_ai.py`、原有 `experiments/benchmark.py` 和 `results.json` 保持原内容。
+
+### 9.1 新增文件与 GUI 启动
+
+- `gui.py`：可选 Tkinter 界面，依赖缺失或 Tk 窗口创建失败时提示继续使用 CLI。
+- `gui_controller.py`：与控件无关的轮次、计时、后台任务及播放控制。
+- `experiments/batch_benchmark.py`：复用原实验模块的批量矩阵实验。
+- `tests/test_gomoku.py`：补回当前仓库中缺失、但旧报告曾提到的核心测试，并补充两方最近落子独立性。
+- `tests/test_gui_controller.py`、`tests/test_batch_benchmark.py`：调度与实验输出回归测试。
+- `main.py` 只增加可选 `--gui` 路径；原 CLI 参数与三种模式仍可使用。
+
+```powershell
+cd 'D:\大三上\人工智能\BME1322-dmy\assignment1'
+python gui.py
+# 也可以通过原入口启动
+python main.py --gui
+```
+
+开局手动设置 N、K，必须为整数且满足 `3 <= K <= N`。双方独立选择 Human、Random、Baseline、Baseline+TT、Baseline+TT+Threat Extension。机器选择直接调用现有 `GomokuAI.configure` 的 `baseline`、`tt`、`tt_extension`；Random 直接调用现有随机类，不维护第二套搜索算法。
+
+人类点击空交叉点落子，每步 15 秒；机器每步 5 秒。界面显示双方配置、当前方、对战模式、播放模式、剩余时间、两方最近落子耗时及胜负原因。黑方最近一步使用橙色圆环，白方使用蓝色菱形；分别取棋局的 `last_moves[1]`、`last_moves[2]`，某一方再次落子只移动该方标记，最多保留两个标记。
+
+### 9.2 播放模式与后台任务
+
+只有双方均为机器时，播放控制影响展示；人机与人人直接显示正常落子。对局过程中可随时切换，不重启棋局或重建当前搜索。
+
+| 模式 | 行为 |
+|---|---|
+| Real-time | 计算完成后在下一次 UI 更新立即显示，不增加人为等待 |
+| Step | 第一着自动展示；后续着计算完成后暂存，按 Enter 或“下一步”显示；一次操作只允许一着 |
+| Watch | 思考耗时至少 2 秒则不额外延迟；小于 2 秒的快着，确保与上一着的实际显示至少相隔 2 秒 |
+
+AI 在 daemon 后台线程中运行，线程只接触私有棋盘与结果队列。构造 AI 后用 `deadline - perf_counter()` 算剩余时间，并传入原 `get_move`，因此初始化开销也占用本轮 5 秒。界面通过 `after()` 轮询，所有 Tk 控件操作均在主线程执行。
+
+结果带真实完成时戳：晚于 deadline 则超时判负；按时完成但 UI 轮询稍晚不会误判。Step 或 Watch 的展示等待不占用已经完成的思考预算，也不会产生第二次落子。非法着法、AI 异常或任务启动失败均结束对局并显示原因。
+
+关闭或重开时发送取消 Event；GUI 专用子类仅在原 AI 的 `_check_time` 检查点增加取消判断，仍复用原搜索。旧任务绑定自己的队列，新对局不会读取旧结果。关闭时取消 `after`，不在 Tk 主线程阻塞 join。真实搜索取消测试确认线程会退出。
+
+响应性测试发现无条件 Tk 文本更新和整盘重绘开销过大，已改为显示值变化才写控件、格线只在尺寸/N变化时重建、普通落子增量绘制棋子和标记。优化后的真实 AI 搜索期间，700ms 的主线程心跳观察获得 7 次回调，窗口关闭后搜索线程退出。该测量是当前环境的响应性冒烟，不是硬实时指标。
+
+### 9.3 批量 benchmark 命令与格式
+
+以下默认实验每个有效 `(N,K,算法配置)` 共 40 局，其中 20 先手、20 后手；N 默认为 5、7、9、12、15，K 默认为 3、4、5、6、7，三种配置均运行，默认每步 5 秒。无效 K>N 组合跳过。
+
+```powershell
+python experiments/batch_benchmark.py
+```
+
+默认全网格包含 69 个有效组合，共 2760 局，可能运行较久；本次没有运行这份完整的 5 秒全网格实验。
+
+小规模检查或定制选择：
+
+```powershell
+python experiments/batch_benchmark.py --boards 5 7 --wins 3 4 6 --games 2 --time 0.03 --output-dir experiments/batch_smoke
+python experiments/batch_benchmark.py --boards 5 --wins 3 4 6 --games 40 --time 0.05 --output-dir experiments/batch_sample
+python experiments/batch_benchmark.py --boards 5 7 --wins 3 6 --configs tt_extension --games 2 --time 0.03 --heatmap --output-dir experiments/plot_smoke
+```
+
+参数 `--games` 必须为正偶数；`--configs` 可选 baseline、tt、tt_extension；N 的批量范围限定在老师给出的 5..15，K 至少 3。时间和随机种子可配置。
+
+每完成一个组合，保存 `summary.csv`、`summary.json`、`win_rate_matrix.md`。CSV 包含 config、N、K、W、D、L、win_rate、avg_move_time、max_move_time，以及实际局数和时限。胜率定义为 `W/总局数`，和棋不计半胜；时间以秒记录，仅统计当前待评估 AI 的调用，包含裁判线程开销。JSON 还包含每局种子、先后手、胜方、故障和时间统计。
+
+Markdown 按每种配置生成行 N、列 K 的百分比矩阵，并写明实际样本数与时间预算；K>N 为 `—`，尚未完整运行的有效项为 `未运行`。实验不写出未运行的胜率。故障局计入 W/D/L，记录原因，最终返回非零退出码。
+
+`--heatmap` 才尝试导入 Matplotlib/NumPy，使用 Agg 后端。导入或绘图失败只跳过 PNG，表格和实验结果仍保存；无需增加 GUI 的第三方必需依赖。
+
+### 9.4 本次实际实验
+
+三配置、多组 N/K 的 smoke 共 30 局：N=5/7，K=3/4/6，仅有效组合，每组配置 2 局，0.03 秒。全部正常结束，无超时、非法落子、异常。
+
+另在 D 盘项目直接运行 N=5、K=3/4 的三配置实验，每组 40 局、先后手各 20 局，预算 0.05 秒，共 240 局，协议故障 0。实际汇总：
+
+| 配置 | N | K | W | D | L | 胜率 | 平均 AI 每步秒 | 最大 AI 每步秒 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 5 | 3 | 40 | 0 | 0 | 100.0% | 0.003786 | 0.042748 |
+| tt | 5 | 3 | 39 | 0 | 1 | 97.5% | 0.003612 | 0.042691 |
+| tt_extension | 5 | 3 | 40 | 0 | 0 | 100.0% | 0.002185 | 0.042721 |
+| baseline | 5 | 4 | 40 | 0 | 0 | 100.0% | 0.018640 | 0.042853 |
+| tt | 5 | 4 | 40 | 0 | 0 | 100.0% | 0.018176 | 0.042834 |
+| tt_extension | 5 | 4 | 40 | 0 | 0 | 100.0% | 0.019221 | 0.042982 |
+
+以下矩阵来自同一 40 局样本；K=6 对 N=5 无效，没有运行：
+
+**baseline**
+
+| N \ K | 3 | 4 | 6 |
+|---|---:|---:|---:|
+| 5 | 100.0% | 100.0% | — |
+
+**baseline + TT**
+
+| N \ K | 3 | 4 | 6 |
+|---|---:|---:|---:|
+| 5 | 97.5% | 100.0% | — |
+
+**baseline + TT + Threat Extension**
+
+| N \ K | 3 | 4 | 6 |
+|---|---:|---:|---:|
+| 5 | 100.0% | 100.0% | — |
+
+原始文件位于 `experiments/batch_sample/`；2 局 smoke 矩阵位于 `experiments/batch_smoke/`，没有混入 40 局样本。另有 6 局可选绘图 smoke，已生成并查看 `experiments/plot_smoke/tt_extension_win_rate_heatmap.png`。以上新批量运行共 276 局，均无协议故障；一次正常失败的棋局保留为 TT 配置的 L=1。
+
+短预算、小棋盘和随机对手的结果不能证明面对强 AI 的胜率，也不能从这组结果推断模块普遍更强。未运行组合、默认 5 秒的完整矩阵都未填写数据。
+
+### 9.5 实际测试与范围
+
+```powershell
+python -B -X utf8 -m unittest discover -s tests -p 'test_*.py' -v
+python gui.py --smoke-test
+```
+
+44 项回归测试已通过：22 项核心规则/搜索回归，16 项轮次调度与真实 worker 测试，6 项批量统计/输出测试。核心覆盖不同 N/K、所有 N=5..15 合法 K、合法落子、长连、固定接口、输入只读和超短 time_limit。新增覆盖两方 last_move 独立性、15/5 秒模拟时钟、按时完成但延迟轮询、模式切换与待展示落子、重开/关闭隔离、真实搜索取消、剩余预算扣除构造时间及线程启动失败处理。
+
+真实 Tk 隐藏窗口 smoke 使用 `after` 与后台线程，完成一局 Random 对战，实际经历 Step 暂停、Watch 至少 2 秒间隔、Real-time 继续，并验证黑白各一个标记及关闭。没有使用自动鼠标点击测试。另在真实 15×15 AI 搜索过程中检查了窗口响应与关闭取消。
+
+模拟缺少 Tkinter 时 GUI 提示不可用，但原 `gomoku_ai.py` 仍成功导入并返回合法落子；模拟缺少 Matplotlib 时 CSV/JSON/Markdown 仍正常生成。真实绘图 smoke 也完成。原 CLI 的机机模式仍可正常运行。
+
+当前限制：Python/Tk 与后台搜索会争用 CPU，显示和超时回调可能受操作系统调度延迟影响；不是硬实时 GUI。取消依赖现有 AI 的检查点，daemon 线程不能强制中断任意不合作的外部代码；本 GUI 只提供已知的内部 AI 和 Random，并已验证取消。完整默认批量网格未运行，只报告上述实际样本。

@@ -78,9 +78,19 @@ def main(argv=None):
     parser.add_argument("--games", type=int, default=1)
     parser.add_argument("--seed", type=int, default=20260928)
     parser.add_argument("--quiet", action="store_true")
+    parser.add_argument("--gui", action="store_true", help="Open the optional tkinter interface")
     args = parser.parse_args(argv)
     if not (3 <= args.win <= args.board) or args.time <= 0 or args.games < 1:
         parser.error("Require 3 <= K <= N, time > 0, games >= 1")
+    if args.gui:
+        try:
+            from gui import launch
+        except ImportError as exc:
+            parser.exit(1, f"GUI unavailable: {exc}. The CLI remains available.\n")
+        code = launch(args.board, args.win)
+        if code:
+            parser.exit(code)
+        return
     random.seed(args.seed)
     classes = {}
     try:

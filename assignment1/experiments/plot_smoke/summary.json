@@ -1,0 +1,190 @@
+{
+  "metadata": {
+    "boards": [
+      5,
+      7
+    ],
+    "wins": [
+      3,
+      6
+    ],
+    "configs": [
+      "tt_extension"
+    ],
+    "games_per_combination": 2,
+    "games_as_black_per_combination": 1,
+    "games_as_white_per_combination": 1,
+    "time_limit_seconds": 0.03,
+    "base_seed": 20260928,
+    "skipped_K_greater_than_N": [
+      {
+        "N": 5,
+        "K": 6
+      }
+    ],
+    "requested_combinations": 3,
+    "completed_combinations": 3,
+    "completed": true,
+    "win_rate_definition": "W / games; draws are not fractional wins",
+    "time_unit": "seconds",
+    "failed_games": 0,
+    "elapsed_seconds": 1.375723699980881
+  },
+  "summary": [
+    {
+      "config": "tt_extension",
+      "N": 5,
+      "K": 3,
+      "games": 2,
+      "time_limit": 0.03,
+      "W": 2,
+      "D": 0,
+      "L": 0,
+      "win_rate": 1.0,
+      "avg_move_time": 0.0014684666530229151,
+      "max_move_time": 0.00669680000282824
+    },
+    {
+      "config": "tt_extension",
+      "N": 7,
+      "K": 3,
+      "games": 2,
+      "time_limit": 0.03,
+      "W": 2,
+      "D": 0,
+      "L": 0,
+      "win_rate": 1.0,
+      "avg_move_time": 0.0017102833177583914,
+      "max_move_time": 0.008080200001131743
+    },
+    {
+      "config": "tt_extension",
+      "N": 7,
+      "K": 6,
+      "games": 2,
+      "time_limit": 0.03,
+      "W": 2,
+      "D": 0,
+      "L": 0,
+      "win_rate": 1.0,
+      "avg_move_time": 0.019829747607998018,
+      "max_move_time": 0.02604950004024431
+    }
+  ],
+  "games": [
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260928,
+      "time_limit": 0.03,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.00164899998344481,
+          "avg_seconds": 0.00054966666114827,
+          "max_seconds": 0.0007926999824121594
+        }
+      }
+    },
+    {
+      "N": 5,
+      "K": 3,
+      "seed": 20260929,
+      "time_limit": 0.03,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.007161799934692681,
+          "avg_seconds": 0.00238726664489756,
+          "max_seconds": 0.00669680000282824
+        }
+      }
+    },
+    {
+      "N": 7,
+      "K": 3,
+      "seed": 20260930,
+      "time_limit": 0.03,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 5,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.0018026999314315617,
+          "avg_seconds": 0.0006008999771438539,
+          "max_seconds": 0.0012292999890632927
+        }
+      }
+    },
+    {
+      "N": 7,
+      "K": 3,
+      "seed": 20260931,
+      "time_limit": 0.03,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 6,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 3,
+          "total_seconds": 0.008458999975118786,
+          "avg_seconds": 0.002819666658372929,
+          "max_seconds": 0.008080200001131743
+        }
+      }
+    },
+    {
+      "N": 7,
+      "K": 6,
+      "seed": 20260932,
+      "time_limit": 0.03,
+      "black": "tt_extension",
+      "white": "random",
+      "winner": 1,
+      "plies": 21,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 11,
+          "total_seconds": 0.20763209980214015,
+          "avg_seconds": 0.018875645436558196,
+          "max_seconds": 0.025872899976093322
+        }
+      }
+    },
+    {
+      "N": 7,
+      "K": 6,
+      "seed": 20260933,
+      "time_limit": 0.03,
+      "black": "random",
+      "white": "tt_extension",
+      "winner": 2,
+      "plies": 20,
+      "failure": null,
+      "ai_time_stats": {
+        "tt_extension": {
+          "move_calls": 10,
+          "total_seconds": 0.20879259996581823,
+          "avg_seconds": 0.02087925999658182,
+          "max_seconds": 0.02604950004024431
+        }
+      }
+    }
+  ]
+}
