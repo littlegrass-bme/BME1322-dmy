@@ -1,0 +1,2 @@
+﻿N,K,status,games,wins,draws,losses,win_rate,mean_move_time,max_move_time,mean_depth,mean_nodes,total_plies
+15,15,completed,10,10,0,0,1.0,0.03943213264317942,0.04317429999355227,1.1709844559585492,168.5544041450777,381

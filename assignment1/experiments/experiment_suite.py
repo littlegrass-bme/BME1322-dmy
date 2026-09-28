@@ -14,7 +14,7 @@ from experiments.benchmark import CONFIGS, play_game, summarize
 
 
 DEFAULT_BOARDS = (5, 7, 9, 12, 15)
-DEFAULT_WINS = (3, 4, 5, 6, 7)
+DEFAULT_WINS = tuple(range(3, 16))
 
 
 def build_parser():

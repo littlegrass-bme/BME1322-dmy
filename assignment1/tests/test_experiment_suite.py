@@ -22,6 +22,8 @@ def game(n, k, labels, limit, seed, winner=1):
 
 class ExperimentSuiteTests(unittest.TestCase):
     def test_argument_validation_and_parser(self):
+        defaults = suite.build_parser().parse_args(["random"])
+        self.assertIn(15, defaults.wins)
         args = suite.build_parser().parse_args(["random", "--boards", "5", "7", "--wins", "3", "4"])
         self.assertEqual(args.boards, [5, 7])
         self.assertEqual(args.games, 100)
@@ -33,6 +35,23 @@ class ExperimentSuiteTests(unittest.TestCase):
         with TemporaryDirectory() as td:
             with self.assertRaisesRegex(ValueError, "even"):
                 suite.run_random(Namespace(games=3, time_limit=1, boards=[5], wins=[3], output_dir=Path(td), seed=1))
+
+    def test_default_maximum_pair_is_first_and_large_k_matrix_marker(self):
+        args = suite.build_parser().parse_args(["random", "--games", "2", "--time-limit", ".1"])
+        with TemporaryDirectory() as td:
+            args.output_dir = Path(td)
+            with patch.object(suite, "play_game", side_effect=lambda n, k, labels, limit, seed:
+                              game(n, k, labels, limit, seed, winner=0)) as play:
+                suite.run_random(args)
+            first_call = play.call_args_list[0]
+            self.assertEqual(first_call.args[:2], (15, 15))
+            self.assertEqual(sorted(((n, k) for n in args.boards for k in args.wins if k <= n), reverse=True)[0], (15, 15))
+            path = Path(td) / "invalid.csv"
+            suite._write_matrix(path, [5], [15], {})
+            with path.open(encoding="utf-8-sig") as stream:
+                rows = list(csv.reader(stream))
+            self.assertEqual(rows[0], ["N \\ K", "15"])
+            self.assertEqual(rows[1], ["5", "—"])
 
     def test_non_square_matrix_coordinates_and_invalid_marker(self):
         with TemporaryDirectory() as td:
