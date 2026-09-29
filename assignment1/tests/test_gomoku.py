@@ -187,24 +187,21 @@ class GomokuTests(unittest.TestCase):
 
     def test_module_presets_and_independent_switches(self):
         expected = {
-            "B0": (False, False, False, False),
-            "B1": (True, False, False, False),
-            "B2": (True, True, False, False),
-            "B3": (True, True, True, False),
-            "B4": (True, True, True, True),
+            "B0": (False, False, False),
+            "B1": (True, False, False),
+            "B2": (True, True, False),
+            "B3": (True, True, True),
         }
         for name, flags in expected.items():
             ai = GomokuAI(1, 9, 5).configure(name)
             self.assertEqual((ai.enable_tt, ai.enable_threat_extension,
-                              ai.enable_progressive_neighborhood, ai.enable_opening_book), flags)
-        ai = GomokuAI(1, 9, 5).configure("B4")
+                              ai.enable_progressive_neighborhood), flags)
+        ai = GomokuAI(1, 9, 5).configure("B3")
         ai.enable_tt = False
         ai.enable_threat_extension = False
         ai.enable_progressive_neighborhood = False
-        ai.enable_opening_book = False
         self.assertEqual((ai.use_tt, ai.use_threat_extension,
-                          ai.enable_progressive_neighborhood, ai.enable_opening_book),
-                         (False, False, False, False))
+                          ai.enable_progressive_neighborhood), (False, False, False))
 
     def test_progressive_neighborhood_shallow_search_includes_outer_ring(self):
         class CaptureRoot(GomokuAI):

@@ -1,4 +1,4 @@
-"""Small, reproducible B0-B4 module ablation runner.
+"""Small, reproducible B0-B3 module ablation runner.
 
 This runner is intentionally separate from the official three-mode N x K matrix.
 """
@@ -17,7 +17,7 @@ from arena import call_get_move, check_win, validate_move
 from gomoku_ai import GomokuAI, _Position
 from random_ai import GomokuAI as RandomAI
 
-CONFIGS = ("B0", "B1", "B2", "B3", "B4")
+CONFIGS = ("B0", "B1", "B2", "B3")
 
 
 def play_game(n, k, config, ai_color, limit, seed):
@@ -73,22 +73,18 @@ def summarize(games, config):
             "mean_plies": statistics.mean(g["plies"] for g in games),
             "timeouts": sum(bool(m["stats"].get("timed_out")) for m in ai_moves),
             "failures": sum(g["failure"] is not None for g in games),
-            "book_lookups": sum(m["stats"].get("book_lookups", 0) for m in ai_moves),
-            "book_hits": sum(m["stats"].get("book_hits", 0) for m in ai_moves),
-            "book_lookup_seconds": sum(m["stats"].get("book_lookup_seconds", 0.0) for m in ai_moves),
             "total_plies": sum(g["plies"] for g in games)}
 
 
 def targeted_checks(limit):
     """Compact module-specific diagnostics alongside the Random ablation."""
     result = {"tt_fixed_position": [], "threat_extension_horizon": {},
-              "progressive_neighborhood": {}, "opening_book_lookup": {}}
+              "progressive_neighborhood": {}}
 
     # Same fixed position/depth/value with TT on and off.
     n, k = 7, 5
     board = [[0] * n for _ in range(n)]
     board[3][3], board[3][4], board[0][0], board[6][6] = 1, 2, 1, 2
-    tt_ai = None
     for config in ("B0", "B1"):
         ai = GomokuAI(1, n, k).configure(config)
         ai._deadline = time.perf_counter() + 5.0
@@ -148,20 +144,6 @@ def targeted_checks(limit):
             "config": config, "move": list(move), "elapsed": time.perf_counter() - start,
             "depth": ai.stats.get("depth", 0), "nodes": ai.stats.get("nodes", 0)})
 
-    try:
-        from opening_book import OpeningBook
-        book_path = GomokuAI(1, 15, 5).opening_book_path
-        book = OpeningBook(book_path)
-        opening = [[0] * 15 for _ in range(15)]
-        opening[7][7] = 1
-        start = time.perf_counter()
-        lookup = book.lookup(opening, 2, 15, 5)
-        result["opening_book_lookup"] = {"hit": lookup is not None,
-            "move": list(lookup[0]) if lookup else None,
-            "lookup_seconds": time.perf_counter() - start,
-            "states": len(book.entries), "bytes": book_path.stat().st_size if book_path.exists() else 0}
-    except (ImportError, OSError):
-        result["opening_book_lookup"] = {"hit": False, "error": "book unavailable"}
     return result
 
 
@@ -175,14 +157,6 @@ def run(args):
         raise ValueError("no legal N/K pairs")
     output = {"seed": args.seed, "games_per_pair_config": args.games,
               "time_limit": args.time_limit, "pairs": {}, "summaries": []}
-    try:
-        from opening_book import OpeningBook
-        default_book = GomokuAI(1, 15, 5).opening_book_path
-        output["opening_book"] = {"path": str(default_book),
-                                  "states": len(OpeningBook(default_book).entries),
-                                  "bytes": default_book.stat().st_size if default_book.exists() else 0}
-    except (ImportError, OSError, AttributeError):
-        output["opening_book"] = {"states": 0, "bytes": 0}
     failures = []
     output["targeted"] = targeted_checks(args.time_limit)
     for n, k in pairs:
@@ -204,20 +178,18 @@ def run(args):
                   f"depth={summary['mean_depth']:.2f} nodes={summary['mean_nodes']:.1f}", flush=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding="utf-8")
-    lines = ["# B0–B4 module ablation", "", "Ablation chain: B0 → B1 (+TT) → B2 (+Threat Extension) → B3 (+Progressive Neighborhood) → B4 (+offline opening book).", "",
-             "| N | K | Config | W/D/L | Win rate | Mean s/move | Max s/move | First 6 mean s/move | Mean depth | Mean nodes | Mean plies | Timeouts | Failures | Book hits/lookups |", "|---:|---:|:---|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|:---|"]
+    lines = ["# B0–B3 module ablation", "", "Ablation chain: B0 → B1 (+TT) → B2 (+Threat Extension) → B3 (+Progressive Neighborhood).", "",
+             "| N | K | Config | W/D/L | Win rate | Mean s/move | Max s/move | Mean depth | Mean nodes | Mean plies | Timeouts | Failures |", "|---:|---:|:---|:---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for row in output["summaries"]:
-        lines.append(f"| {row['N']} | {row['K']} | {row['config']} | {row['wins']}/{row['draws']}/{row['losses']} | {row['win_rate']:.1%} | {row['mean_move_time']:.4f} | {row['max_move_time']:.4f} | {row['mean_first_six_move_time']:.4f} | {row['mean_depth']:.2f} | {row['mean_nodes']:.1f} | {row['mean_plies']:.1f} | {row['timeouts']} | {row['failures']} | {row['book_hits']}/{row['book_lookups']} |")
+        lines.append(f"| {row['N']} | {row['K']} | {row['config']} | {row['wins']}/{row['draws']}/{row['losses']} | {row['win_rate']:.1%} | {row['mean_move_time']:.4f} | {row['max_move_time']:.4f} | {row['mean_depth']:.2f} | {row['mean_nodes']:.1f} | {row['mean_plies']:.1f} | {row['timeouts']} | {row['failures']} |")
     target = output["targeted"]
     tt = {item["config"]: item for item in target["tt_fixed_position"]}
     pn = target["progressive_neighborhood"]
-    ob = target["opening_book_lookup"]
     lines += ["", "## Targeted module checks", "",
               f"Fixed-depth TT position (depth 3): cold B0/B1 nodes={tt['B0']['nodes']}/{tt['B1']['nodes']}, scores={tt['B0']['score']:.3f}/{tt['B1']['score']:.3f}; repeated B1 nodes={tt['B1'].get('repeat_nodes', 0)}, hits={tt['B1'].get('repeat_hits', 0)}.",
               f"Threat Extension horizon fixture: {target['threat_extension_horizon']['extensions']} extension(s); extended score={target['threat_extension_horizon']['extended_score']:.3f}, static score={target['threat_extension_horizon']['static_score']:.3f}.",
               f"PN candidate fixture: old candidates={pn['old_candidate_count']}, progressive={pn['progressive_candidate_count']} (tiers 0/1/2={pn['tier0_tier1_tier2']}); B2/B3 moves and search counts are in JSON.",
-              f"Opening book: {ob.get('states', 0)} states, {ob.get('bytes', 0)} bytes; direct lookup hit={ob.get('hit', False)}, lookup={ob.get('lookup_seconds', 0.0):.6f}s.",
-              "", f"Seed base: {args.seed}; games/config/pair: {args.games}, evenly split by color; time limit: {args.time_limit}s.", f"Opening book file: {output['opening_book']['states']} states, {output['opening_book']['bytes']} bytes.", "", f"Detailed JSON: `{args.output.name}`.", ""]
+              "", f"Seed base: {args.seed}; games/config/pair: {args.games}, evenly split by color; time limit: {args.time_limit}s.", "", f"Detailed JSON: `{args.output.name}`.", ""]
     args.output.with_name("summary.md").write_text("\n".join(lines), encoding="utf-8")
     print(f"Saved {args.output} and {args.output.with_name('summary.md')}; failures={len(failures)}")
     if failures:
@@ -225,7 +197,7 @@ def run(args):
 
 
 def build_parser():
-    parser = argparse.ArgumentParser(description="Run B0-B4 incremental Gomoku module ablations")
+    parser = argparse.ArgumentParser(description="Run B0-B3 incremental Gomoku module ablations")
     parser.add_argument("--boards", type=int, nargs="+", default=[5, 7])
     parser.add_argument("--wins", type=int, nargs="+", default=[3, 4])
     parser.add_argument("--games", type=int, default=4)

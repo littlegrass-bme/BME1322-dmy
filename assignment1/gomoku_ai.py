@@ -1,7 +1,6 @@
 """Generalized connect-K AI. The protocol entry points are kept unchanged."""
 
 from time import perf_counter
-from pathlib import Path
 
 NAME = "K-Window AlphaBeta"
 DIRECTIONS = ((0, 1), (1, 0), (1, 1), (1, -1))
@@ -107,9 +106,6 @@ class GomokuAI:
         self.radius = min(2, win_length - 1)
         self.candidate_limit = max(12, 2 * win_length + 4)
         self.enable_progressive_neighborhood = False
-        self.enable_opening_book = False
-        self.opening_book_path = Path(__file__).resolve().parent / "experiments" / "opening_book_15_5.json.gz"
-        self._opening_book = None
         # Missing-stone powers avoid overflow for large K; terminal is separate.
         self.weights = [0.0] + [100000.0 * 0.25 ** (win_length - count)
                                 for count in range(1, win_length + 1)]
@@ -155,17 +151,16 @@ class GomokuAI:
     def configure(self, name):
         """Experiment switch; the required constructor and get_move stay fixed."""
         options = {
-            "baseline": (False, False, False, False),
-            "tt": (True, False, False, False),
-            "tt_extension": (True, True, False, False),
-            "B0": (False, False, False, False),
-            "B1": (True, False, False, False),
-            "B2": (True, True, False, False),
-            "B3": (True, True, True, False),
-            "B4": (True, True, True, True),
+            "baseline": (False, False, False),
+            "tt": (True, False, False),
+            "tt_extension": (True, True, False),
+            "B0": (False, False, False),
+            "B1": (True, False, False),
+            "B2": (True, True, False),
+            "B3": (True, True, True),
         }
         (self.use_tt, self.use_threat_extension,
-         self.enable_progressive_neighborhood, self.enable_opening_book) = options[name]
+         self.enable_progressive_neighborhood) = options[name]
         self._tt.clear()
         return self
 
@@ -185,27 +180,6 @@ class GomokuAI:
     @enable_threat_extension.setter
     def enable_threat_extension(self, enabled):
         self.use_threat_extension = bool(enabled)
-
-    def _lookup_opening_book(self, board):
-        """Lazy optional import/load; any unavailable or invalid book is a miss."""
-        started = perf_counter()
-        self.stats["book_lookups"] = self.stats.get("book_lookups", 0) + 1
-        try:
-            if self._opening_book is None:
-                try:
-                    from opening_book import OpeningBook
-                except Exception:
-                    return None
-                self._opening_book = OpeningBook(self.opening_book_path)
-            result = self._opening_book.lookup(
-                board, self.player_id, self.board_size, self.win_length)
-            if result is not None:
-                self.stats["book_hits"] = self.stats.get("book_hits", 0) + 1
-                return result[0]
-            return None
-        finally:
-            self.stats["book_lookup_seconds"] = (
-                self.stats.get("book_lookup_seconds", 0.0) + perf_counter() - started)
 
     def check_win(self, board, row, col, player):
         """Four-direction >= K test; an empty/foreign origin never wins."""
@@ -474,8 +448,7 @@ class GomokuAI:
     def get_move(self, board, last_opponent_move, time_limit):
         start = perf_counter()
         self.stats = {"nodes": 0, "cutoffs": 0, "depth": 0, "timed_out": False,
-                      "tt_hits": 0, "tt_stores": 0, "extensions": 0,
-                      "book_lookups": 0, "book_hits": 0, "book_lookup_seconds": 0.0}
+                      "tt_hits": 0, "tt_stores": 0, "extensions": 0}
         if self.enable_progressive_neighborhood:
             self.stats.update({"pn_tier0_candidates": 0, "pn_tier1_candidates": 0,
                                "pn_tier2_candidates": 0, "pn_expanded_layers": []})
@@ -500,11 +473,6 @@ class GomokuAI:
             # A first move needs no search; symmetry permits the central cell.
             if position.empty_count == n * n:
                 return fallback
-            # The book is advisory only: proven immediate tactics always win.
-            if self.enable_opening_book and n * n - position.empty_count <= 6:
-                book_move = self._lookup_opening_book(board)
-                if book_move is not None:
-                    return book_move
             moves = self.generate_candidates(position, self.player_id)
             fallback = divmod(moves[0], n)
             cell = self._iterative_deepening(position, moves, moves[0])
