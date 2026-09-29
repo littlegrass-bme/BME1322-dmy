@@ -433,3 +433,5 @@ PN 定向局面中 baseline 候选数为12，PN浅层为18（Tier0/1/2=8/8/2）�
 ```powershell
 python -B -X utf8 -m unittest discover -s tests -v
 ```
+
+仓库中各批次的实际 Random、互战和消融 smoke 成绩按局数及时限分组汇总在 [`experiments/score_summary.md`](experiments/score_summary.md)；不同样本量未合并成正式矩阵。
