@@ -435,3 +435,31 @@ python -B -X utf8 -m unittest discover -s tests -v
 ```
 
 仓库中各批次的实际 Random、互战和消融 smoke 成绩按局数及时限分组汇总在 [`experiments/score_summary.md`](experiments/score_summary.md)；不同样本量未合并成正式矩阵。
+
+### 9.8 搜索提速的独立开关与实测（2026-09-30）
+
+这轮保持 B0–B3、`GomokuAI(player_id, board_size, win_length)`、`get_move(board, last_opponent_move, time_limit)` 和通信接口不变。新增实验开关均默认关闭：`use_fast_move_features`（排序特征局部投影）、`use_history_ordering`（PV/TT/killer/history 排序）、`use_tt_depth_replacement`、`use_pvs`、`use_aspiration`、`use_pn_shared_budget` 和 `use_lmr`。旧 B3 的 PN 候选策略仍可直接对照。所有实验性代码都不查询固定应答或外部引擎。
+
+确定性局面工具 `experiments/search_optimization_ablation.py` 生成 61 个合法未终局局面，覆盖 5×3、5×5、9×4、11×6、15×5、15×15、边界必防、双威胁和接近满盘。原始 B0–B3 基线共 488 条固定深度/固定时限记录，全部合法、输入棋盘未变；其中每配置 40 个局面实际调用排序特征。5×3 的一个双威胁局面在深度 1 未选预设点，8 条相应记录保留为真实基线战术失败，未计作运行错误。测量记录含 Git commit、配置开关、N/K、时限和局面编号；原始 JSON/CSV 留在 Git 忽略的 `_local_benchmark/results/`，不作为正式胜率矩阵。
+
+| 单独开启的优化 | 固定局面实测 | 当前判断 |
+|---|---|---|
+| 局部投影排序特征 | 逐空位比较 61 局面，威胁/潜力完全一致、评分差不超过 `1e-9`、候选排序一致；40 个有效局面固定深度配对中位耗时约降低 51%，固定时限完成深度总数 70→77，逐局无深度退步 | 可用于推荐实验组合，正式默认仍关闭 |
+| PV/TT/killer/history 排序 | 40 个有效局面固定深度分数一致；中位耗时约增加 3.4%，固定时限有 5 个局面少完成一层 | 未过提速门槛，关闭 |
+| TT 深度优先替换 | 固定深度分数一致；中位耗时约增加 1.3%，固定时限深度无稳定改善；已拆分命中、排序、深度足够和实际剪枝统计 | 保留统计与开关，替换策略关闭 |
+| PVS | 深度 3 完整结束的 27 个有效局面分数一致；中位耗时约增加 4.2%，节点总数 13596→13818；其余局面因既定时限或提前终局未作为深度 3 速度样本 | 关闭 |
+| Aspiration Window | 修复有限根窗口 fail-high 后仍继续搜索的真实 bug；40 个有效局面固定深度 2 分数一致，深度 3 可完整比较的 27 个也一致；中位耗时约增加 4.1%，固定时限有深度退步 | 关闭 |
+| PN 共享普通候选预算 | Tier0 战术点不受限；固定局面无新增战术失败。15×15、K=5 的 20 对开局、0.2 秒/步为 26胜/14负；40 对不同开局、1 秒/步为 57胜/23负，配对得分率 71.25%，95% 重抽样区间 63.75%–78.75%，无超时、非法着法或崩溃 | 达到计划的棋力门槛，可用于推荐实验组合，正式默认仍关闭 |
+| 保守 LMR | 15×15、K=5 的 20 对开局、0.2 秒/步为 21胜/19负，区间 42.5%–62.5%，但降深触发次数为 **0**，不能据此判断棋力。另一个 5×5、K=5 固定局面深度 5 触发 26 次降深、22 次重搜，节点 9233→8811，耗时约 0.225→0.235 秒 | 未证明有效，关闭 |
+
+PN 的 40 对 1 秒开局使用相同 seed `20260929`、相同开局逐对交换黑白；前 24 个开局是中心 5×5 内的白方第二手，其余取中心 7×7 外圈，全部 40 个互不重复。该样本中黑方仍赢了 63/80 局，因此不能把总胜率单独解释为通用棋力优势；配对结果显示新策略执白时赢了 17/40 局，而旧策略执白时为 0/40。实验只是当前开局集与时间控制下的证据，不代替课程任意 N/K 正式矩阵或外部公开引擎比赛。
+
+推荐**实验**组合可显式设为：
+
+```python
+ai = GomokuAI(player_id, board_size, win_length).configure("B3")
+ai.use_fast_move_features = True
+ai.use_pn_shared_budget = True
+```
+
+固定局面可运行 `python experiments/search_optimization_ablation.py --configs B0 B1 B2 B3 --fast-features --pn-shared-budget`；PN 配对复现命令为 `python experiments/search_selfplay_ablation.py --board 15 --win 5 --pairs 40 --time 1 --seed 20260929 --config B3 --fast-features --variant-flag use_pn_shared_budget`。LMR 的 40 对、1 秒/步扩展**未运行**，因为 0.2 秒烟测没有任何实际降深，也未达到晋级依据；本轮没有新增 RandomAI 跑分或外部引擎比赛。最终 `python -B -m unittest discover -s tests` 为 **83 项通过**。

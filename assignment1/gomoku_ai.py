@@ -1,5 +1,6 @@
 """Generalized connect-K AI. The protocol entry points are kept unchanged."""
 
+import math
 from time import perf_counter
 
 NAME = "K-Window AlphaBeta"
@@ -106,6 +107,11 @@ class GomokuAI:
         self.radius = min(2, win_length - 1)
         self.candidate_limit = max(12, 2 * win_length + 4)
         self.enable_progressive_neighborhood = False
+        self.use_fast_move_features = False
+        self.use_history_ordering = False
+        self._history_scores = {}
+        self._killer_moves = {}
+        self._root_pv_hint = None
         # Missing-stone powers avoid overflow for large K; terminal is separate.
         self.weights = [0.0] + [100000.0 * 0.25 ** (win_length - count)
                                 for count in range(1, win_length + 1)]
@@ -135,6 +141,12 @@ class GomokuAI:
         self.use_threat_extension = True
         self.tt_limit = 50000
         self._tt = {}
+        self.use_tt_depth_replacement = False
+        self.use_pvs = False
+        self.use_aspiration = False
+        self.use_pn_shared_budget = False
+        self.use_lmr = False
+        self._pn_strategy_id = None
         self.stats = {}
 
     def _ensure_progressive_neighborhoods(self):
@@ -227,6 +239,12 @@ class GomokuAI:
         return score if player == 1 else -score
 
     def _move_features(self, position, cell, player):
+        if self.use_fast_move_features:
+            return self._move_features_projected(position, cell, player)
+        return self._move_features_simulated(position, cell, player)
+
+    def _move_features_simulated(self, position, cell, player):
+        """Reference implementation using a reversible simulated move."""
         before = self.evaluate(position, player)
         position.put(cell, player)
         try:
@@ -238,6 +256,69 @@ class GomokuAI:
             return threats, potential, value
         finally:
             position.undo(cell, player)
+
+    def _move_features_projected(self, position, cell, player):
+        """Calculate the same features from the affected K-windows without mutation."""
+        before = self.evaluate(position, player)
+        windows = self.cell_windows[cell]
+
+        # Match _Position.put's floating-point update sequence: remove every old
+        # window score first, then add every projected score in cell_windows order.
+        projected_window_score = position.window_score
+        for wid in windows:
+            projected_window_score -= self._window_value(position.counts[wid])
+
+        potential = 0
+        for wid in windows:
+            counts = position.counts[wid]
+            projected_counts = [counts[0], counts[1], counts[2]]
+            projected_counts[player] += 1
+            projected_window_score += self._window_value(projected_counts)
+            if (projected_counts[player] == self.win_length - 2
+                    and not projected_counts[3 - player]):
+                potential += 1
+
+        # _change_threat removes old references before the move and adds new
+        # references after it. Aggregate only affected gap deltas; win maps stay
+        # untouched, and distinct winning cells remain distinct regardless of
+        # how many K-windows share each gap.
+        threat_deltas = [{}, {}, {}]
+        for wid in windows:
+            counts = position.counts[wid]
+            for side in (1, 2):
+                if counts[side] == self.win_length - 1 and not counts[3 - side]:
+                    gap = next(point for point in self.windows[wid]
+                               if not position.cells[point])
+                    threat_deltas[side][gap] = threat_deltas[side].get(gap, 0) - 1
+
+        for wid in windows:
+            counts = position.counts[wid]
+            own_after = counts[player] + 1
+            if own_after == self.win_length - 1 and not counts[3 - player]:
+                gap = next(point for point in self.windows[wid]
+                           if point != cell and not position.cells[point])
+                threat_deltas[player][gap] = threat_deltas[player].get(gap, 0) + 1
+
+        projected_threat_counts = [None, 0, 0]
+        for side in (1, 2):
+            count = len(position.wins[side])
+            for gap, delta in threat_deltas[side].items():
+                old_refs = position.wins[side].get(gap, 0)
+                new_refs = old_refs + delta
+                if new_refs < 0:
+                    raise AssertionError("projected threat reference count became negative")
+                if old_refs == 0 and new_refs > 0:
+                    count += 1
+                elif old_refs > 0 and new_refs == 0:
+                    count -= 1
+            projected_threat_counts[side] = count
+
+        projected_score = projected_window_score
+        projected_score += self._threat_bonus(projected_threat_counts[1])
+        projected_score -= self._threat_bonus(projected_threat_counts[2])
+        projected_score = max(-1e9, min(1e9, projected_score))
+        after = projected_score if player == 1 else -projected_score
+        return projected_threat_counts[player], potential, after - before
 
     def order_moves(self, position, moves, player, preferred=None):
         ranked = []
@@ -253,7 +334,7 @@ class GomokuAI:
         ranked.sort(reverse=True)
         return [cell for _, cell in ranked]
 
-    def generate_candidates(self, position, player, expanded=None):
+    def generate_candidates(self, position, player, expanded=None, pn_strategy=None):
         """Local moves; every immediate win/block survives the ordinary cap."""
         if self.enable_progressive_neighborhood:
             if self.board_size * self.board_size == position.empty_count:
@@ -262,7 +343,8 @@ class GomokuAI:
                 self.stats = {}
             if expanded is None:
                 expanded = (self._deadline - perf_counter() >= PN_FULL_R2_MIN_REMAINING_SECONDS)
-            return self._generate_progressive_candidates(position, player, expanded)[0]
+            return self._generate_progressive_candidates(position, player, expanded,
+                                                         pn_strategy)[0]
         forced = set(position.wins[player]) | set(position.wins[3 - player])
         if position.empty_count == self.board_size * self.board_size:
             return [min(range(len(position.cells)), key=self._center_distance)]
@@ -277,7 +359,7 @@ class GomokuAI:
         kept = forced | set(regular)
         return [cell for cell in ordered if cell in kept]
 
-    def _generate_progressive_candidates(self, position, player, expanded):
+    def _generate_progressive_candidates(self, position, player, expanded, pn_strategy=None):
         """Return tier-ordered PN candidates and the emitted per-tier counts."""
         forced = set(position.wins[player]) | set(position.wins[3 - player])
         tactical = set(forced)
@@ -303,32 +385,99 @@ class GomokuAI:
                 tier2.append(cell)
         ordered0 = self.order_moves(position, sorted(tactical), player) if tactical else []
         ordered1 = self.order_moves(position, tier1, player) if tier1 else []
-        tier1 = ordered1[:self.candidate_limit]
-        if expanded:
+        if self.use_pn_shared_budget:
+            strategy = pn_strategy or self._pn_strategy_id or ("shared", "shallow")
+            ordinary_limit = self.candidate_limit
+            if strategy[1] == "shallow":
+                r2_limit = min(ordinary_limit, ordinary_limit // 2)
+            else:
+                r2_limit = min(ordinary_limit, max(2, ordinary_limit // 4))
+            r1_limit = ordinary_limit - r2_limit
             ordered2 = self.order_moves(position, tier2, player) if tier2 else []
-            tier2 = ordered2[:self.candidate_limit]
-        elif tier2:
-            # Preserve a small outer-ring sample in shallow/low-budget layers
-            # without spending time evaluating every R2 move first.
-            stones = [cell for cell, value in enumerate(position.cells) if value]
+            tier1 = ordered1[:r1_limit]
+            tier2 = ordered2[:r2_limit]
+            remaining = ordinary_limit - len(tier1) - len(tier2)
+            if remaining and len(tier1) < r1_limit:
+                extra = ordered2[len(tier2):len(tier2) + remaining]
+                tier2.extend(extra)
+                remaining -= len(extra)
+            if remaining:
+                tier1.extend(ordered1[len(tier1):len(tier1) + remaining])
+                remaining = ordinary_limit - len(tier1) - len(tier2)
+            if remaining:
+                tier2.extend(ordered2[len(tier2):len(tier2) + remaining])
+            # The shared policy always ranks the real R2 ring, independent of
+            # the caller's remaining-time expansion hint.
+            expanded = True
+        else:
+            tier1 = ordered1[:self.candidate_limit]
+            if expanded:
+                ordered2 = self.order_moves(position, tier2, player) if tier2 else []
+                tier2 = ordered2[:self.candidate_limit]
+            elif tier2:
+                # Preserve a small outer-ring sample in shallow/low-budget layers
+                # without spending time evaluating every R2 move first.
+                stones = [cell for cell, value in enumerate(position.cells) if value]
 
-            def quick_outer_rank(cell):
-                self._check_time()
-                row, col = divmod(cell, self.board_size)
-                near = min(max(abs(row - sr), abs(col - sc))
-                           for stone in stones
-                           for sr, sc in [divmod(stone, self.board_size)])
-                return near, self._center_distance(cell), cell
+                def quick_outer_rank(cell):
+                    self._check_time()
+                    row, col = divmod(cell, self.board_size)
+                    near = min(max(abs(row - sr), abs(col - sc))
+                               for stone in stones
+                               for sr, sc in [divmod(stone, self.board_size)])
+                    return near, self._center_distance(cell), cell
 
-            tier2 = sorted(tier2, key=quick_outer_rank)[:PN_SHALLOW_R2_CANDIDATES]
+                tier2 = sorted(tier2, key=quick_outer_rank)[:PN_SHALLOW_R2_CANDIDATES]
         self.stats["pn_tier0_candidates"] = self.stats.get("pn_tier0_candidates", 0) + len(ordered0)
         self.stats["pn_tier1_candidates"] = self.stats.get("pn_tier1_candidates", 0) + len(tier1)
         self.stats["pn_tier2_candidates"] = self.stats.get("pn_tier2_candidates", 0) + len(tier2)
         return ordered0 + tier1 + tier2, (len(ordered0), len(tier1), len(tier2)), expanded
 
+    def _pn_strategy_for_depth(self, depth):
+        return ("shared", "shallow" if depth <= 2 else "deep")
+
     def _check_time(self):
         if perf_counter() >= self._deadline:
             raise SearchTimeout
+
+    def _search_ordered_moves(self, position, moves, player, ply,
+                              pv_move=None, tt_move=None):
+        """Stable ordering hints over the already-retained candidate set."""
+        if not self.use_history_ordering or len(moves) < 2:
+            return list(moves)
+        tactical = set(position.wins[player]) | set(position.wins[3 - player])
+        for cell in moves:
+            for wid in self.cell_windows[cell]:
+                counts = position.counts[wid]
+                if ((counts[player] == self.win_length - 2 and not counts[3 - player])
+                        or (counts[3 - player] == self.win_length - 2 and not counts[player])):
+                    tactical.add(cell)
+                    break
+        killers = self._killer_moves.get(ply, ())
+        def category(cell):
+            if cell in tactical:
+                return 0
+            if cell == pv_move:
+                return 1
+            if cell == tt_move:
+                return 2
+            if cell in killers:
+                return 3
+            return 4
+        # Python's stable sort preserves the generator's order for equal history.
+        return sorted(moves, key=lambda cell: (
+            category(cell), -self._history_scores.get((player, cell), 0)))
+
+    def _record_search_cutoff(self, cell, player, ply, depth):
+        if not self.use_history_ordering:
+            return
+        killers = self._killer_moves.setdefault(ply, [])
+        if cell in killers:
+            killers.remove(cell)
+        killers.insert(0, cell)
+        del killers[2:]
+        key = (player, cell)
+        self._history_scores[key] = self._history_scores.get(key, 0) + max(1, depth) ** 2
 
     def _alphabeta(self, position, depth, alpha, beta, player, last_cell, ply,
                    extension_left=None):
@@ -357,36 +506,88 @@ class GomokuAI:
                 return self.evaluate(position, player)
         # Exact integer bitboards avoid hash collisions. Include extension budget
         # and root-relative ply so cached mate distances cannot change meaning.
-        key = (position.bits[1], position.bits[2], player, extension_left, ply)
+        key = (position.bits[1], position.bits[2], player, extension_left, ply,
+               self._pn_strategy_id)
         preferred = None
         if self.use_tt:
             entry = self._tt.get(key)
             if entry is not None:
+                self.stats["tt_found"] = self.stats.get("tt_found", 0) + 1
                 old_depth, score, bound, preferred = entry
                 if old_depth >= depth:
                     self.stats["tt_hits"] = self.stats.get("tt_hits", 0) + 1
+                    self.stats["tt_depth_qualified"] = self.stats.get("tt_depth_qualified", 0) + 1
                     if bound == "EXACT":
+                        self.stats["tt_cutoffs"] = self.stats.get("tt_cutoffs", 0) + 1
                         return score
                     if bound == "LOWER":
                         alpha = max(alpha, score)
                     else:
                         beta = min(beta, score)
                     if alpha >= beta:
+                        self.stats["tt_cutoffs"] = self.stats.get("tt_cutoffs", 0) + 1
                         return score
         window_alpha, window_beta = alpha, beta
         moves = list(blocks) if blocks else self.generate_candidates(position, player)
-        # A TT hint only reorders retained moves; it never changes the candidate set.
-        if preferred in moves:
-            moves.remove(preferred)
-            moves.insert(0, preferred)
+        if self.use_history_ordering:
+            moves = self._search_ordered_moves(position, moves, player, ply,
+                                               tt_move=preferred)
+        else:
+            # Preserve the original TT-only ordering when the new option is off.
+            if preferred in moves:
+                moves.remove(preferred)
+                moves.insert(0, preferred)
+        # Count a hint whenever it was retained and considered for ordering,
+        # even when a higher-priority forced/PV move remains ahead of it.
+        if self.use_tt and preferred in moves:
+            self.stats["tt_ordering"] = self.stats.get("tt_ordering", 0) + 1
+        lmr_tactical = set()
+        lmr_context = (self.use_lmr and depth >= 4 and not position.wins[player]
+                       and not position.wins[3 - player])
+        if lmr_context:
+            lmr_tactical = set(position.wins[1]) | set(position.wins[2])
+            for candidate in moves:
+                for wid in self.cell_windows[candidate]:
+                    self._check_time()
+                    counts = position.counts[wid]
+                    if ((counts[player] == self.win_length - 2 and not counts[3 - player])
+                            or (counts[3 - player] == self.win_length - 2 and not counts[player])):
+                        lmr_tactical.add(candidate)
+                        break
         best = -float("inf")
         best_cell = moves[0]
-        for cell in moves:
+        for move_index, cell in enumerate(moves):
             self._check_time()
             position.put(cell, player)
             try:
-                value = -self._alphabeta(position, depth - 1, -beta, -alpha,
-                                        3 - player, cell, ply + 1, extension_left)
+                lmr_eligible = (lmr_context and move_index >= 4 and math.isfinite(alpha)
+                                and cell not in lmr_tactical and cell != preferred
+                                and cell != self._root_pv_hint)
+                if lmr_eligible:
+                    narrow = math.nextafter(alpha, math.inf)
+                elif self.use_pvs and move_index > 0 and math.isfinite(alpha):
+                    narrow = math.nextafter(alpha, math.inf)
+                else:
+                    narrow = beta
+                if lmr_eligible and narrow < beta:
+                    self.stats["lmr_reductions"] = self.stats.get("lmr_reductions", 0) + 1
+                    value = -self._alphabeta(position, depth - 2, -narrow, -alpha,
+                                            3 - player, cell, ply + 1, extension_left)
+                    if value > alpha:
+                        self.stats["lmr_researches"] = self.stats.get("lmr_researches", 0) + 1
+                        value = -self._alphabeta(position, depth - 1, -beta, -alpha,
+                                                3 - player, cell, ply + 1, extension_left)
+                elif narrow < beta:
+                    self.stats["pvs_scouts"] = self.stats.get("pvs_scouts", 0) + 1
+                    value = -self._alphabeta(position, depth - 1, -narrow, -alpha,
+                                            3 - player, cell, ply + 1, extension_left)
+                    if alpha < value < beta:
+                        self.stats["pvs_researches"] = self.stats.get("pvs_researches", 0) + 1
+                        value = -self._alphabeta(position, depth - 1, -beta, -alpha,
+                                                3 - player, cell, ply + 1, extension_left)
+                else:
+                    value = -self._alphabeta(position, depth - 1, -beta, -alpha,
+                                            3 - player, cell, ply + 1, extension_left)
             finally:
                 position.undo(cell, player)
             if value > best:
@@ -394,44 +595,101 @@ class GomokuAI:
             alpha = max(alpha, value)
             if alpha >= beta:
                 self.stats["cutoffs"] += 1
+                self._record_search_cutoff(cell, player, ply, depth)
                 break
         if self.use_tt:
             bound = "UPPER" if best <= window_alpha else "LOWER" if best >= window_beta else "EXACT"
-            if key in self._tt or len(self._tt) < self.tt_limit:
+            old_entry = self._tt.get(key)
+            should_store = (old_entry is None or not self.use_tt_depth_replacement
+                            or depth >= old_entry[0])
+            if should_store and (old_entry is not None or len(self._tt) < self.tt_limit):
                 self._tt[key] = (depth, best, bound, best_cell)
                 self.stats["tt_stores"] = self.stats.get("tt_stores", 0) + 1
         return best
 
-    def _search_root(self, position, depth, moves):
-        alpha, beta = -float("inf"), float("inf")
+    def _search_root(self, position, depth, moves, alpha=-float("inf"), beta=float("inf")):
+        if self.use_history_ordering:
+            moves = self._search_ordered_moves(position, moves, self.player_id, 0,
+                                               pv_move=self._root_pv_hint)
         best_cell, best_score = moves[0], -float("inf")
-        for cell in moves:
+        for move_index, cell in enumerate(moves):
             self._check_time()
             position.put(cell, self.player_id)
             try:
-                value = -self._alphabeta(position, depth - 1, -beta, -alpha,
-                                        3 - self.player_id, cell, 1,
-                                        int(self.use_threat_extension))
+                if self.use_pvs and move_index > 0 and math.isfinite(alpha):
+                    narrow = math.nextafter(alpha, math.inf)
+                else:
+                    narrow = beta
+                if narrow < beta:
+                    self.stats["pvs_scouts"] = self.stats.get("pvs_scouts", 0) + 1
+                    value = -self._alphabeta(position, depth - 1, -narrow, -alpha,
+                                            3 - self.player_id, cell, 1,
+                                            int(self.use_threat_extension))
+                    if alpha < value < beta:
+                        self.stats["pvs_researches"] = self.stats.get("pvs_researches", 0) + 1
+                        value = -self._alphabeta(position, depth - 1, -beta, -alpha,
+                                                3 - self.player_id, cell, 1,
+                                                int(self.use_threat_extension))
+                else:
+                    value = -self._alphabeta(position, depth - 1, -beta, -alpha,
+                                            3 - self.player_id, cell, 1,
+                                            int(self.use_threat_extension))
             finally:
                 position.undo(cell, self.player_id)
             if value > best_score:
                 best_score, best_cell = value, cell
             alpha = max(alpha, value)
+            if alpha >= beta:
+                # A finite root beta is an aspiration fail-high. Stop here so
+                # the caller widens the window before considering later moves.
+                break
         return best_cell, best_score
 
     def _iterative_deepening(self, position, moves, fallback):
         best_cell = fallback
+        previous_score = None
         for depth in range(1, min(self.max_depth, position.empty_count) + 1):
             try:
                 self._check_time()
                 if self.enable_progressive_neighborhood:
-                    remaining = self._deadline - perf_counter()
-                    expanded = remaining >= PN_FULL_R2_MIN_REMAINING_SECONDS
-                    moves, _, _ = self._generate_progressive_candidates(position, self.player_id, expanded)
+                    if self.use_pn_shared_budget:
+                        self._pn_strategy_id = self._pn_strategy_for_depth(depth)
+                        moves, _, _ = self._generate_progressive_candidates(
+                            position, self.player_id, expanded=True,
+                            pn_strategy=self._pn_strategy_id)
+                        expanded = True
+                    else:
+                        self._pn_strategy_id = None
+                        remaining = self._deadline - perf_counter()
+                        expanded = remaining >= PN_FULL_R2_MIN_REMAINING_SECONDS
+                        moves, _, _ = self._generate_progressive_candidates(position, self.player_id, expanded)
                     if expanded:
                         layers = self.stats.setdefault("pn_expanded_layers", [])
                         layers.append(depth)
-                cell, score = self._search_root(position, depth, moves)
+                if (self.use_aspiration and depth >= 2 and previous_score is not None
+                        and abs(previous_score) < MATE / 2):
+                    delta = max(1000.0, 0.25 * abs(previous_score))
+                    if delta < MATE / 2:
+                        lower, upper = previous_score - delta, previous_score + delta
+                        while True:
+                            self._check_time()
+                            cell, score = self._search_root(position, depth, moves, lower, upper)
+                            if score <= lower:
+                                self.stats["aspiration_fail_low"] = self.stats.get("aspiration_fail_low", 0) + 1
+                            elif score >= upper:
+                                self.stats["aspiration_fail_high"] = self.stats.get("aspiration_fail_high", 0) + 1
+                            else:
+                                break
+                            self.stats["aspiration_researches"] = self.stats.get("aspiration_researches", 0) + 1
+                            delta *= 2.0
+                            if delta >= MATE / 2:
+                                cell, score = self._search_root(position, depth, moves)
+                                break
+                            lower, upper = previous_score - delta, previous_score + delta
+                    else:
+                        cell, score = self._search_root(position, depth, moves)
+                else:
+                    cell, score = self._search_root(position, depth, moves)
                 self._check_time()
             except SearchTimeout:
                 self.stats["timed_out"] = True
@@ -440,6 +698,8 @@ class GomokuAI:
             best_cell = cell
             self.stats["depth"] = depth
             self.stats["score"] = score
+            previous_score = score
+            self._root_pv_hint = best_cell
             moves = [cell] + [move for move in moves if move != cell]
             if abs(score) > MATE / 2:
                 break
@@ -448,11 +708,22 @@ class GomokuAI:
     def get_move(self, board, last_opponent_move, time_limit):
         start = perf_counter()
         self.stats = {"nodes": 0, "cutoffs": 0, "depth": 0, "timed_out": False,
-                      "tt_hits": 0, "tt_stores": 0, "extensions": 0}
+                      "tt_found": 0, "tt_ordering": 0, "tt_depth_qualified": 0,
+                      "tt_cutoffs": 0, "tt_hits": 0, "tt_stores": 0, "extensions": 0,
+                      "pvs_scouts": 0, "pvs_researches": 0,
+                      "aspiration_fail_low": 0, "aspiration_fail_high": 0,
+                      "aspiration_researches": 0,
+                      "lmr_reductions": 0, "lmr_researches": 0}
         if self.enable_progressive_neighborhood:
             self.stats.update({"pn_tier0_candidates": 0, "pn_tier1_candidates": 0,
                                "pn_tier2_candidates": 0, "pn_expanded_layers": []})
         self._tt.clear()  # no cross-turn values or cross-game memory
+        self._pn_strategy_id = (("shared", "shallow")
+                                if self.enable_progressive_neighborhood
+                                and self.use_pn_shared_budget else None)
+        self._history_scores.clear()
+        self._killer_moves.clear()
+        self._root_pv_hint = None
         # Establish a legal fallback before any window construction or sorting.
         n = self.board_size
         center = (n // 2, n // 2)

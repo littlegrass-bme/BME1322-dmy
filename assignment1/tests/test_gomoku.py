@@ -10,9 +10,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
 
 import arena
 from gomoku_ai import GomokuAI, MATE, SearchTimeout, _Position
+from search_optimization_ablation import build_fixtures
 
 
 def blank(n):
@@ -171,6 +173,274 @@ class GomokuTests(unittest.TestCase):
             self.assertIn(target[0] * n + target[1], candidates)
             self.assertGreaterEqual(ai.stats["pn_tier0_candidates"], 1)
 
+    def test_pn_shared_budget_caps_ordinary_moves_and_covers_both_rings(self):
+        n, k = 7, 4
+        board = blank(n)
+        board[3][3] = 1
+        ai = GomokuAI(1, n, k).configure("B3")
+        ai.use_pn_shared_budget = True
+        ai.candidate_limit = 8
+        position = _Position(ai, board)
+        r1 = {cell for cell, count in enumerate(position.neighbors_r1) if count}
+        r2 = {cell for cell, count in enumerate(position.neighbors) if count} - r1
+        self.assertEqual(len(r1), 8)
+        self.assertEqual(len(r2), 16)
+        shallow, counts_shallow, _ = ai._generate_progressive_candidates(
+            position, 1, expanded=False, pn_strategy=("shared", "shallow"))
+        shallow_time_hint, _, was_expanded = ai._generate_progressive_candidates(
+            position, 1, expanded=True, pn_strategy=("shared", "shallow"))
+        deep, counts_deep, _ = ai._generate_progressive_candidates(
+            position, 1, expanded=True, pn_strategy=("shared", "deep"))
+        shallow_set, deep_set = set(shallow), set(deep)
+        self.assertEqual(set(shallow_time_hint), shallow_set)
+        self.assertTrue(was_expanded)
+        self.assertEqual(counts_shallow[1:], (4, 4))
+        self.assertEqual(counts_deep[1:], (6, 2))
+        self.assertLessEqual(counts_shallow[1] + counts_shallow[2], ai.candidate_limit)
+        self.assertLessEqual(counts_deep[1] + counts_deep[2], ai.candidate_limit)
+        self.assertTrue(shallow_set & r1 and shallow_set & r2)
+        self.assertTrue(deep_set & r1 and deep_set & r2)
+
+        # Legacy B3 still keeps separate per-ring caps when the option is off.
+        legacy = GomokuAI(1, n, k).configure("B3")
+        legacy.candidate_limit = 8
+        legacy_position = _Position(legacy, board)
+        legacy_moves, legacy_counts, _ = legacy._generate_progressive_candidates(
+            legacy_position, 1, expanded=True)
+        self.assertEqual(legacy_counts[1:], (8, 8))
+        self.assertNotEqual(set(legacy_moves), shallow_set)
+
+    def test_pn_shared_budget_preserves_tier0_and_k_equals_n(self):
+        n = k = 15
+        for row, player, stone in ((0, 1, 1), (1, 1, 2)):
+            board = blank(n)
+            board[row][:14] = [stone] * 14
+            ai = GomokuAI(player, n, k).configure("B3")
+            ai.use_pn_shared_budget = True
+            ai.candidate_limit = 1
+            position = _Position(ai, board)
+            candidates = ai.generate_candidates(position, player, expanded=False)
+            self.assertIn(row * n + 14, candidates)
+        board = blank(7)
+        board[3][1] = board[3][2] = 1
+        board[1][3] = board[2][3] = 1
+        board[3][0] = board[0][3] = 2
+        board[6][6] = board[6][5] = 2
+        ai = GomokuAI(1, 7, 4).configure("B3")
+        ai.use_pn_shared_budget = True
+        position = _Position(ai, board)
+        center = 3 * 7 + 3
+        self.assertIn(center, ai.generate_candidates(position, 1))
+
+    def test_pn_shared_budget_is_inert_when_pn_is_disabled(self):
+        board = blank(9)
+        board[4][4] = 1
+        board[3][4] = 2
+        ordinary = GomokuAI(1, 9, 4).configure("B2")
+        option_on = GomokuAI(1, 9, 4).configure("B2")
+        option_on.use_pn_shared_budget = True
+        self.assertFalse(ordinary.enable_progressive_neighborhood)
+        self.assertEqual(ordinary.generate_candidates(_Position(ordinary, board), 1),
+                         option_on.generate_candidates(_Position(option_on, board), 1))
+        self.assertEqual(ordinary.get_move(board, (3, 4), 0.05),
+                         option_on.get_move(board, (3, 4), 0.05))
+
+    def test_pn_shared_budget_is_root_depth_stable_and_tt_isolated(self):
+        board = blank(7)
+        board[3][3] = 1
+        node_counts = []
+        for shared in (False, True):
+            ai = GomokuAI(2, 7, 4).configure("B3")
+            ai.use_pn_shared_budget = shared
+            ai.candidate_limit = 8
+            ai.max_depth = 1
+            ai._deadline = float("inf")
+            ai.stats = {"nodes": 0, "cutoffs": 0, "depth": 0,
+                        "pn_tier0_candidates": 0, "pn_tier1_candidates": 0,
+                        "pn_tier2_candidates": 0}
+            position = _Position(ai, board)
+            moves = ai.generate_candidates(position, 2)
+            ai._iterative_deepening(position, moves, moves[0])
+            node_counts.append(ai.stats["nodes"])
+        self.assertNotEqual(node_counts[0], node_counts[1])
+
+        ai = GomokuAI(2, 7, 4).configure("B3")
+        ai.use_pn_shared_budget = True
+        ai.candidate_limit = 4
+        ai.max_depth = 3
+        ai._deadline = float("inf")
+        ai.stats = {"nodes": 0, "cutoffs": 0, "depth": 0}
+        position = _Position(ai, board)
+        moves = ai.generate_candidates(position, 2)
+        ai._iterative_deepening(position, moves, moves[0])
+        strategies = {key[-1] for key in ai._tt}
+        self.assertIn(("shared", "shallow"), strategies)
+        self.assertIn(("shared", "deep"), strategies)
+
+        ai._tt.clear()
+        ai._pn_strategy_id = ("shared", "shallow")
+        position = _Position(ai, board)
+        shallow_key = (position.bits[1], position.bits[2], 2, 0, 0,
+                       ("shared", "shallow"))
+        ai._tt[shallow_key] = (10, 123.0, "EXACT", 0)
+        ai.stats = {"nodes": 0, "cutoffs": 0}
+        ai._pn_strategy_id = ("shared", "deep")
+        ai._alphabeta(position, 1, -float("inf"), float("inf"), 2, None, 0, 0)
+        self.assertEqual(ai.stats.get("tt_found", 0), 0)
+
+    def test_pn_shared_budget_short_time_is_legal_and_nonmutating(self):
+        board = blank(9)
+        board[4][4] = 1
+        board[3][4] = 2
+        saved = [row[:] for row in board]
+        ai = GomokuAI(1, 9, 4).configure("B3")
+        ai.use_pn_shared_budget = True
+        move = ai.get_move(board, (3, 4), 0.001)
+        self.assertIsNone(arena.validate_move(move, board))
+        self.assertEqual(board, saved)
+
+    def test_lmr_reduces_late_quiet_moves_and_researches_fail_high(self):
+        class TrackRootReplies(GomokuAI):
+            def __init__(self, *args):
+                super().__init__(*args)
+                self.root_reply_depths = {}
+
+            def _alphabeta(self, position, depth, alpha, beta, player, last_cell, ply,
+                           extension_left=None):
+                if ply == 1:
+                    self.root_reply_depths.setdefault(last_cell, []).append(depth)
+                return super()._alphabeta(position, depth, alpha, beta, player,
+                                          last_cell, ply, extension_left)
+
+        quiet_board = blank(7)
+        quiet_board[3][3] = 1
+        self.assertFalse(GomokuAI(2, 7, 4).use_lmr)
+        shallow_ai = GomokuAI(2, 7, 4).configure("baseline")
+        shallow_ai.use_lmr = True
+        shallow_ai._deadline = float("inf")
+        shallow_ai.stats = {"nodes": 0, "cutoffs": 0, "lmr_reductions": 0,
+                            "lmr_researches": 0}
+        shallow_position = _Position(shallow_ai, quiet_board)
+        shallow_ai._alphabeta(shallow_position, 3, -float("inf"), float("inf"),
+                              2, None, 0, 0)
+        self.assertEqual(shallow_ai.stats["lmr_reductions"], 0)
+
+        quiet_ai = TrackRootReplies(2, 7, 4).configure("baseline")
+        quiet_ai.use_lmr = True
+        quiet_ai.use_pvs = True
+        quiet_ai._deadline = float("inf")
+        quiet_ai.stats = {"nodes": 0, "cutoffs": 0, "lmr_reductions": 0,
+                          "lmr_researches": 0}
+        quiet_position = _Position(quiet_ai, quiet_board)
+        quiet_saved = fingerprint(quiet_position)
+        quiet_moves = quiet_ai.generate_candidates(quiet_position, 2)
+        quiet_ai._alphabeta(quiet_position, 4, -float("inf"), float("inf"),
+                            2, None, 0, 0)
+        self.assertGreater(quiet_ai.stats["lmr_reductions"], 0)
+        self.assertGreater(quiet_ai.stats["lmr_researches"], 0)
+        self.assertTrue(all(quiet_ai.root_reply_depths[cell][0] == 3
+                            for cell in quiet_moves[:4]))
+        self.assertTrue(any(quiet_ai.root_reply_depths[cell][0] == 2
+                            for cell in quiet_moves[4:]))
+        self.assertEqual(fingerprint(quiet_position), quiet_saved)
+
+        board = blank(7)
+        board[3][2] = board[3][3] = 1  # K-2 threats must remain full-depth.
+        board[0][0] = board[6][6] = 2
+        ai = TrackRootReplies(1, 7, 4).configure("baseline")
+        ai.use_lmr = True
+        ai._deadline = float("inf")
+        ai.stats = {"nodes": 0, "cutoffs": 0, "lmr_reductions": 0,
+                    "lmr_researches": 0}
+        position = _Position(ai, board)
+        saved = fingerprint(position)
+        moves = ai.generate_candidates(position, 1)
+        tactical = {cell for cell in moves if any(
+            (position.counts[wid][1] == 2 and not position.counts[wid][2])
+            or (position.counts[wid][2] == 2 and not position.counts[wid][1])
+            for wid in ai.cell_windows[cell])}
+        self.assertTrue(tactical)
+        ai._alphabeta(position, 4, -float("inf"), float("inf"), 1, None, 0, 0)
+        self.assertGreater(ai.stats["lmr_reductions"], 0)
+        for cell in tactical:
+            self.assertTrue(ai.root_reply_depths.get(cell))
+            self.assertTrue(all(depth == 3 for depth in ai.root_reply_depths[cell]),
+                            (cell, ai.root_reply_depths[cell]))
+        self.assertEqual(fingerprint(position), saved)
+
+    def test_lmr_disabled_forced_tactics_and_combined_tt_pn(self):
+        win = blank(7)
+        win[3][1:4] = [1] * 3
+        block = blank(7)
+        block[3][1:4] = [2] * 3
+        for board in (win, block):
+            ai = GomokuAI(1, 7, 4).configure("B3")
+            ai.use_pn_shared_budget = True
+            ai.use_lmr = True
+            ai.candidate_limit = 6
+            before = [row[:] for row in board]
+            position = _Position(ai, board)
+            ai.stats = {"nodes": 0, "cutoffs": 0, "lmr_reductions": 0,
+                        "lmr_researches": 0}
+            ai._alphabeta(position, 4, -float("inf"), float("inf"),
+                          1, None, 0, 0)
+            self.assertEqual(ai.stats["lmr_reductions"], 0)
+            self.assertEqual(board, before)
+
+        n = k = 15
+        board = blank(n)
+        board[7][7] = 1
+        ai = GomokuAI(2, n, k).configure("B3")
+        ai.use_pn_shared_budget = True
+        ai.use_lmr = True
+        ai.candidate_limit = 6
+        ai._deadline = float("inf")
+        ai.stats = {"nodes": 0, "cutoffs": 0, "depth": 0,
+                    "lmr_reductions": 0, "lmr_researches": 0}
+        position = _Position(ai, board)
+        saved = fingerprint(position)
+        ai._pn_strategy_id = ("shared", "deep")
+        ai._alphabeta(position, 4, -float("inf"), float("inf"), 2, None, 0, 0)
+        self.assertGreater(ai.stats["lmr_reductions"], 0)
+        self.assertTrue(any(key[-1] == ("shared", "deep") for key in ai._tt))
+        self.assertEqual(fingerprint(position), saved)
+
+    def test_lmr_timeout_restores_board_and_short_budget_is_legal(self):
+        class CheckTimeout(GomokuAI):
+            checks_left = None
+
+            def _check_time(self):
+                if self.checks_left is not None:
+                    self.checks_left -= 1
+                    if self.checks_left <= 0:
+                        raise SearchTimeout
+
+        board = blank(7)
+        board[3][3] = 1
+        for cutoff in (25, 60, 100):
+            ai = CheckTimeout(2, 7, 4).configure("tt")
+            ai.use_lmr = True
+            ai._deadline = float("inf")
+            ai.stats = {"nodes": 0, "cutoffs": 0, "lmr_reductions": 0,
+                        "lmr_researches": 0}
+            position = _Position(ai, board)
+            saved = fingerprint(position)
+            moves = ai.generate_candidates(position, 2)
+            ai.checks_left = cutoff
+            try:
+                ai._alphabeta(position, 4, -float("inf"), float("inf"), 2, None, 0, 0)
+            except SearchTimeout:
+                pass
+            self.assertEqual(fingerprint(position), saved)
+
+        short = GomokuAI(2, 7, 4).configure("B2")
+        short.use_lmr = True
+        before = [row[:] for row in board]
+        move = short.get_move(board, (3, 3), 0.001)
+        self.assertIsNone(arena.validate_move(move, board))
+        self.assertEqual(board, before)
+        self.assertEqual(short.stats["lmr_reductions"], 0)
+
     def test_progressive_neighborhood_disabled_aliases_preserve_moves(self):
         n = k = 15
         board = blank(n)
@@ -202,6 +472,85 @@ class GomokuTests(unittest.TestCase):
         ai.enable_progressive_neighborhood = False
         self.assertEqual((ai.use_tt, ai.use_threat_extension,
                           ai.enable_progressive_neighborhood), (False, False, False))
+
+    def test_history_ordering_is_opt_in_stable_and_keeps_candidates(self):
+        n, k = 7, 4
+        board = blank(n)
+        board[3][1:3] = [1, 1]
+        board[1][3] = board[2][3] = 1
+        ai = GomokuAI(1, n, k)
+        self.assertFalse(ai.use_history_ordering)
+        position = _Position(ai, board)
+        original = ai.generate_candidates(position, 1)
+        ai.use_history_ordering = True
+        # Calculate the PN Tier0 threat points independently from the ordering helper.
+        tier0 = set(position.wins[1]) | set(position.wins[2])
+        for cell in original:
+            if any((position.counts[wid][1] == k - 2 and not position.counts[wid][2])
+                   or (position.counts[wid][2] == k - 2 and not position.counts[wid][1])
+                   for wid in ai.cell_windows[cell]):
+                tier0.add(cell)
+        ordered = ai._search_ordered_moves(position, original, 1, 0,
+                                           pv_move=original[-1], tt_move=original[-2])
+        self.assertEqual(set(ordered), set(original))
+        self.assertEqual(len(ordered), len(original))
+        self.assertTrue(tier0)
+        self.assertTrue(tier0.issubset(set(ordered[:len(tier0)])))
+        # A PV hint cannot move ahead of a retained forced/PN Tier0 move.
+        if original[-1] not in tier0:
+            self.assertLess(max(ordered.index(cell) for cell in tier0), ordered.index(original[-1]))
+
+    def test_history_ordering_preserves_fixed_depth_value_and_board(self):
+        n, k = 7, 4
+        board = blank(n)
+        board[3][2] = 1
+        board[3][3] = 2
+        board[2][3] = 1
+        snapshot = [row[:] for row in board]
+        results = []
+        for enabled in (False, True):
+            ai = GomokuAI(1, n, k).configure("B2")
+            ai.use_history_ordering = enabled
+            ai.max_depth = 2
+            ai._deadline = float("inf")
+            ai.stats = {"nodes": 0, "cutoffs": 0, "depth": 0,
+                        "tt_hits": 0, "tt_stores": 0, "extensions": 0}
+            position = _Position(ai, board)
+            moves = ai.generate_candidates(position, 1)
+            cell = ai._iterative_deepening(position, moves, moves[0])
+            results.append(ai.stats["score"])
+            self.assertIn(divmod(cell, n), [(r, c) for r in range(n) for c in range(n)
+                                            if board[r][c] == 0])
+            self.assertEqual(board, snapshot)
+        self.assertAlmostEqual(results[0], results[1], delta=1e-6)
+
+    def test_history_ordering_handles_tactics_pn_and_timeout(self):
+        n = k = 5
+        win_board = blank(n)
+        win_board[2][:4] = [1] * 4
+        block_board = blank(n)
+        block_board[1][:4] = [2] * 4
+        for board, expected in ((win_board, (2, 4)), (block_board, (1, 4))):
+            ai = GomokuAI(1, n, k)
+            ai.use_history_ordering = True
+            self.assertEqual(ai.get_move(board, None, 0.05), expected)
+        ai = GomokuAI(1, 7, 4).configure("B3")
+        ai.use_history_ordering = True
+        board = blank(7)
+        board[3][3] = 1
+        before = [row[:] for row in board]
+        position = _Position(ai, board)
+        ai.stats = {"nodes": 0, "cutoffs": 0, "pn_tier0_candidates": 0,
+                    "pn_tier1_candidates": 0, "pn_tier2_candidates": 0}
+        moves = ai.generate_candidates(position, 1, expanded=False)
+        ordered = ai._search_ordered_moves(position, moves, 1, 0)
+        self.assertEqual(set(ordered), set(moves))
+        ai._record_search_cutoff(ordered[0], 1, 1, 2)
+        self.assertTrue(ai._killer_moves[1])
+        ai.get_move(board, None, 0.001)
+        self.assertFalse(ai._killer_moves)
+        self.assertFalse(ai._history_scores)
+        self.assertEqual(board, before)
 
     def test_progressive_neighborhood_shallow_search_includes_outer_ring(self):
         class CaptureRoot(GomokuAI):
@@ -272,6 +621,58 @@ class GomokuTests(unittest.TestCase):
                     self.assertAlmostEqual(ai.evaluate(p, 1), score, delta=1e-6)
             swapped = [[3 - x if x else 0 for x in row] for row in board]
             self.assertAlmostEqual(score, -ai.evaluate(_Position(ai, swapped), 1), delta=1e-6)
+
+    def test_projected_move_features_match_simulation_on_all_fixed_fixtures(self):
+        self.assertFalse(GomokuAI(1, 5, 3).use_fast_move_features)
+
+        def state(position):
+            return (position.cells[:], [counts[:] for counts in position.counts],
+                    dict(position.wins[1]), dict(position.wins[2]), position.bits[:],
+                    position.neighbors[:],
+                    position.neighbors_r1[:] if position.neighbors_r1 is not None else None,
+                    position.empty_count, position.window_score)
+
+        fixtures = build_fixtures()
+        self.assertEqual(len(fixtures), 61)
+        for fixture in fixtures:
+            n, k, board = fixture["N"], fixture["K"], fixture["board"]
+            for config in ("B0", "B3"):
+                ai = GomokuAI(fixture["player"], n, k).configure(config)
+                ai._deadline = float("inf")
+                ai.stats = {"nodes": 0, "cutoffs": 0}
+                position = _Position(ai, board)
+                empty_cells = [cell for cell, value in enumerate(position.cells) if not value]
+
+                for player in (1, 2):
+                    for cell in empty_cells:
+                        before = state(position)
+                        simulated = ai._move_features_simulated(position, cell, player)
+                        self.assertEqual(state(position), before, (fixture["id"], config, player, cell, "simulated"))
+                        projected = ai._move_features_projected(position, cell, player)
+                        self.assertEqual(state(position), before, (fixture["id"], config, player, cell, "projected"))
+                        self.assertEqual(simulated[:2], projected[:2], (fixture["id"], config, player, cell))
+                        self.assertAlmostEqual(simulated[2], projected[2], delta=1e-9,
+                                               msg=(fixture["id"], config, player, cell))
+
+                    before = state(position)
+                    ai.use_fast_move_features = False
+                    moves = ai.generate_candidates(position, player)
+                    old_order = ai.order_moves(position, moves, player)
+                    self.assertEqual(state(position), before, (fixture["id"], config, player, "old order"))
+                    ai.use_fast_move_features = True
+                    projected_order = ai.order_moves(position, moves, player)
+                    self.assertEqual(projected_order, old_order, (fixture["id"], config, player, "order"))
+                    self.assertEqual(state(position), before, (fixture["id"], config, player, "fast order"))
+
+        # The bypass path at a sub-2ms budget remains legal and non-mutating.
+        short = next(f for f in fixtures if (f["N"], f["K"]) == (15, 15))
+        ai = GomokuAI(short["player"], short["N"], short["K"]).configure("B0")
+        ai.use_fast_move_features = True
+        original = [row[:] for row in short["board"]]
+        submitted = [row[:] for row in original]
+        move = ai.get_move(submitted, short["last_opponent_move"], 0.001)
+        self.assertIsNone(arena.validate_move(move, original))
+        self.assertEqual(submitted, original)
 
     def test_double_threat_is_distinct_winning_cells(self):
         for k in (3, 4, 5, 7):
@@ -411,6 +812,320 @@ class GomokuTests(unittest.TestCase):
                         full = ai._alphabeta(p, 3, -float("inf"), float("inf"), 1, None, 0)
                         self.assertAlmostEqual(score, full, delta=1e-6)
             self.assertAlmostEqual(*results, delta=1e-6)
+
+    def test_tt_depth_replacement_and_capacity(self):
+        board = blank(7)
+        board[3][3] = 1
+        ai = GomokuAI(2, 7, 4).configure("tt")
+        ai.use_tt_depth_replacement = True
+        ai._deadline = float("inf")
+        position = _Position(ai, board)
+        key = (position.bits[1], position.bits[2], 2, 0, 0, None)
+        ai.stats = {"nodes": 0, "cutoffs": 0}
+        ai._tt[key] = (5, 123.0, "EXACT", 0)
+        self.assertEqual(ai._alphabeta(position, 2, -float("inf"), float("inf"),
+                                       2, None, 0, 0), 123.0)
+        self.assertEqual(ai._tt[key][0], 5)  # A shallower request cannot replace it.
+
+        for old_depth, requested_depth in ((0, 1), (1, 1), (1, 2)):
+            ai._tt.clear()
+            ai._tt[key] = (old_depth, 1e100, "UPPER", 0)
+            ai.stats = {"nodes": 0, "cutoffs": 0}
+            ai._alphabeta(position, requested_depth, -float("inf"), float("inf"),
+                          2, None, 0, 0)
+            self.assertEqual(ai._tt[key][0], requested_depth)
+
+        ai.tt_limit = 1
+        ai._tt.clear()
+        other_key = (position.bits[1], position.bits[2], 2, 1, 0, None)
+        ai._tt[other_key] = (9, 9.0, "EXACT", 0)
+        ai.stats = {"nodes": 0, "cutoffs": 0}
+        ai._alphabeta(position, 1, -float("inf"), float("inf"), 2, None, 0, 0)
+        self.assertEqual(set(ai._tt), {other_key})
+
+    def test_tt_detailed_statistics_and_key_dimensions(self):
+        board = blank(7)
+        board[3][3] = 1
+        ai = GomokuAI(2, 7, 4).configure("tt")
+        ai.use_history_ordering = True
+        ai._deadline = float("inf")
+        position = _Position(ai, board)
+        key = (position.bits[1], position.bits[2], 2, 0, 0, None)
+        moves = ai.generate_candidates(position, 2)
+        hint = next(cell for cell in moves
+                    if cell not in position.wins[1] and cell not in position.wins[2]
+                    and not any((position.counts[wid][1] == ai.win_length - 2 and not position.counts[wid][2])
+                                or (position.counts[wid][2] == ai.win_length - 2 and not position.counts[wid][1])
+                                for wid in ai.cell_windows[cell]))
+        ai.stats = {"nodes": 0, "cutoffs": 0}
+        ai._tt[key] = (0, 0.0, "UPPER", hint)
+        ai._alphabeta(position, 1, -float("inf"), float("inf"), 2, None, 0, 0)
+        self.assertEqual(ai.stats.get("tt_found"), 1)
+        self.assertEqual(ai.stats.get("tt_depth_qualified", 0), 0)
+        self.assertEqual(ai.stats.get("tt_hits", 0), 0)
+        self.assertGreaterEqual(ai.stats.get("tt_ordering", 0), 1)
+
+        ai._tt.clear()
+        ai.stats = {"nodes": 0, "cutoffs": 0}
+        ai._tt[key] = (2, 42.0, "EXACT", hint)
+        self.assertEqual(ai._alphabeta(position, 1, -float("inf"), float("inf"),
+                                       2, None, 0, 0), 42.0)
+        self.assertEqual(ai.stats.get("tt_found"), 1)
+        self.assertEqual(ai.stats.get("tt_depth_qualified"), 1)
+        self.assertEqual(ai.stats.get("tt_hits"), 1)
+        self.assertEqual(ai.stats.get("tt_cutoffs"), 1)
+
+        ai._tt.clear()
+        ai.stats = {"nodes": 0, "cutoffs": 0}
+        ai._tt[key] = (2, 2.0, "LOWER", hint)
+        ai._alphabeta(position, 1, 0.0, 1.0, 2, None, 0, 0)
+        self.assertEqual(ai.stats.get("tt_cutoffs"), 1)
+
+        ai._tt.clear()
+        ai.stats = {"nodes": 0, "cutoffs": 0}
+        ai._tt[key] = (2, 42.0, "EXACT", hint)
+        ai._alphabeta(position, 1, -float("inf"), float("inf"), 2, None, 1, 0)
+        self.assertEqual(ai.stats.get("tt_found", 0), 0)  # Different ply.
+        ai.stats = {"nodes": 0, "cutoffs": 0}
+        ai._alphabeta(position, 1, -float("inf"), float("inf"), 2, None, 0, 1)
+        self.assertEqual(ai.stats.get("tt_found", 0), 0)  # Different extension budget.
+
+    def test_tt_depth_replacement_short_budget_is_legal_and_nonmutating(self):
+        ai = GomokuAI(1, 7, 4).configure("tt")
+        ai.use_tt_depth_replacement = True
+        board = blank(7)
+        board[3][3] = 2
+        before = [row[:] for row in board]
+        move = ai.get_move(board, (3, 3), 0.001)
+        self.assertIsNone(arena.validate_move(move, board))
+        self.assertEqual(board, before)
+        for key in ("tt_found", "tt_ordering", "tt_depth_qualified", "tt_cutoffs"):
+            self.assertIn(key, ai.stats)
+
+    def test_pvs_matches_full_window_fixed_depth_across_board_sizes(self):
+        fixtures = build_fixtures()
+        selected = [
+            next(f for f in fixtures if f["id"] == "n5_k3_open_sparse"),
+            next(f for f in fixtures if f["id"] == "n9_k4_open_sparse"),
+            next(f for f in fixtures if f["id"] == "n15_k5_open_sparse"),
+            next(f for f in fixtures if f["id"] == "n15_k15_open_sparse"),
+            next(f for f in fixtures if f["id"] == "n5_k5_near_full_01"),
+        ]
+        scouts = 0
+        for fixture in selected:
+            scores = []
+            for enabled in (False, True):
+                ai = GomokuAI(fixture["player"], fixture["N"], fixture["K"]).configure("baseline")
+                ai.use_pvs = enabled
+                ai.max_depth = 2
+                ai._deadline = float("inf")
+                ai.stats = {"nodes": 0, "cutoffs": 0, "depth": 0,
+                            "tt_hits": 0, "tt_stores": 0, "extensions": 0,
+                            "pvs_scouts": 0, "pvs_researches": 0}
+                position = _Position(ai, fixture["board"])
+                saved = fingerprint(position)
+                moves = ai.generate_candidates(position, fixture["player"])
+                ai._iterative_deepening(position, moves, moves[0])
+                scores.append(ai.stats["score"])
+                scouts += ai.stats["pvs_scouts"]
+                self.assertEqual(fingerprint(position), saved, fixture["id"])
+            self.assertAlmostEqual(scores[0], scores[1], delta=1e-6, msg=fixture["id"])
+        self.assertGreater(scouts, 0)
+
+    def test_pvs_tactics_short_budget_and_timeout_restore(self):
+        n, k = 7, 4
+        own_win = blank(n)
+        own_win[3][1:4] = [1] * 3
+        opponent_win = blank(n)
+        opponent_win[3][1:4] = [2] * 3
+        for position_board, expected in ((own_win, (3, 0)), (opponent_win, (3, 0))):
+            ai = GomokuAI(1, n, k)
+            ai.use_pvs = True
+            move = ai.get_move(position_board, None, 0.05)
+            self.assertEqual(move, expected)
+
+        cross = blank(7)
+        cross[3][1] = cross[3][2] = 1
+        cross[1][3] = cross[2][3] = 1
+        cross[3][0] = cross[0][3] = 2
+        cross[6][6] = cross[6][5] = 2
+        ai = GomokuAI(1, 7, 4)
+        ai.use_pvs = True
+        cross_before = [row[:] for row in cross]
+        move = ai.get_move(cross, None, 0.2)
+        self.assertIsNone(arena.validate_move(move, cross))
+        after = [row[:] for row in cross]
+        after[move[0]][move[1]] = 1
+        self.assertGreaterEqual(len(oracle_moves(after, 1, 4)), 2)
+        self.assertEqual(cross, cross_before)
+
+        board = blank(7)
+        board[3][3] = 2
+        before = [row[:] for row in board]
+        ai = GomokuAI(1, 7, 4)
+        ai.use_pvs = True
+        move = ai.get_move(board, (3, 3), 0.001)
+        self.assertIsNone(arena.validate_move(move, board))
+        self.assertEqual(board, before)
+        self.assertIn("pvs_scouts", ai.stats)
+        self.assertIn("pvs_researches", ai.stats)
+
+        class TimeoutAfterFirstIteration(GomokuAI):
+            def _alphabeta(self, position, depth, *args, **kwargs):
+                if self.stats.get("depth", 0) >= 1 and depth == 0:
+                    raise SearchTimeout
+                return super()._alphabeta(position, depth, *args, **kwargs)
+
+        timeout_ai = TimeoutAfterFirstIteration(1, 7, 4)
+        timeout_ai.use_pvs = True
+        timeout_ai.max_depth = 3
+        timeout_ai._deadline = float("inf")
+        timeout_ai.stats = {"nodes": 0, "cutoffs": 0, "depth": 0,
+                            "tt_hits": 0, "tt_stores": 0, "extensions": 0,
+                            "pvs_scouts": 0, "pvs_researches": 0}
+        timeout_position = _Position(timeout_ai, before)
+        timeout_saved = fingerprint(timeout_position)
+        timeout_moves = timeout_ai.generate_candidates(timeout_position, 1)
+        chosen = timeout_ai._iterative_deepening(timeout_position, timeout_moves,
+                                                 timeout_moves[0])
+        self.assertEqual(timeout_ai.stats["depth"], 1)
+        self.assertIn(chosen, timeout_moves)
+        self.assertEqual(fingerprint(timeout_position), timeout_saved)
+
+    def test_aspiration_matches_full_window_across_board_sizes(self):
+        fixtures = build_fixtures()
+        selected = [
+            next(f for f in fixtures if f["id"] == "n5_k3_open_sparse"),
+            next(f for f in fixtures if f["id"] == "n9_k4_open_sparse"),
+            next(f for f in fixtures if f["id"] == "n15_k15_open_sparse"),
+            next(f for f in fixtures if f["id"] == "n5_k5_near_full_01"),
+        ]
+        for fixture in selected:
+            scores = []
+            for aspiration, pvs in ((False, False), (True, False), (True, True)):
+                ai = GomokuAI(fixture["player"], fixture["N"], fixture["K"]).configure("baseline")
+                ai.use_aspiration = aspiration
+                ai.use_pvs = pvs
+                ai.max_depth = 2
+                ai._deadline = float("inf")
+                ai.stats = {"nodes": 0, "cutoffs": 0, "depth": 0,
+                            "aspiration_fail_low": 0, "aspiration_fail_high": 0,
+                            "aspiration_researches": 0}
+                position = _Position(ai, fixture["board"])
+                saved = fingerprint(position)
+                moves = ai.generate_candidates(position, fixture["player"])
+                ai._iterative_deepening(position, moves, moves[0])
+                scores.append(ai.stats["score"])
+                self.assertEqual(fingerprint(position), saved, fixture["id"])
+            self.assertAlmostEqual(scores[0], scores[1], delta=1e-6, msg=fixture["id"])
+
+    def test_aspiration_researches_fail_low_and_high(self):
+        board = blank(7)
+        board[3][3] = 2
+        baseline = GomokuAI(1, 7, 4).configure("baseline")
+        baseline.max_depth = 2
+        baseline._deadline = float("inf")
+        baseline.stats = {"nodes": 0, "cutoffs": 0, "depth": 0}
+        position = _Position(baseline, board)
+        moves = baseline.generate_candidates(position, 1)
+        baseline._iterative_deepening(position, moves, moves[0])
+        expected_score = baseline.stats["score"]
+
+        for seed, counter in ((5000.0, "aspiration_fail_low"),
+                              (-100000.0, "aspiration_fail_high")):
+            class SeededFirstLayer(GomokuAI):
+                def _search_root(self, position, depth, moves,
+                                 alpha=-float("inf"), beta=float("inf")):
+                    if depth == 1:
+                        return moves[0], seed
+                    return super()._search_root(position, depth, moves, alpha, beta)
+
+            ai = SeededFirstLayer(1, 7, 4).configure("baseline")
+            ai.use_aspiration = True
+            ai.max_depth = 2
+            ai._deadline = float("inf")
+            ai.stats = {"nodes": 0, "cutoffs": 0, "depth": 0,
+                        "aspiration_fail_low": 0, "aspiration_fail_high": 0,
+                        "aspiration_researches": 0}
+            p = _Position(ai, board)
+            p_moves = ai.generate_candidates(p, 1)
+            ai._iterative_deepening(p, p_moves, p_moves[0])
+            self.assertGreater(ai.stats[counter], 0, (seed, dict(ai.stats)))
+            self.assertGreater(ai.stats["aspiration_researches"], 0)
+            self.assertEqual(ai.stats["depth"], 2)
+            self.assertAlmostEqual(ai.stats["score"], expected_score, delta=1e-6)
+
+    def test_aspiration_timeout_during_research_keeps_previous_layer(self):
+        class TimeoutOnResearch(GomokuAI):
+            def _search_root(self, position, depth, moves,
+                             alpha=-float("inf"), beta=float("inf")):
+                if depth == 1:
+                    return super()._search_root(position, depth, moves, alpha, beta)
+                if self._research_calls == 0:
+                    self._research_calls += 1
+                    return moves[0], alpha  # Force fail-low and start a wider search.
+                raise SearchTimeout
+
+        board = blank(7)
+        board[3][3] = 2
+        ai = TimeoutOnResearch(1, 7, 4).configure("baseline")
+        ai.use_aspiration = True
+        ai.max_depth = 3
+        ai._research_calls = 0
+        ai._deadline = float("inf")
+        ai.stats = {"nodes": 0, "cutoffs": 0, "depth": 0,
+                    "aspiration_fail_low": 0, "aspiration_fail_high": 0,
+                    "aspiration_researches": 0}
+        position = _Position(ai, board)
+        saved = fingerprint(position)
+        moves = ai.generate_candidates(position, 1)
+        chosen = ai._iterative_deepening(position, moves, moves[0])
+        self.assertEqual(ai.stats["depth"], 1)
+        self.assertTrue(ai.stats["timed_out"])
+        self.assertIn(chosen, moves)
+        self.assertEqual(fingerprint(position), saved)
+
+    def test_aspiration_forced_moves_and_short_budget(self):
+        own_win = blank(7)
+        own_win[3][1:4] = [1] * 3
+        opponent_win = blank(7)
+        opponent_win[3][1:4] = [2] * 3
+        for board, expected in ((own_win, (3, 0)), (opponent_win, (3, 0))):
+            ai = GomokuAI(1, 7, 4)
+            ai.use_aspiration = True
+            self.assertFalse(ai.use_pvs)
+            self.assertEqual(ai.get_move(board, None, 0.05), expected)
+
+        board = blank(7)
+        board[3][3] = 2
+        saved = [row[:] for row in board]
+        ai = GomokuAI(1, 7, 4)
+        ai.use_aspiration = True
+        move = ai.get_move(board, (3, 3), 0.001)
+        self.assertIsNone(arena.validate_move(move, board))
+        self.assertEqual(board, saved)
+        self.assertEqual(ai.stats["depth"], 0)
+
+    def test_aspiration_tt_bound_regression_sparse_15x15(self):
+        for black_cell, white_cell in (((0, 0), (14, 14)),
+                                       ((0, 14), (14, 0))):
+            board = blank(15)
+            board[black_cell[0]][black_cell[1]] = 1
+            board[white_cell[0]][white_cell[1]] = 2
+            saved = [row[:] for row in board]
+            results = []
+            for aspiration in (False, True):
+                ai = GomokuAI(1, 15, 5).configure("B2")
+                ai.use_fast_move_features = True
+                ai.use_aspiration = aspiration
+                ai.max_depth = 3
+                move = ai.get_move(board, white_cell, 3.0)
+                self.assertEqual(ai.stats["depth"], 3)
+                self.assertEqual(board, saved)
+                results.append((ai.stats["score"], move))
+            self.assertAlmostEqual(results[0][0], results[1][0], delta=1e-6)
+            self.assertEqual(results[0][1], results[1][1])
+            self.assertEqual(results[0][1], (1, 2) if black_cell == (0, 0) else (1, 12))
 
     def test_threat_extension_at_horizon_and_budget(self):
         board = blank(5)
