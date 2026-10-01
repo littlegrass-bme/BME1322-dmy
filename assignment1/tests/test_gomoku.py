@@ -623,7 +623,7 @@ class GomokuTests(unittest.TestCase):
             self.assertAlmostEqual(score, -ai.evaluate(_Position(ai, swapped), 1), delta=1e-6)
 
     def test_projected_move_features_match_simulation_on_all_fixed_fixtures(self):
-        self.assertFalse(GomokuAI(1, 5, 3).use_fast_move_features)
+        self.assertTrue(GomokuAI(1, 5, 3).use_fast_move_features)
 
         def state(position):
             return (position.cells[:], [counts[:] for counts in position.counts],
@@ -638,6 +638,8 @@ class GomokuTests(unittest.TestCase):
             n, k, board = fixture["N"], fixture["K"], fixture["board"]
             for config in ("B0", "B3"):
                 ai = GomokuAI(fixture["player"], n, k).configure(config)
+                self.assertFalse(ai.use_fast_move_features, (fixture["id"], config))
+                self.assertFalse(ai.use_pn_shared_budget, (fixture["id"], config))
                 ai._deadline = float("inf")
                 ai.stats = {"nodes": 0, "cutoffs": 0}
                 position = _Position(ai, board)
@@ -673,6 +675,31 @@ class GomokuTests(unittest.TestCase):
         move = ai.get_move(submitted, short["last_opponent_move"], 0.001)
         self.assertIsNone(arena.validate_move(move, original))
         self.assertEqual(submitted, original)
+
+    def test_historical_presets_force_fast_and_shared_budget_off(self):
+        for name in ("baseline", "tt", "tt_extension", "B0", "B1", "B2", "B3"):
+            ai = GomokuAI(1, 9, 5)
+            self.assertTrue(ai.use_fast_move_features)
+            self.assertFalse(ai.use_pn_shared_budget)
+            ai.use_fast_move_features = False
+            ai.use_pn_shared_budget = True
+            ai._history_scores[(1, 7)] = 10
+            ai._killer_moves[(3, 0)] = 7
+            ai._root_pv_hint = 4
+            ai._tt[(1, 2)] = (1, 0.0, "EXACT", 4)
+            ai.configure(name)
+            self.assertFalse(ai.use_fast_move_features, name)
+            self.assertFalse(ai.use_pn_shared_budget, name)
+            self.assertEqual(ai._history_scores, {}, name)
+            self.assertEqual(ai._killer_moves, {}, name)
+            self.assertIsNone(ai._root_pv_hint, name)
+            self.assertEqual(ai._tt, {}, name)
+            # Reconfiguring after toggling experimental defaults cannot leak them.
+            ai.use_fast_move_features = True
+            ai.use_pn_shared_budget = True
+            ai.configure(name)
+            self.assertFalse(ai.use_fast_move_features, name)
+            self.assertFalse(ai.use_pn_shared_budget, name)
 
     def test_double_threat_is_distinct_winning_cells(self):
         for k in (3, 4, 5, 7):

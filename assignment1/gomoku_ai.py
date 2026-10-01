@@ -107,7 +107,7 @@ class GomokuAI:
         self.radius = min(2, win_length - 1)
         self.candidate_limit = max(12, 2 * win_length + 4)
         self.enable_progressive_neighborhood = False
-        self.use_fast_move_features = False
+        self.use_fast_move_features = True
         self.use_history_ordering = False
         self._history_scores = {}
         self._killer_moves = {}
@@ -173,6 +173,13 @@ class GomokuAI:
         }
         (self.use_tt, self.use_threat_extension,
          self.enable_progressive_neighborhood) = options[name]
+        # Historical presets always use the reference feature path and legacy
+        # PN budget, even when configuring an instance with newer defaults.
+        self.use_fast_move_features = False
+        self.use_pn_shared_budget = False
+        self._history_scores.clear()
+        self._killer_moves.clear()
+        self._root_pv_hint = None
         self._tt.clear()
         return self
 

@@ -40,18 +40,116 @@ def has_win(board, player, k):
     return False
 
 
+def _wins_at(board, row, col, player, k):
+    """Rule-only win check through one newly placed stone."""
+    n = len(board)
+    for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
+        length = 1
+        for sign in (-1, 1):
+            rr, cc = row + sign * dr, col + sign * dc
+            while 0 <= rr < n and 0 <= cc < n and board[rr][cc] == player:
+                length += 1
+                rr += sign * dr
+                cc += sign * dc
+        if length >= k:
+            return True
+    return False
+
+
+def _winning_cells_nonterminal(board, player, k):
+    n = len(board)
+    return [(r, c) for r in range(n) for c in range(n)
+            if board[r][c] == 0 and _wins_at(board, r, c, player, k)]
+
+
 def winning_cells(board, player, k):
     n = len(board)
     found = []
+    # Preserve the previous oracle behavior for already terminal positions.
+    already_won = has_win(board, player, k)
+    if not already_won:
+        return _winning_cells_nonterminal(board, player, k)
     for r in range(n):
         for c in range(n):
             if board[r][c]:
                 continue
-            board[r][c] = player
-            if has_win(board, player, k):
+            if already_won:
+                board[r][c] = player
+                wins = has_win(board, player, k)
+                board[r][c] = 0
+            else:
+                wins = _wins_at(board, r, c, player, k)
+            if wins:
                 found.append((r, c))
-            board[r][c] = 0
     return found
+
+
+def _build_tactical_oracle(fixture):
+    """Prove all legal tactical replies using rules only, never AI ranking."""
+    n, k, player, board = (fixture[key] for key in ("N", "K", "player", "board"))
+    strategy = fixture["strategy"]
+    if strategy == "open_position":
+        return {"oracle_status": "not_applicable", "accepted_moves": [], "proofs": []}
+
+    own_before = winning_cells(board, player, k)
+    opponent_before = winning_cells(board, 3 - player, k)
+    legal = [(r, c) for r in range(n) for c in range(n) if board[r][c] == 0]
+    proofs = []
+    forced_forks = []
+    successful_blocks = []
+    for r, c in legal:
+        after = [row[:] for row in board]
+        after[r][c] = player
+        own_won_now = _wins_at(after, r, c, player, k)
+        own_after = ([] if own_won_now else
+                     _winning_cells_nonterminal(after, player, k))
+        opponent_after = _winning_cells_nonterminal(after, 3 - player, k)
+        forced_win = len(own_after) >= 2 and not opponent_after
+        proof = {
+            "move": [r, c],
+            "own_immediate_winning_cells_before_move": [list(p) for p in own_before],
+            "opponent_immediate_winning_cells_before_move": [list(p) for p in opponent_before],
+            "own_immediate_winning_cells_after_move": [list(p) for p in own_after],
+            "opponent_immediate_winning_cells_after_move": [list(p) for p in opponent_after],
+            "forced_win_boolean": bool(forced_win),
+        }
+        proofs.append(proof)
+        if forced_win:
+            forced_forks.append((r, c))
+        if not opponent_after:
+            successful_blocks.append((r, c))
+
+    if strategy == "immediate_win":
+        accepted = own_before
+        status = "proven" if accepted else "unknown"
+    elif strategy == "forced_block":
+        if own_before:
+            accepted = own_before
+            status = "proven"
+        elif opponent_before:
+            accepted = successful_blocks
+            status = "proven" if accepted else "unknown"
+        else:
+            accepted, status = [], "unknown"
+    elif strategy == "create_double_threat":
+        accepted = forced_forks
+        status = "proven" if accepted else "unknown"
+    elif strategy == "only_empty_cell":
+        accepted = legal if len(legal) == 1 else []
+        status = "proven" if accepted else "unknown"
+    else:
+        accepted, status = [], "unknown"
+    return {
+        "oracle_status": status,
+        "accepted_moves": [list(p) for p in accepted],
+        "proofs": proofs,
+    }
+
+
+def _ensure_tactical_oracle(fixture):
+    if not all(key in fixture for key in ("oracle_status", "accepted_moves", "proofs")):
+        fixture.update(_build_tactical_oracle(fixture))
+    return fixture
 
 
 def _counts(board):
@@ -125,7 +223,7 @@ def _last_opponent_move(board, player_to_move):
 def _fixture(name, n, k, board, player, strategy, target_cells=None, expected_move=None):
     own = winning_cells(board, player, k)
     opponent = winning_cells(board, 3 - player, k)
-    return {
+    fixture = {
         "id": name, "N": n, "K": k, "board": board,
         "player": player, "last_opponent_move": _last_opponent_move(board, player),
         "strategy": strategy,
@@ -134,6 +232,7 @@ def _fixture(name, n, k, board, player, strategy, target_cells=None, expected_mo
         "opponent_winning_cells": [list(p) for p in opponent],
         "expected_move": list(expected_move) if expected_move else None,
     }
+    return _ensure_tactical_oracle(fixture)
 
 
 def _edge_near_full_fixtures():
@@ -284,6 +383,7 @@ def validate_fixtures(fixtures, require_full_set=True):
         if not set(BOARD_K_PAIRS).issubset(pairs):
             raise ValueError(f"missing required board/K groups: {pairs}")
     for fixture in fixtures:
+        _ensure_tactical_oracle(fixture)
         n, k, board, player = (fixture[key] for key in ("N", "K", "board", "player"))
         if len(board) != n or any(len(row) != n for row in board):
             raise ValueError(f"bad board dimensions: {fixture['id']}")
@@ -308,10 +408,8 @@ def validate_fixtures(fixtures, require_full_set=True):
             move = fixture["expected_move"]
             if own or opp or not move or board[move[0]][move[1]]:
                 raise ValueError(f"bad cross-threat fixture: {fixture['id']}")
-            after = [row[:] for row in board]
-            after[move[0]][move[1]] = player
-            if len(winning_cells(after, player, k)) < 2:
-                raise ValueError(f"move does not create double threat: {fixture['id']}")
+            if fixture["oracle_status"] != "proven" or not fixture["accepted_moves"]:
+                raise ValueError(f"double-threat fixture has no proven fork: {fixture['id']}")
         elif fixture["strategy"] == "only_empty_cell":
             empties = [(r, c) for r in range(n) for c in range(n) if not board[r][c]]
             if len(empties) != 1 or [list(p) for p in empties] != fixture["expected_moves"]:
@@ -322,6 +420,9 @@ def validate_fixtures(fixtures, require_full_set=True):
 
 
 def _correct(fixture, move):
+    _ensure_tactical_oracle(fixture)
+    if fixture["oracle_status"] != "proven":
+        return None
     n, k, player, board = (fixture[key] for key in ("N", "K", "player", "board"))
     if not isinstance(move, (tuple, list)) or len(move) != 2:
         return False
@@ -329,18 +430,7 @@ def _correct(fixture, move):
     if (isinstance(r, bool) or isinstance(c, bool) or not isinstance(r, int)
             or not isinstance(c, int) or not (0 <= r < n and 0 <= c < n) or board[r][c]):
         return False
-    own, opp = winning_cells(board, player, k), winning_cells(board, 3 - player, k)
-    if own:
-        return (r, c) in own
-    if opp:
-        return (r, c) in opp
-    if fixture["strategy"] == "create_double_threat":
-        after = [row[:] for row in board]
-        after[r][c] = player
-        return (r, c) == tuple(fixture["expected_move"]) and len(winning_cells(after, player, k)) >= 2
-    if fixture["strategy"] == "only_empty_cell":
-        return (r, c) == tuple(fixture["expected_moves"][0])
-    return True
+    return [r, c] in fixture["accepted_moves"]
 
 
 class InstrumentedGomokuAI(GomokuAI):
@@ -364,9 +454,12 @@ class InstrumentedGomokuAI(GomokuAI):
 
 def run_case(fixture, config, mode, fixed_depth=1, fixed_time=0.05, depth_time_limit=2.0,
              fast_features=False, history_ordering=False, tt_depth_replacement=False,
-             pvs=False, aspiration=False, pn_shared_budget=False, lmr=False):
+             pvs=False, aspiration=False, pn_shared_budget=False, lmr=False,
+             ai_factory=None):
+    _ensure_tactical_oracle(fixture)
     n, k, player = fixture["N"], fixture["K"], fixture["player"]
-    ai = InstrumentedGomokuAI(player, n, k).configure(config)
+    ai = (InstrumentedGomokuAI(player, n, k).configure(config)
+          if ai_factory is None else ai_factory(player, n, k))
     ai.use_fast_move_features = bool(fast_features)
     ai.use_history_ordering = bool(history_ordering)
     ai.use_tt_depth_replacement = bool(tt_depth_replacement)
@@ -395,7 +488,10 @@ def run_case(fixture, config, mode, fixed_depth=1, fixed_time=0.05, depth_time_l
              and all(isinstance(v, int) and not isinstance(v, bool) for v in move)
              and 0 <= move[0] < n and 0 <= move[1] < n and before[move[0]][move[1]] == 0)
     board_unchanged = board == before
-    config_flags = dict(CONFIG_FLAGS[config])
+    config_flags = dict(CONFIG_FLAGS[config]) if config in CONFIG_FLAGS else {
+        "tt": bool(ai.use_tt), "threat_extension": bool(ai.use_threat_extension),
+        "progressive_neighborhood": bool(ai.enable_progressive_neighborhood),
+    }
     config_flags["fast_move_features"] = bool(fast_features)
     config_flags["history_ordering"] = bool(history_ordering)
     config_flags["tt_depth_replacement"] = bool(tt_depth_replacement)
@@ -414,8 +510,11 @@ def run_case(fixture, config, mode, fixed_depth=1, fixed_time=0.05, depth_time_l
         "lmr": bool(lmr),
         "player": player, "expected_strategy": fixture["strategy"],
         "expected_moves": fixture["expected_moves"], "move": list(move) if isinstance(move, tuple) else move,
+        "oracle_status": fixture["oracle_status"],
+        "accepted_moves": fixture["accepted_moves"], "proofs": fixture["proofs"],
         "legal": legal,
-        "tactical_correct": bool(legal and _correct(fixture, move)),
+        "tactical_correct": (None if fixture["oracle_status"] != "proven"
+                             else bool(legal and _correct(fixture, move))),
         "board_unchanged": board_unchanged,
         "stable": error is None and legal and board_unchanged,
         "error": error,
@@ -424,6 +523,8 @@ def run_case(fixture, config, mode, fixed_depth=1, fixed_time=0.05, depth_time_l
         "depth_time_limit": depth_time_limit if mode == "fixed_depth" else None,
         "depth": stats.get("depth", 0), "score": stats.get("score"),
         "nodes": stats.get("nodes", 0),
+        "extensions": stats.get("extensions", 0),
+        "stats_snapshot": stats,
         "tt_found": stats.get("tt_found", 0),
         "tt_ordering": stats.get("tt_ordering", 0),
         "tt_depth_qualified": stats.get("tt_depth_qualified", 0),
@@ -459,9 +560,13 @@ def run(fixtures=None, configs=CONFIGS, fixed_depth=1, fixed_time=0.05,
     for config in configs:
         for mode in ("fixed_depth", "fixed_time"):
             selected = [row for row in rows if row["config"] == config and row["mode"] == mode]
+            proven = [row for row in selected if row["oracle_status"] == "proven"]
             summaries[f"{config}_{mode}"] = {
                 "records": len(selected), "stable": sum(row["stable"] for row in selected),
-                "tactical_correct": sum(row["tactical_correct"] for row in selected),
+                "tactical_correct": sum(row["tactical_correct"] is True for row in proven),
+                "tactical_denominator": len(proven),
+                "oracle_not_applicable": sum(row["oracle_status"] == "not_applicable" for row in selected),
+                "oracle_unknown": sum(row["oracle_status"] == "unknown" for row in selected),
                 "feature_active": sum(row["feature_calls"] > 0 for row in selected),
                 "feature_calls": sum(row["feature_calls"] for row in selected),
                 "nodes": sum(row["nodes"] for row in selected),
@@ -509,7 +614,8 @@ def write_results(results, output_json):
     output_json.write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     output_csv = output_json.with_suffix(".csv")
     columns = ["fixture_id", "N", "K", "config", "config_flags", "fast_features", "history_ordering", "tt_depth_replacement", "pvs", "aspiration", "pn_shared_budget", "lmr", "git_commit", "mode", "player", "expected_strategy",
-               "expected_moves", "move", "legal", "tactical_correct", "board_unchanged", "stable", "error",
+        "expected_moves", "move", "oracle_status", "accepted_moves", "proofs",
+        "legal", "tactical_correct", "board_unchanged", "stable", "error",
                "fixed_depth_target", "fixed_time_budget", "depth_time_limit", "depth", "score", "nodes",
                "tt_found", "tt_ordering", "tt_depth_qualified", "tt_cutoffs", "pvs_scouts", "pvs_researches",
                "aspiration_fail_low", "aspiration_fail_high", "aspiration_researches",

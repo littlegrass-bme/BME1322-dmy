@@ -1,6 +1,7 @@
 """Tests for deterministic fixed-position search instrumentation fixtures."""
 
 import json
+import csv
 import sys
 import tempfile
 import unittest
@@ -63,6 +64,68 @@ class SearchOptimizationAblationTests(unittest.TestCase):
         for fixture in near_full:
             self.assertEqual(sum(cell == 0 for row in fixture["board"] for cell in row), 1)
 
+    def test_fork_oracle_accepts_all_proven_wins_not_only_expected_coordinate(self):
+        board = [
+            [0, 0, 0, 2, 0],
+            [0, 0, 1, 0, 0],
+            [0, 1, 0, 0, 0],
+            [2, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+        ]
+        saved = [row[:] for row in board]
+        fixture = soa._fixture("multi_fork_oracle", 5, 3, board, 1,
+                               "create_double_threat", expected_move=(2, 2))
+        self.assertEqual(board, saved)
+        self.assertEqual(fixture["oracle_status"], "proven")
+        self.assertGreaterEqual(len(fixture["accepted_moves"]), 8)
+        self.assertTrue(soa._correct(fixture, (2, 2)))
+        self.assertTrue(soa._correct(fixture, (2, 3)))
+        self.assertFalse(soa._correct(fixture, (0, 0)))
+        proof = next(item for item in fixture["proofs"] if item["move"] == [2, 3])
+        self.assertGreaterEqual(len(proof["own_immediate_winning_cells_after_move"]), 2)
+        self.assertEqual(proof["opponent_immediate_winning_cells_after_move"], [])
+        self.assertTrue(proof["forced_win_boolean"])
+
+    def test_oracle_requires_eliminating_all_opponent_wins_and_marks_unknown(self):
+        board = soa.blank(5)
+        board[0][0:2] = [2, 2]
+        board[2][0:2] = [2, 2]
+        for cell in ((0, 2), (1, 0), (1, 4), (3, 0)):
+            board[cell[0]][cell[1]] = 1
+        saved = [row[:] for row in board]
+        fixture = soa._fixture("two_unblockable_threats", 5, 3, board, 1,
+                               "forced_block", target_cells=[(0, 2), (2, 2)])
+        self.assertEqual(board, saved)
+        self.assertGreaterEqual(len(fixture["opponent_winning_cells"]), 2)
+        self.assertEqual(fixture["oracle_status"], "unknown")
+        self.assertEqual(fixture["accepted_moves"], [])
+        self.assertIsNone(soa._correct(fixture, (0, 2)))
+
+        single = next(f for f in soa.build_fixtures() if f["strategy"] == "forced_block")
+        self.assertEqual(single["oracle_status"], "proven")
+        for move in single["accepted_moves"]:
+            proof = next(p for p in single["proofs"] if p["move"] == move)
+            self.assertEqual(proof["opponent_immediate_winning_cells_after_move"], [])
+
+    def test_open_positions_are_not_part_of_tactical_accuracy_denominator(self):
+        fixture = next(f for f in soa.build_fixtures() if f["strategy"] == "open_position")
+        self.assertEqual(fixture["oracle_status"], "not_applicable")
+        self.assertIsNone(soa._correct(fixture, (fixture["N"] // 2, fixture["N"] // 2)))
+        results = soa.run([fixture], configs=("B0",), fixed_depth=1,
+                           fixed_time=0.01, depth_time_limit=0.5)
+        summary = results["summaries"]["B0_fixed_depth"]
+        self.assertEqual(summary["tactical_denominator"], 0)
+        self.assertEqual(summary["tactical_correct"], 0)
+        self.assertEqual(summary["oracle_not_applicable"], 1)
+        self.assertTrue(all(row["tactical_correct"] is None for row in results["records"]))
+
+    def test_winning_cells_preserves_terminal_input_behavior_and_board(self):
+        board = [[1, 1, 1], [0, 2, 0], [2, 0, 0]]
+        saved = [row[:] for row in board]
+        self.assertEqual(set(soa.winning_cells(board, 1, 3)),
+                         {(1, 0), (1, 2), (2, 1), (2, 2)})
+        self.assertEqual(board, saved)
+
     def test_instrumented_fixed_depth_and_fixed_time_cases_preserve_board(self):
         fixture = next(f for f in soa.build_fixtures() if f["id"] == "n5_k3_open_sparse")
         depth_row = soa.run_case(fixture, "B0", "fixed_depth", fixed_depth=1,
@@ -102,6 +165,14 @@ class SearchOptimizationAblationTests(unittest.TestCase):
                               "pvs": False, "aspiration": False,
                               "pn_shared_budget": False, "lmr": False})
             self.assertTrue(output.with_suffix(".csv").is_file())
+            record = data["records"][0]
+            self.assertEqual(record["oracle_status"], "proven")
+            self.assertEqual(len(record["proofs"]), 1)
+            with output.with_suffix(".csv").open(newline="", encoding="utf-8") as stream:
+                csv_record = next(csv.DictReader(stream))
+            self.assertEqual(csv_record["oracle_status"], "proven")
+            self.assertEqual(json.loads(csv_record["accepted_moves"]), record["accepted_moves"])
+            self.assertEqual(json.loads(csv_record["proofs"]), record["proofs"])
 
     def test_cli_fast_features_flag_is_recorded_explicitly(self):
         fixture = next(f for f in soa.build_fixtures() if f["id"] == "n5_k5_near_full_01")
