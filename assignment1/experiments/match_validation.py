@@ -5,8 +5,8 @@ Supports:
 - 0.2s paired matrix (Old vs New across 7 N,K configurations)
 - 1.0s representative paired matrix ((5,3), (11,6), (15,5), (15,15) 10 pairs each)
 - PN Shared Budget independent ablation (FastON+SharedOFF vs FastON+SharedON)
-- RandomAI baseline matches (>=20 games, balanced colors)
-- Self-play matches (submitted default vs itself)
+- RandomAI baseline matches (>=20 games, balanced colors, fully seeded)
+- Self-play matches (submitted default vs itself, combined stats)
 - 5.0s protocol and time limit verification
 """
 from __future__ import annotations
@@ -76,7 +76,6 @@ def opening_set(n: int, pairs: int, seed: int):
         rng_outer.shuffle(outer)
         choices = inner + outer
     if pairs > len(choices):
-        # All other cells
         remaining = [(r, c) for r in range(n) for c in range(n)
                      if (r, c) != (center, center) and (r, c) not in choices]
         rng_rem = random.Random(seed + 2)
@@ -86,14 +85,12 @@ def opening_set(n: int, pairs: int, seed: int):
 
 
 def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
+    # Normalizes newlines to LF for consistent checksum
+    content = path.read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(content).hexdigest()
 
 
-def build_manifest():
+def build_manifest(profile_a: str | None = None, profile_b: str | None = None):
     try:
         commit = subprocess.run(["git", "-C", str(ROOT.parent), "rev-parse", "HEAD"],
                                 check=True, capture_output=True, text=True,
@@ -111,16 +108,26 @@ def build_manifest():
         "git_dirty": dirty,
         "python_version": sys.version,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "profiles": {
+            "profile_a": PROFILES.get(profile_a) if profile_a else None,
+            "profile_b": PROFILES.get(profile_b) if profile_b else None,
+        },
         "sha256": {
             "gomoku_ai.py": _sha256(ROOT / "gomoku_ai.py"),
             "arena.py": _sha256(ROOT / "arena.py"),
             "random_ai.py": _sha256(ROOT / "random_ai.py"),
+            "match_validation.py": _sha256(Path(__file__).resolve()),
         }
     }
 
 
 def play_game(n: int, k: int, limit: float, opening: tuple,
-              black_profile: str, white_profile: str):
+              black_profile: str, white_profile: str,
+              game_seed: int | None = None):
+    """Plays one game, explicitly setting the global RNG seed if provided (for RandomAI reproducibility)."""
+    if game_seed is not None:
+        random.seed(game_seed)
+
     board = [[0] * n for _ in range(n)]
     black_open, white_open = opening
     board[black_open[0]][black_open[1]] = 1
@@ -131,15 +138,20 @@ def play_game(n: int, k: int, limit: float, opening: tuple,
         2: make_ai(2, n, k, white_profile),
     }
     stats_by_color = {
-        1: {"elapsed_total": 0.0, "nodes_total": 0, "depths": [], "moves": 0},
-        2: {"elapsed_total": 0.0, "nodes_total": 0, "depths": [], "moves": 0},
+        1: {"elapsed_total": 0.0, "max_elapsed": 0.0, "nodes_total": 0, "depths": [], "moves": 0},
+        2: {"elapsed_total": 0.0, "max_elapsed": 0.0, "nodes_total": 0, "depths": [], "moves": 0},
     }
+    move_history = [
+        {"ply": 1, "color": 1, "move": list(black_open), "elapsed": 0.0},
+        {"ply": 2, "color": 2, "move": list(white_open), "elapsed": 0.0},
+    ]
     plies = 2
     winner, reason = 0, "board_full"
     for _ in range(n * n - 2):
         color = 1 if plies % 2 == 0 else 2
         move, elapsed, error = call_get_move(players[color], board, last[3 - color], limit)
         stats_by_color[color]["elapsed_total"] += elapsed
+        stats_by_color[color]["max_elapsed"] = max(stats_by_color[color]["max_elapsed"], elapsed)
         stats_by_color[color]["moves"] += 1
         if hasattr(players[color], "stats"):
             stats_by_color[color]["nodes_total"] += players[color].stats.get("nodes", 0)
@@ -156,6 +168,7 @@ def play_game(n: int, k: int, limit: float, opening: tuple,
         board[r][c] = color
         last[color] = (r, c)
         plies += 1
+        move_history.append({"ply": plies, "color": color, "move": [r, c], "elapsed": elapsed})
         if check_win(board, r, c, color, k):
             winner, reason = color, f"{k}_in_a_row"
             break
@@ -164,10 +177,13 @@ def play_game(n: int, k: int, limit: float, opening: tuple,
         "winner": winner,
         "reason": reason,
         "plies": plies,
+        "game_seed": game_seed,
         "black_profile": black_profile,
         "white_profile": white_profile,
         "stats_black": stats_by_color[1],
         "stats_white": stats_by_color[2],
+        "move_history": move_history,
+        "final_board": [row[:] for row in board],
     }
 
 
@@ -181,20 +197,36 @@ def run_paired_match(n: int, k: int, pairs: int, limit: float, seed: int,
     openings = opening_set(n, pairs, seed)
     results = []
     pair_scores_a = []
+    start_pair = 0
 
-    # Check for existing checkpoint
+    # Strict checkpoint verification to prevent configuration cross-talk
     if checkpoint_path and checkpoint_path.is_file():
         try:
             cached = json.loads(checkpoint_path.read_text(encoding="utf-8"))
-            if cached.get("N") == n and cached.get("K") == k and cached.get("pairs") == pairs:
-                print(f"Resuming {n}x{n} K={k} from checkpoint: {checkpoint_path}", flush=True)
-                return cached
+            if (cached.get("N") == n and cached.get("K") == k and
+                cached.get("limit") == limit and cached.get("seed") == seed and
+                cached.get("profile_a") == profile_a and cached.get("profile_b") == profile_b):
+                if cached.get("pairs") == pairs and len(cached.get("games", [])) == 2 * pairs:
+                    print(f"Resuming complete {n}x{n} K={k} from checkpoint: {checkpoint_path}", flush=True)
+                    return cached
+                # Partial checkpoint
+                cached_games = cached.get("games", [])
+                completed_pairs = len(cached_games) // 2
+                if completed_pairs > 0 and completed_pairs < pairs:
+                    results = cached_games[: completed_pairs * 2]
+                    pair_scores_a = cached.get("pair_scores_a", [])[:completed_pairs]
+                    start_pair = completed_pairs
+                    print(f"Resuming {n}x{n} K={k} from pair {start_pair}/{pairs}", flush=True)
         except Exception:
             pass
 
-    for p_idx, opening in enumerate(openings):
+    for p_idx in range(start_pair, pairs):
+        opening = openings[p_idx]
+        seed_g1 = seed + p_idx * 1000 + 1
+        seed_g2 = seed + p_idx * 1000 + 2
+
         # Game 1: profile_a is Black, profile_b is White
-        g1 = play_game(n, k, limit, opening, profile_a, profile_b)
+        g1 = play_game(n, k, limit, opening, profile_a, profile_b, game_seed=seed_g1)
         score_a_g1 = 1.0 if g1["winner"] == 1 else 0.5 if g1["winner"] == 0 else 0.0
         g1["score_a"] = score_a_g1
         g1["pair_index"] = p_idx
@@ -202,7 +234,7 @@ def run_paired_match(n: int, k: int, pairs: int, limit: float, seed: int,
         results.append(g1)
 
         # Game 2: profile_b is Black, profile_a is White
-        g2 = play_game(n, k, limit, opening, profile_b, profile_a)
+        g2 = play_game(n, k, limit, opening, profile_b, profile_a, game_seed=seed_g2)
         score_a_g2 = 1.0 if g2["winner"] == 2 else 0.5 if g2["winner"] == 0 else 0.0
         g2["score_a"] = score_a_g2
         g2["pair_index"] = p_idx
@@ -212,10 +244,22 @@ def run_paired_match(n: int, k: int, pairs: int, limit: float, seed: int,
         pair_score = (score_a_g1 + score_a_g2) / 2.0
         pair_scores_a.append(pair_score)
 
+        # Atomic incremental checkpoint after every completed pair
+        if checkpoint_path:
+            checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+            temp_payload = {
+                "N": n, "K": k, "pairs": pairs, "completed_pairs": p_idx + 1,
+                "profile_a": profile_a, "profile_b": profile_b,
+                "limit": limit, "seed": seed,
+                "pair_scores_a": pair_scores_a,
+                "games": results,
+            }
+            checkpoint_path.write_text(json.dumps(temp_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
         if (p_idx + 1) % 5 == 0 or p_idx + 1 == pairs:
             print(f"[{n}x{n} K={k}] completed pairs {p_idx + 1}/{pairs}", flush=True)
 
-    # Compute metrics
+    # Compute final metrics
     wins_a = sum(g["score_a"] == 1.0 for g in results)
     draws_a = sum(g["score_a"] == 0.5 for g in results)
     losses_a = sum(g["score_a"] == 0.0 for g in results)
@@ -238,28 +282,55 @@ def run_paired_match(n: int, k: int, pairs: int, limit: float, seed: int,
     # Move metrics for A and B
     a_moves = 0
     a_time = 0.0
+    a_max_time = 0.0
     a_nodes = 0
     a_depths = []
     b_moves = 0
     b_time = 0.0
+    b_max_time = 0.0
     b_nodes = 0
     b_depths = []
 
+    # All moves combined across both players (for self-play and global averages)
+    total_all_moves = 0
+    total_all_time = 0.0
+
+    is_self_play = (profile_a == profile_b)
+
     for g in results:
-        if g["black_profile"] == profile_a:
-            s_a = g["stats_black"]
-            s_b = g["stats_white"]
+        total_all_moves += g["stats_black"]["moves"] + g["stats_white"]["moves"]
+        total_all_time += g["stats_black"]["elapsed_total"] + g["stats_white"]["elapsed_total"]
+
+        if is_self_play:
+            # Both Black and White are the same algorithm
+            for s in (g["stats_black"], g["stats_white"]):
+                a_moves += s["moves"]
+                a_time += s["elapsed_total"]
+                a_max_time = max(a_max_time, s["max_elapsed"])
+                a_nodes += s["nodes_total"]
+                a_depths.extend(s["depths"])
+                b_moves += s["moves"]
+                b_time += s["elapsed_total"]
+                b_max_time = max(b_max_time, s["max_elapsed"])
+                b_nodes += s["nodes_total"]
+                b_depths.extend(s["depths"])
         else:
-            s_a = g["stats_white"]
-            s_b = g["stats_black"]
-        a_moves += s_a["moves"]
-        a_time += s_a["elapsed_total"]
-        a_nodes += s_a["nodes_total"]
-        a_depths.extend(s_a["depths"])
-        b_moves += s_b["moves"]
-        b_time += s_b["elapsed_total"]
-        b_nodes += s_b["nodes_total"]
-        b_depths.extend(s_b["depths"])
+            if g["black_profile"] == profile_a:
+                s_a = g["stats_black"]
+                s_b = g["stats_white"]
+            else:
+                s_a = g["stats_white"]
+                s_b = g["stats_black"]
+            a_moves += s_a["moves"]
+            a_time += s_a["elapsed_total"]
+            a_max_time = max(a_max_time, s_a["max_elapsed"])
+            a_nodes += s_a["nodes_total"]
+            a_depths.extend(s_a["depths"])
+            b_moves += s_b["moves"]
+            b_time += s_b["elapsed_total"]
+            b_max_time = max(b_max_time, s_b["max_elapsed"])
+            b_nodes += s_b["nodes_total"]
+            b_depths.extend(s_b["depths"])
 
     payload = {
         "N": n, "K": k, "pairs": pairs, "total_games": total_games,
@@ -268,15 +339,25 @@ def run_paired_match(n: int, k: int, pairs: int, limit: float, seed: int,
         "wins_a": wins_a, "draws_a": draws_a, "losses_a": losses_a,
         "score_rate_a": score_rate_a,
         "bootstrap_95pct_ci": ci_95,
+        "pair_scores_a": pair_scores_a,
         "black_wins": black_wins, "white_wins": white_wins, "draws": draw_count,
         "avg_plies": sum(g["plies"] for g in results) / total_games if total_games else 0.0,
+        "combined_both_players": {
+            "total_moves": total_all_moves,
+            "total_time": total_all_time,
+            "avg_time_per_move": total_all_time / total_all_moves if total_all_moves else 0.0,
+        },
         "profile_a_stats": {
+            "moves": a_moves,
             "avg_time_per_move": a_time / a_moves if a_moves else 0.0,
+            "max_time_per_move": a_max_time,
             "avg_nodes_per_move": a_nodes / a_moves if a_moves else 0.0,
             "avg_depth": sum(a_depths) / len(a_depths) if a_depths else 0.0,
         },
         "profile_b_stats": {
+            "moves": b_moves,
             "avg_time_per_move": b_time / b_moves if b_moves else 0.0,
+            "max_time_per_move": b_max_time,
             "avg_nodes_per_move": b_nodes / b_moves if b_moves else 0.0,
             "avg_depth": sum(b_depths) / len(b_depths) if b_depths else 0.0,
         },
@@ -289,14 +370,12 @@ def run_paired_match(n: int, k: int, pairs: int, limit: float, seed: int,
     }
 
     if checkpoint_path:
-        checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
         checkpoint_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
     return payload
 
 
 def run_experiment_suite(mode: str, output_root: Path):
-    manifest = build_manifest()
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     out_dir = output_root / f"{mode}_{stamp}"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -306,10 +385,11 @@ def run_experiment_suite(mode: str, output_root: Path):
     ]
 
     summary_rows = []
-    suite_data = {"manifest": manifest, "mode": mode, "timestamp": stamp, "results": {}}
+    suite_data = {"mode": mode, "timestamp": stamp, "results": {}}
 
     if mode == "smoke":
-        # 0.2s smoke test: 2 pairs per configuration
+        manifest = build_manifest(profile_a="New", profile_b="Old")
+        suite_data["manifest"] = manifest
         print("=== RUNNING 0.2s SMOKE TEST (2 pairs each) ===", flush=True)
         for n, k in configs_matrix:
             ck = out_dir / f"smoke_n{n}_k{k}.json"
@@ -326,8 +406,8 @@ def run_experiment_suite(mode: str, output_root: Path):
             })
 
     elif mode == "paired_02":
-        # 0.2s formal paired matrix:
-        # 5x3 20; 7x4 20; 9x5 20; 11x6 20; 15x5 40; 15x7 20; 15x15 10
+        manifest = build_manifest(profile_a="New", profile_b="Old")
+        suite_data["manifest"] = manifest
         pair_counts = {
             (5, 3): 20, (7, 4): 20, (9, 5): 20, (11, 6): 20,
             (15, 5): 40, (15, 7): 20, (15, 15): 10
@@ -355,7 +435,8 @@ def run_experiment_suite(mode: str, output_root: Path):
             })
 
     elif mode == "paired_10":
-        # 1.0s representative paired matrix: (5,3), (11,6), (15,5), (15,15) 10 pairs each
+        manifest = build_manifest(profile_a="New", profile_b="Old")
+        suite_data["manifest"] = manifest
         configs_1s = [(5, 3), (11, 6), (15, 5), (15, 15)]
         print("=== RUNNING 1.0s REPRESENTATIVE PAIRED MATRIX (10 pairs each) ===", flush=True)
         for n, k in configs_1s:
@@ -379,8 +460,8 @@ def run_experiment_suite(mode: str, output_root: Path):
             })
 
     elif mode == "ablation_pn":
-        # PN Shared Budget independent ablation:
-        # FastON_SharedON vs FastON_SharedOFF on (5,3), (11,6), (15,5), (15,15) 10 pairs each (0.2s)
+        manifest = build_manifest(profile_a="FastON_SharedON", profile_b="FastON_SharedOFF")
+        suite_data["manifest"] = manifest
         configs_ablation = [(5, 3), (11, 6), (15, 5), (15, 15)]
         print("=== RUNNING PN SHARED BUDGET INDEPENDENT ABLATION ===", flush=True)
         for n, k in configs_ablation:
@@ -402,8 +483,9 @@ def run_experiment_suite(mode: str, output_root: Path):
             })
 
     elif mode == "random_ai":
-        # Submitted default vs RandomAI: (9,4) and (15,5), 20 games each (10 black, 10 white)
-        print("=== RUNNING RANDOM AI BASELINE MATCHES (20 games each) ===", flush=True)
+        manifest = build_manifest(profile_a="submitted_default", profile_b="random")
+        suite_data["manifest"] = manifest
+        print("=== RUNNING RANDOM AI BASELINE MATCHES (20 games each, fully seeded) ===", flush=True)
         for n, k in [(9, 4), (15, 5)]:
             ck = out_dir / f"random_n{n}_k{k}.json"
             res = run_paired_match(n, k, pairs=10, limit=0.2, seed=20260929,
@@ -414,14 +496,16 @@ def run_experiment_suite(mode: str, output_root: Path):
                 "W": res["wins_a"], "D": res["draws_a"], "L": res["losses_a"],
                 "score_rate": res["score_rate_a"],
                 "avg_move_time": res["profile_a_stats"]["avg_time_per_move"],
+                "max_move_time": res["profile_a_stats"]["max_time_per_move"],
                 "timeouts": res["anomalies"]["timeouts"],
                 "illegal": res["anomalies"]["illegal"],
                 "exceptions": res["anomalies"]["exceptions"],
             })
 
     elif mode == "self_play":
-        # Submitted default vs Submitted default: (9,4) and (15,5), 10 games each
-        print("=== RUNNING SELF-PLAY MATCHES (10 games each) ===", flush=True)
+        manifest = build_manifest(profile_a="submitted_default", profile_b="submitted_default")
+        suite_data["manifest"] = manifest
+        print("=== RUNNING SELF-PLAY MATCHES (10 games each, combined stats) ===", flush=True)
         for n, k in [(9, 4), (15, 5)]:
             ck = out_dir / f"selfplay_n{n}_k{k}.json"
             res = run_paired_match(n, k, pairs=5, limit=0.2, seed=20260929,
@@ -431,14 +515,16 @@ def run_experiment_suite(mode: str, output_root: Path):
                 "N": n, "K": k, "games": 10, "limit": 0.2,
                 "black_wins": res["black_wins"], "white_wins": res["white_wins"], "draws": res["draws"],
                 "avg_plies": res["avg_plies"],
-                "avg_move_time": res["profile_a_stats"]["avg_time_per_move"],
+                "avg_move_time": res["combined_both_players"]["avg_time_per_move"],
+                "max_move_time": res["profile_a_stats"]["max_time_per_move"],
                 "timeouts": res["anomalies"]["timeouts"],
                 "illegal": res["anomalies"]["illegal"],
                 "exceptions": res["anomalies"]["exceptions"],
             })
 
     elif mode == "verify_5s":
-        # 5.0s protocol verification: 15x5 1 pair (2 games) at 5.0s/step
+        manifest = build_manifest(profile_a="submitted_default", profile_b="submitted_default")
+        suite_data["manifest"] = manifest
         print("=== RUNNING 5.0s PROTOCOL AND INTERFACE VERIFICATION ===", flush=True)
         ck = out_dir / "verify_5s_15x5.json"
         res = run_paired_match(15, 5, pairs=1, limit=5.0, seed=20260929,
@@ -446,7 +532,8 @@ def run_experiment_suite(mode: str, output_root: Path):
         suite_data["results"]["15x5"] = res
         summary_rows.append({
             "N": 15, "K": 5, "games": 2, "limit": 5.0,
-            "avg_move_time": res["profile_a_stats"]["avg_time_per_move"],
+            "avg_move_time": res["combined_both_players"]["avg_time_per_move"],
+            "max_move_time": res["profile_a_stats"]["max_time_per_move"],
             "avg_depth": res["profile_a_stats"]["avg_depth"],
             "avg_plies": res["avg_plies"],
             "timeouts": res["anomalies"]["timeouts"],
