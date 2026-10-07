@@ -1,0 +1,13 @@
+{
+  "configurations": 88,
+  "games_replayed": 1760,
+  "legal_terminal_and_source_checks": "passed",
+  "W": 310,
+  "D": 1190,
+  "L": 260,
+  "anomalies": {
+    "timeouts": 0,
+    "illegal": 0,
+    "exceptions": 0
+  }
+}
