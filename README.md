@@ -1,4 +1,4 @@
-﻿# BME1322 Artificial Intelligence
+# BME1322 Artificial Intelligence
 
 Course repository for BME1322 Artificial Intelligence.
 
