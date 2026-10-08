@@ -1241,6 +1241,30 @@ class GomokuTests(unittest.TestCase):
         game.play((2, 2))
         self.assertEqual(game.last_moves, {1: (2, 2), 2: (4, 4)})
 
+    def test_root_move_selection_tolerance_n7_k5_depth4_stability(self):
+        """Verify root move selection tolerance prevents even-depth horizon slips on (7, 5)."""
+        # Game 19 ply 6: Black has (3, 3), (2, 2), (2, 4); White has (5, 5), (4, 4).
+        # White (player 2) must defend against the anti-diagonal threat by choosing (4, 2).
+        board19 = blank(7)
+        for r, c, p in ((3, 3, 1), (5, 5, 2), (2, 2, 1), (4, 4, 2), (2, 4, 1)):
+            board19[r][c] = p
+        ai19 = GomokuAI(2, 7, 5)
+        ai19.max_depth = 4
+        ai19._deadline = float("inf")
+        move19 = ai19.get_move(board19, (2, 4), 10.0)
+        self.assertEqual(move19, (4, 2))
+
+        # Game 21 ply 6 (symmetric mirror): Black has (3, 3), (2, 4), (2, 2); White has (5, 1), (4, 2).
+        # White must defend against the main-diagonal threat by choosing (4, 4).
+        board21 = blank(7)
+        for r, c, p in ((3, 3, 1), (5, 1, 2), (2, 4, 1), (4, 2, 2), (2, 2, 1)):
+            board21[r][c] = p
+        ai21 = GomokuAI(2, 7, 5)
+        ai21.max_depth = 4
+        ai21._deadline = float("inf")
+        move21 = ai21.get_move(board21, (2, 2), 10.0)
+        self.assertEqual(move21, (4, 4))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
