@@ -25,7 +25,6 @@ experiments/module_ablation.py
 experiments/run_active_lines_ablation.py
 experiments/run_and_render_classmate_match.py
 experiments/run_match_verify.py
-experiments/search_optimization_ablation.py
 experiments/search_selfplay_ablation.py
 
 # 非核心与中间断言测试（仅保留核心规则及协议测试 test_gomoku.py 与 test_gui_controller.py）
