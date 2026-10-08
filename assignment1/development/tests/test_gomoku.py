@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
 
 import arena
@@ -71,7 +71,7 @@ class GomokuTests(unittest.TestCase):
         self.assertEqual(list(inspect.signature(GomokuAI.get_move).parameters),
                          ["self", "board", "last_opponent_move", "time_limit"])
         from pathlib import Path
-        cls, _ = arena.load_ai(Path(__file__).resolve().parents[1] / "gomoku_ai.py")
+        cls, _ = arena.load_ai(Path(__file__).resolve().parents[2] / "gomoku_ai.py")
         board = blank(15)
         move, _, error = arena.call_get_move(cls(1, 15, 5), board, None, 0.1)
         self.assertIsNone(error)

@@ -14,11 +14,12 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-if str(ROOT / "experiments") not in sys.path:
-    sys.path.insert(0, str(ROOT / "experiments"))
+EXP_DIR = Path(__file__).resolve().parent
+if str(EXP_DIR) not in sys.path:
+    sys.path.insert(0, str(EXP_DIR))
 import match_validation as mv
 
 SCHEMA = 2
@@ -284,7 +285,8 @@ def export_docs(rows, destination, ns, ks):
     render_matrix(rows, destination / "full_matrix_score_rate.svg", ns, ks)
     render_matrix(rows, destination / "full_matrix_delta.png", ns, ks, metric="delta")
     render_matrix(rows, destination / "full_matrix_delta.svg", ns, ks, metric="delta")
-    # Also update docs/full_matrix.png for direct report embedding
+    # Also update assets/full_matrix.png and docs/full_matrix.png for direct report embedding
+    render_matrix(rows, ROOT / "assets" / "full_matrix.png", ns, ks)
     render_matrix(rows, ROOT / "docs" / "full_matrix.png", ns, ks)
     render_matrix(rows, ROOT / "docs" / "full_matrix.svg", ns, ks)
 

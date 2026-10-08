@@ -9,7 +9,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from gomoku_ai import GomokuAI  # noqa: E402
 
 CONFIGS = ("B0", "B1", "B2", "B3")
@@ -576,7 +576,7 @@ def run(fixtures=None, configs=CONFIGS, fixed_depth=1, fixed_time=0.05,
                 "timed_out": sum(row["timed_out"] for row in selected),
             }
     try:
-        commit = subprocess.run(["git", "-C", str(Path(__file__).resolve().parents[2]),
+        commit = subprocess.run(["git", "-C", str(Path(__file__).resolve().parents[3]),
                                  "rev-parse", "HEAD"], check=True, capture_output=True,
                                 text=True).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
@@ -655,7 +655,7 @@ def build_parser():
     parser.add_argument("--lmr", action="store_true", default=False,
                         help="enable conservative late-move reductions")
     parser.add_argument("--output", type=Path,
-                        default=Path(__file__).resolve().parents[2] / "_local_benchmark" / "results" / "search_optimization_ablation.json")
+                        default=Path(__file__).resolve().parents[3] / "_local_benchmark" / "results" / "search_optimization_ablation.json")
     return parser
 
 
