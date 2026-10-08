@@ -1,4 +1,4 @@
-﻿# Obsidian
+# Obsidian
 .obsidian/
 .trash/
 
@@ -29,3 +29,6 @@ env/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Local benchmark suite (outside assignment scope)
+_local_benchmark/

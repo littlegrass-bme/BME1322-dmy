@@ -1,1 +1,2 @@
-# Python 3.9+; standard library only. No third-party runtime dependencies.
+# Python >= 3.9
+# 核心游戏运行、AI搜索算法及图形交互界面均基于 Python 标准库实现，无需安装额外第三方库。

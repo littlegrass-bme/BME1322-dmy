@@ -38,6 +38,7 @@ PROFILES = {
     "FastON_SharedOFF": {"type": "configured", "base": "B3", "fast_features": True, "shared_budget": False},
     "FastON_SharedON": {"type": "configured", "base": "B3", "fast_features": True, "shared_budget": True},
     "submitted_default": {"type": "default"},
+    "active_lines": {"type": "active_lines"},
     "random": {"type": "random"},
 }
 
@@ -52,6 +53,10 @@ def make_ai(color: int, n: int, k: int, profile_name: str):
         ai = GomokuAI(color, n, k)
         ai.use_fast_move_features = True
         ai.use_pn_shared_budget = False
+        return ai
+    if spec["type"] == "active_lines":
+        ai = GomokuAI(color, n, k)
+        ai.enable_active_lines = True
         return ai
     # configured
     ai = GomokuAI(color, n, k).configure(spec["base"])
@@ -81,6 +86,9 @@ def opening_set(n: int, pairs: int, seed: int):
         rng_rem = random.Random(seed + 2)
         rng_rem.shuffle(remaining)
         choices += remaining
+    if pairs > len(choices) and choices:
+        repeats = (pairs + len(choices) - 1) // len(choices)
+        choices = (choices * repeats)[:pairs]
     return [((center, center), white) for white in choices[:pairs]]
 
 

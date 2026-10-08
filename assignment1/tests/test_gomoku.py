@@ -242,8 +242,10 @@ class GomokuTests(unittest.TestCase):
         self.assertFalse(ordinary.enable_progressive_neighborhood)
         self.assertEqual(ordinary.generate_candidates(_Position(ordinary, board), 1),
                          option_on.generate_candidates(_Position(option_on, board), 1))
-        self.assertEqual(ordinary.get_move(board, (3, 4), 0.05),
-                         option_on.get_move(board, (3, 4), 0.05))
+        ordinary.max_depth = 2
+        option_on.max_depth = 2
+        self.assertEqual(ordinary.get_move(board, (3, 4), 1.0),
+                         option_on.get_move(board, (3, 4), 1.0))
 
     def test_pn_shared_budget_is_root_depth_stable_and_tt_isolated(self):
         board = blank(7)

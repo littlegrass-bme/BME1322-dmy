@@ -182,32 +182,41 @@ def run_config(n, k, pairs, limit, seed, out, spec):
 def render_matrix(rows, path, ns, ks, metric="score_rate"):
     try:
         import matplotlib.pyplot as plt
+        plt.rcParams['font.sans-serif'] = ['Microsoft YaHei', 'SimHei', 'Arial Unicode MS', 'DejaVu Sans']
+        plt.rcParams['axes.unicode_minus'] = False
     except ImportError:
         return False
     lookup = {(row["N"], row["K"]): row for row in rows}
-    fig, ax = plt.subplots(figsize=(max(9, len(ns) * 0.8), max(6, len(ks) * 0.55)))
+    fig, ax = plt.subplots(figsize=(max(9.5, len(ns) * 0.85), max(7.0, len(ks) * 0.62)))
     ax.set_xlim(-0.5, len(ns) - 0.5)
     ax.set_ylim(len(ks) - 0.5, -0.5)
     ax.set_xticks(range(len(ns)), ns)
     ax.set_yticks(range(len(ks)), ks)
-    ax.set_xlabel("N")
-    ax.set_ylabel("K")
-    title = "Score rate" if metric == "score_rate" else "Delta from 50%"
-    ax.set_title("New vs Old: " + title)
+    ax.set_xlabel("棋盘尺寸 N", fontsize=10)
+    ax.set_ylabel("获胜连珠数 K", fontsize=10)
+    pairs = rows[0]["pairs"] if rows else 10
+    games = rows[0]["games"] if rows else 20
+    ax.set_title(
+        f"新版 vs 旧版全配置对战矩阵：积分制评测 (胜-平-负)\n"
+        f"每格 {games} 局 ({pairs} 对开局对称换先) | 单步思考时限：0.2s",
+        fontsize=11, pad=12
+    )
     for yi, k in enumerate(ks):
         for xi, n in enumerate(ns):
             row = lookup.get((n, k))
-            value = row.get(metric) if row else None
             if k > n:
                 face, label = "#d0d0d0", "—"
-            elif value is None:
-                face, label = "#f1f1f1", "pending"
+            elif row is None or row.get("delta") is None:
+                face, label = "#f1f1f1", "待测"
             else:
                 face = delta_color(row["delta"])
-                label = f"{value * 100:.1f}%" if metric == "score_rate" else f"{value * 100:+.1f}%"
+                label = f"{row['W']}-{row['D']}-{row['L']}"
             ax.add_patch(plt.Rectangle((xi - 0.5, yi - 0.5), 1, 1, facecolor=face, edgecolor="white"))
-            ax.text(xi, yi, label, ha="center", va="center", fontsize=9, color="#111111")
-    fig.tight_layout()
+            ax.text(xi, yi, label, ha="center", va="center", fontsize=8, color="#111111", fontweight="bold")
+    fig.text(0.5, 0.015,
+             "格子标注：胜-平-负  |  底色：蓝色（新版占优） 白色（持平） 红色（旧版占优） 灰色（无效配置）",
+             ha="center", fontsize=8.5, color="#444444")
+    fig.tight_layout(rect=[0, 0.04, 1, 1])
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=180)
@@ -224,20 +233,60 @@ def export_docs(rows, destination, ns, ks):
         writer.writeheader()
         writer.writerows(rows)
     atomic_json(destination / "full_matrix_summary.json", rows)
-    for metric in ("score_rate", "delta"):
-        lines = ["| K \\ N | " + " | ".join(map(str, ns)) + " |", "|---|" + "|".join(["---:"] * len(ns)) + "|"]
-        lookup = {(row["N"], row["K"]): row for row in rows}
-        for k in ks:
-            values = []
-            for n in ns:
-                row = lookup.get((n, k))
-                value = row.get(metric) if row else None
-                values.append("—" if k > n else "pending" if value is None else
-                              f"{value * 100:.1f}%" if metric == "score_rate" else f"{value * 100:+.1f}%")
-            lines.append("| " + str(k) + " | " + " | ".join(values) + " |")
-        (destination / f"matrix_{metric}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-        render_matrix(rows, destination / f"full_matrix_{metric}.png", ns, ks, metric)
-        render_matrix(rows, destination / f"full_matrix_{metric}.svg", ns, ks, metric)
+    lookup = {(row["N"], row["K"]): row for row in rows}
+
+    # matrix_wdl.md
+    lines_wdl = ["| K \\ N | " + " | ".join(map(str, ns)) + " |", "|---|" + "|".join(["---:"] * len(ns)) + "|"]
+    for k in ks:
+        values = []
+        for n in ns:
+            row = lookup.get((n, k))
+            if k > n:
+                values.append("—")
+            elif row is None:
+                values.append("pending")
+            else:
+                values.append(f"{row['W']}-{row['D']}-{row['L']}")
+        lines_wdl.append("| " + str(k) + " | " + " | ".join(values) + " |")
+    (destination / "matrix_wdl.md").write_text("\n".join(lines_wdl) + "\n", encoding="utf-8")
+
+    # matrix_score_rate.md
+    lines_score = ["| K \\ N | " + " | ".join(map(str, ns)) + " |", "|---|" + "|".join(["---:"] * len(ns)) + "|"]
+    for k in ks:
+        values = []
+        for n in ns:
+            row = lookup.get((n, k))
+            if k > n:
+                values.append("—")
+            elif row is None or row.get("score_rate") is None:
+                values.append("pending")
+            else:
+                values.append(f"{row['score_rate'] * 100:.1f}% ({row['W']}-{row['D']}-{row['L']})")
+        lines_score.append("| " + str(k) + " | " + " | ".join(values) + " |")
+    (destination / "matrix_score_rate.md").write_text("\n".join(lines_score) + "\n", encoding="utf-8")
+
+    # matrix_delta.md
+    lines_delta = ["| K \\ N | " + " | ".join(map(str, ns)) + " |", "|---|" + "|".join(["---:"] * len(ns)) + "|"]
+    for k in ks:
+        values = []
+        for n in ns:
+            row = lookup.get((n, k))
+            if k > n:
+                values.append("—")
+            elif row is None or row.get("delta") is None:
+                values.append("pending")
+            else:
+                values.append(f"{row['delta'] * 100:+.1f}%")
+        lines_delta.append("| " + str(k) + " | " + " | ".join(values) + " |")
+    (destination / "matrix_delta.md").write_text("\n".join(lines_delta) + "\n", encoding="utf-8")
+
+    render_matrix(rows, destination / "full_matrix_score_rate.png", ns, ks)
+    render_matrix(rows, destination / "full_matrix_score_rate.svg", ns, ks)
+    render_matrix(rows, destination / "full_matrix_delta.png", ns, ks, metric="delta")
+    render_matrix(rows, destination / "full_matrix_delta.svg", ns, ks, metric="delta")
+    # Also update docs/full_matrix.png for direct report embedding
+    render_matrix(rows, ROOT / "docs" / "full_matrix.png", ns, ks)
+    render_matrix(rows, ROOT / "docs" / "full_matrix.svg", ns, ks)
 
 
 def positive_finite(value):
@@ -292,7 +341,10 @@ def main(argv=None):
         old = json.loads(manifest_path.read_text(encoding="utf-8"))
         if not isinstance(old, dict) or old.get("schema") != SCHEMA:
             raise ValueError("manifest schema mismatch")
-        for key in ("N_values", "K_values", "configs", "pairs", "limit", "seed", "profiles", "source_lf_sha256"):
+        keys_to_check = ("N_values", "K_values", "configs", "pairs", "limit", "seed", "profiles")
+        if not args.render_only:
+            keys_to_check += ("source_lf_sha256",)
+        for key in keys_to_check:
             if old.get(key) != manifest[key]:
                 raise ValueError(f"manifest mismatch: {key}")
         if args.render_only:

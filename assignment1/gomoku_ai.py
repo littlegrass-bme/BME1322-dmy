@@ -8,6 +8,7 @@ DIRECTIONS = ((0, 1), (1, 0), (1, 1), (1, -1))
 MATE = 1e12
 PN_FULL_R2_MIN_REMAINING_SECONDS = 0.02
 PN_SHALLOW_R2_CANDIDATES = 2
+MIN_ACTIVE_LINE_ORDINARY = 6
 
 
 class SearchTimeout(Exception):
@@ -30,6 +31,9 @@ class _Position:
                              if ai.enable_progressive_neighborhood else None)
         self.bits = [0, 0, 0]
         self.window_score = 0.0  # always black minus white
+        self.active_line_counts = [0] * len(self.cells)
+        self.window_active = [False] * len(ai.windows)
+        self.active_mask = 0
         for cell, player in enumerate(self.cells):
             if cell % 32 == 0:
                 ai._check_time()
@@ -47,6 +51,34 @@ class _Position:
                 ai._check_time()
             self.window_score += ai._window_value(self.counts[wid])
             self._change_threat(wid, 1)
+            if self._is_active_window(self.counts[wid]):
+                self.window_active[wid] = True
+                for point in ai.windows[wid]:
+                    before = self.active_line_counts[point]
+                    self.active_line_counts[point] = before + 1
+                    if before == 0:
+                        self.active_mask |= 1 << point
+
+    @staticmethod
+    def _is_active_window(counts):
+        return bool(counts[1]) != bool(counts[2])
+
+    def _refresh_active(self, wid):
+        new = self._is_active_window(self.counts[wid])
+        old = self.window_active[wid]
+        if new == old:
+            return
+        delta = 1 if new else -1
+        self.window_active[wid] = new
+        for cell in self.ai.windows[wid]:
+            before = self.active_line_counts[cell]
+            after = before + delta
+            assert after >= 0
+            self.active_line_counts[cell] = after
+            if before == 0 and after > 0:
+                self.active_mask |= 1 << cell
+            elif before > 0 and after == 0:
+                self.active_mask &= ~(1 << cell)
 
     def _change_threat(self, wid, delta):
         counts = self.counts[wid]
@@ -77,6 +109,7 @@ class _Position:
             self.counts[wid][player] += 1
             self.window_score += self.ai._window_value(self.counts[wid])
             self._change_threat(wid, 1)
+            self._refresh_active(wid)
 
     def undo(self, cell, player):
         assert self.cells[cell] == player
@@ -95,6 +128,7 @@ class _Position:
             self.counts[wid][player] -= 1
             self.window_score += self.ai._window_value(self.counts[wid])
             self._change_threat(wid, 1)
+            self._refresh_active(wid)
 
 
 class GomokuAI:
@@ -146,6 +180,7 @@ class GomokuAI:
         self.use_aspiration = False
         self.use_pn_shared_budget = False
         self.use_lmr = False
+        self.enable_active_lines = False
         self._pn_strategy_id = None
         self.stats = {}
 
@@ -170,13 +205,15 @@ class GomokuAI:
             "B1": (True, False, False),
             "B2": (True, True, False),
             "B3": (True, True, True),
+            "active_lines": (True, True, False),
         }
         (self.use_tt, self.use_threat_extension,
          self.enable_progressive_neighborhood) = options[name]
         # Historical presets always use the reference feature path and legacy
         # PN budget, even when configuring an instance with newer defaults.
-        self.use_fast_move_features = False
+        self.use_fast_move_features = (name == "active_lines")
         self.use_pn_shared_budget = False
+        self.enable_active_lines = (name == "active_lines")
         self._history_scores.clear()
         self._killer_moves.clear()
         self._root_pv_hint = None
@@ -343,6 +380,8 @@ class GomokuAI:
 
     def generate_candidates(self, position, player, expanded=None, pn_strategy=None):
         """Local moves; every immediate win/block survives the ordinary cap."""
+        if self.enable_active_lines:
+            return self._generate_active_line_candidates(position, player)
         if self.enable_progressive_neighborhood:
             if self.board_size * self.board_size == position.empty_count:
                 return [min(range(len(position.cells)), key=self._center_distance)]
@@ -366,11 +405,49 @@ class GomokuAI:
         kept = forced | set(regular)
         return [cell for cell in ordered if cell in kept]
 
-    def _generate_progressive_candidates(self, position, player, expanded, pn_strategy=None):
-        """Return tier-ordered PN candidates and the emitted per-tier counts."""
+    def _generate_active_line_candidates(self, position, player):
+        """Line-based candidate search: incremental active K-window empty cells."""
+        if position.empty_count == 0:
+            return []
+        if position.empty_count == self.board_size * self.board_size:
+            return [min(range(len(position.cells)), key=self._center_distance)]
+
         forced = set(position.wins[player]) | set(position.wins[3 - player])
-        tactical = set(forced)
-        # A move completing a K-2 window creates an immediate one-cell threat.
+        mask = position.active_mask & ~(position.bits[1] | position.bits[2])
+        active_cells = []
+        while mask:
+            lsb = mask & -mask
+            active_cells.append(lsb.bit_length() - 1)
+            mask ^= lsb
+
+        ordinary = [cell for cell in active_cells if cell not in forced]
+        stones_count = len(position.cells) - position.empty_count
+        if stones_count <= 2 or len(ordinary) < MIN_ACTIVE_LINE_ORDINARY:
+            existing = forced | set(ordinary)
+            for cell, value in enumerate(position.cells):
+                if cell % 32 == 0:
+                    self._check_time()
+                if value == 0 and position.neighbors[cell] and cell not in existing:
+                    ordinary.append(cell)
+
+        if not ordinary and not forced:
+            fallback = min((c for c in range(len(position.cells)) if not position.cells[c]),
+                           key=self._center_distance)
+            ordinary.append(fallback)
+
+        ordered = self.order_moves(position, sorted(forced) + ordinary, player)
+        regular = [cell for cell in ordered if cell not in forced][:self.candidate_limit]
+        kept = forced | set(regular)
+        result = [cell for cell in ordered if cell in kept]
+        if isinstance(self.stats, dict):
+            self.stats["active_line_calls"] = self.stats.get("active_line_calls", 0) + 1
+            self.stats["active_line_candidates"] = (
+                self.stats.get("active_line_candidates", 0) + len(result))
+        return result
+
+    def _tactical_k2_cells(self, position, player):
+        """Empty cells that complete a K-2 unblocked window creating a one-cell threat."""
+        tactical = set()
         for cell, value in enumerate(position.cells):
             if value:
                 continue
@@ -382,6 +459,12 @@ class GomokuAI:
                         or (counts[3 - player] == self.win_length - 2 and not counts[player])):
                     tactical.add(cell)
                     break
+        return tactical
+
+    def _generate_progressive_candidates(self, position, player, expanded, pn_strategy=None):
+        """Return tier-ordered PN candidates and the emitted per-tier counts."""
+        forced = set(position.wins[player]) | set(position.wins[3 - player])
+        tactical = set(forced) | self._tactical_k2_cells(position, player)
         tier1, tier2 = [], []
         for cell, value in enumerate(position.cells):
             if value or cell in tactical:
@@ -658,7 +741,7 @@ class GomokuAI:
         for depth in range(1, min(self.max_depth, position.empty_count) + 1):
             try:
                 self._check_time()
-                if self.enable_progressive_neighborhood:
+                if self.enable_progressive_neighborhood and not self.enable_active_lines:
                     if self.use_pn_shared_budget:
                         self._pn_strategy_id = self._pn_strategy_for_depth(depth)
                         moves, _, _ = self._generate_progressive_candidates(
@@ -724,6 +807,8 @@ class GomokuAI:
         if self.enable_progressive_neighborhood:
             self.stats.update({"pn_tier0_candidates": 0, "pn_tier1_candidates": 0,
                                "pn_tier2_candidates": 0, "pn_expanded_layers": []})
+        if self.enable_active_lines:
+            self.stats.update({"active_line_calls": 0, "active_line_candidates": 0})
         self._tt.clear()  # no cross-turn values or cross-game memory
         self._pn_strategy_id = (("shared", "shallow")
                                 if self.enable_progressive_neighborhood
