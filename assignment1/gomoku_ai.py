@@ -701,6 +701,7 @@ class GomokuAI:
         if self.use_history_ordering:
             moves = self._search_ordered_moves(position, moves, self.player_id, 0,
                                                pv_move=self._root_pv_hint)
+        noise = self.weights[2] if depth % 2 == 0 and depth >= 4 else 0.0
         best_cell, best_score = moves[0], -float("inf")
         for move_index, cell in enumerate(moves):
             self._check_time()
@@ -726,7 +727,9 @@ class GomokuAI:
                                             int(self.use_threat_extension))
             finally:
                 position.undo(cell, self.player_id)
-            if value > best_score:
+            if move_index == 0:
+                best_score, best_cell = value, cell
+            elif value > best_score + (noise if best_score > -MATE / 2 and value < MATE / 2 else 0.0):
                 best_score, best_cell = value, cell
             alpha = max(alpha, value)
             if alpha >= beta:
