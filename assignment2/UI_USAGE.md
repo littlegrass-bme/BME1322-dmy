@@ -1,15 +1,24 @@
 # Optional drawing UI
 
-Run the optional UI from any working directory with the course Python:
+On Windows, double-click `launch_ui.cmd` to start the UI. It changes to its
+own directory and uses the verified course interpreter at
+`C:\Users\21895\miniconda3\python.exe`; failures remain visible in the command
+window and pause with a message. This environment's PATH `python` is Python
+3.6.2rc1, which cannot load the UI source, so do not launch it with bare
+`python` or `pythonw`.
+
+You can also run it directly from the repository root with the course Python:
 
 ```powershell
-C:\Users\21895\miniconda3\python.exe -B F:\大学\大三上\人工智能\hw2\assignment2\ui.py
+& 'C:\Users\21895\miniconda3\python.exe' -B .\assignment2\ui.py
 ```
+
+The launcher remains portable within the checkout after the repository moves.
 
 To use a different MNIST directory, pass its path explicitly:
 
 ```powershell
-C:\Users\21895\miniconda3\python.exe -B F:\大学\大三上\人工智能\hw2\assignment2\ui.py --data-dir F:\path\to\mnist
+& 'C:\Users\21895\miniconda3\python.exe' -B .\assignment2\ui.py --data-dir 'F:\path\to\mnist'
 ```
 
 The directory must contain the course `manifest.json`, `mnist_loader.py`, and

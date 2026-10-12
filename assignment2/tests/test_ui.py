@@ -192,9 +192,27 @@ class DrawingInputTests(unittest.TestCase):
                 cwd=temp_dir,
                 check=False,
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
+                errors="replace",
             )
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--data-dir", result.stdout)
+
+    @unittest.skipUnless(os.name == "nt", "Windows command launcher")
+    def test_windows_launcher_selects_the_verified_interpreter_from_any_cwd(self):
+        launcher = Path(ui.__file__).resolve().with_name("launch_ui.cmd")
+        self.assertTrue(launcher.is_file())
+        command_shell = os.environ.get("COMSPEC", "cmd.exe")
+        with tempfile.TemporaryDirectory() as temp_dir:
+            result = subprocess.run(
+                [command_shell, "/d", "/c", str(launcher), "--help"],
+                cwd=temp_dir,
+                check=False,
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("--data-dir", result.stdout)
 
 
