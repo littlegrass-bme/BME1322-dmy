@@ -48,3 +48,6 @@ assignment2-data/__MACOSX/
 # Keep large generated arrays out of the compact result archive
 assignment2/results/*.npz
 assignment2/results/*.npy
+
+# Local manually labeled UI samples
+assignment2/manual/

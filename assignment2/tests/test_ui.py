@@ -21,7 +21,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from assignment2 import bayes_net, ui
+from assignment2 import bayes_net, manual_data, ui
 from assignment2.naive_bayes import (
     CategoricalNaiveBayesClassifier,
     NaiveBayesClassifier,
@@ -104,6 +104,8 @@ class DrawingInputTests(unittest.TestCase):
         X = np.arange(30 * 784, dtype=np.uint32).reshape(30, 784).astype(np.uint8)
         y = np.arange(30, dtype=np.int64) % 10
         validation_data = object()
+        X_manual = np.full((1, 784), 19, dtype=np.uint8)
+        y_manual = np.asarray([7], dtype=np.int64)
 
         class FitRecorder:
             def __init__(self):
@@ -129,18 +131,28 @@ class DrawingInputTests(unittest.TestCase):
                 "load_official_test",
                 side_effect=AssertionError("UI training must not open official test"),
             ) as load_test,
+            mock.patch.object(
+                manual_data,
+                "load_manual_data",
+                return_value=(X_manual, y_manual),
+            ) as load_manual,
         ):
             loaded = ui.load_and_fit_models(
-                Path("custom-data"), model_factories=factories
+                Path("custom-data"),
+                manual_dir=Path("manual-data"),
+                model_factories=factories,
             )
 
         load_validation.assert_called_once_with(Path("custom-data"), seed=2026)
         reconstruct.assert_called_once_with(validation_data)
         load_test.assert_not_called()
+        load_manual.assert_called_once_with(Path("manual-data"))
         self.assertEqual(set(loaded), set(ui.MODEL_NAMES))
+        self.assertEqual(loaded.official_samples, X.shape[0])
+        self.assertEqual(loaded.manual_samples, 1)
         for model in models.values():
-            np.testing.assert_array_equal(model.fit_args[0], X)
-            np.testing.assert_array_equal(model.fit_args[1], y)
+            np.testing.assert_array_equal(model.fit_args[0], np.concatenate((X, X_manual)))
+            np.testing.assert_array_equal(model.fit_args[1], np.concatenate((y, y_manual)))
 
     def test_default_training_factories_use_existing_public_models_at_alpha_one(self):
         X = np.zeros((10, 784), dtype=np.uint8)
@@ -153,6 +165,14 @@ class DrawingInputTests(unittest.TestCase):
                 ui.experiments,
                 "reconstruct_full_training_arrays",
                 return_value=(X, y),
+            ),
+            mock.patch.object(
+                manual_data,
+                "load_manual_data",
+                return_value=(
+                    np.empty((0, 784), dtype=np.uint8),
+                    np.empty((0,), dtype=np.int64),
+                ),
             ),
             mock.patch.object(ui, "NaiveBayesClassifier", return_value=recorder) as pb,
             mock.patch.object(
@@ -233,9 +253,11 @@ class TkSmokeTests(unittest.TestCase):
             def __init__(self, label):
                 self.label = label
                 self.last_input = None
+                self.predict_calls = 0
 
             def predict(self, X):
                 self.last_input = np.asarray(X).copy()
+                self.predict_calls += 1
                 return np.asarray([self.label], dtype=np.int64)
 
             def predict_proba(self, X):
@@ -243,9 +265,49 @@ class TkSmokeTests(unittest.TestCase):
                 row[0, self.label] = 1.0
                 return row
 
-        return {name: ToyModel(label) for label, name in enumerate(ui.MODEL_NAMES)}
+        images = np.zeros((20, 784), dtype=np.uint8)
+        for index in range(20):
+            image = images[index].reshape(28, 28)
+            image[3:24, 5 + index % 7 : 8 + index % 7] = 255
+            image[3 + index % 5 : 6 + index % 5, 5:20] = 180
+        labels = np.arange(20, dtype=np.int64) % 10
+        bn = bayes_net.BayesNetClassifier(alpha=1.0).fit(images, labels)
+        return {"P-B": ToyModel(3), "P-C": ToyModel(8), "BN": bn}
 
-    def test_hidden_window_draw_recognize_clear_and_destroy(self):
+    def _wait_for_training(self, root, app):
+        deadline = time.monotonic() + 10.0
+        while app._busy and time.monotonic() < deadline:
+            root.update()
+            time.sleep(0.01)
+        root.update()
+        self.assertFalse(app._busy, "training worker did not return before timeout")
+
+    def test_fixed_layout_shows_all_probability_and_feature_rows(self):
+        root = tk.Tk()
+        root.withdraw()
+        app = ui.DigitDrawingApp(root, models=self._models())
+        try:
+            root.deiconify()
+            root.attributes("-alpha", 0.0)
+            root.update()
+            root.update_idletasks()
+            self.assertEqual(tuple(int(value) for value in root.resizable()), (0, 0))
+            self.assertLessEqual(root.winfo_width(), root.winfo_screenwidth())
+            self.assertLessEqual(root.winfo_height(), root.winfo_screenheight())
+            self.assertEqual(len(app.posterior_table.get_children()), 10)
+            self.assertEqual(len(app.feature_table.get_children()), 10)
+            for table, prefix in (
+                (app.posterior_table, "class"),
+                (app.feature_table, "feature"),
+            ):
+                for index in range(10):
+                    row = table.bbox(f"{prefix}-{index}")
+                    self.assertTrue(row, f"row {index} is not visible in {table}")
+                    self.assertLessEqual(row[1] + row[3], table.winfo_height())
+        finally:
+            app.close()
+
+    def test_draw_recognizes_all_three_models_and_clear_resets_views(self):
         root = tk.Tk()
         root.withdraw()
         app = ui.DigitDrawingApp(root, models=self._models())
@@ -263,32 +325,61 @@ class TkSmokeTests(unittest.TestCase):
 
             app.recognize()
             root.update()
-            self.assertIn("Prediction: 2", app.prediction_var.get())
-            self.assertEqual(app.models["BN"].last_input.shape, (1, 784))
+            self.assertEqual(app.model_prediction_vars["P-B"].get(), "3")
+            self.assertEqual(app.model_prediction_vars["P-C"].get(), "8")
+            self.assertIn(app.model_prediction_vars["BN"].get(), [str(i) for i in range(10)])
+            self.assertEqual(app.models["P-B"].last_input.shape, (1, 784))
+            self.assertEqual(app.models["P-C"].last_input.shape, (1, 784))
+            self.assertEqual(app.models["P-B"].predict_calls, 1)
+            self.assertEqual(app.models["P-C"].predict_calls, 1)
             self.assertEqual(app.preview_label.cget("image") != "", True)
-            probability_text = app.probability_text.get("1.0", tk.END)
             for class_id in range(10):
-                self.assertIn(f"{class_id:>5}  ", probability_text)
-            self.assertGreater(app.probability_text.yview()[1], 0.0)
-            feature_text = app.feature_text.get("1.0", tk.END)
-            for feature in bayes_net.FEATURE_NAMES:
-                self.assertIn(f"{feature}: state", feature_text)
-            self.assertIn("H: state", feature_text)
-            self.assertIn("hole count and", feature_text)
-            app.feature_text.yview_moveto(1.0)
-            root.update()
-            self.assertGreaterEqual(app.feature_text.yview()[1], 0.99)
-            self.assertEqual(app.feature_text.cget("yscrollcommand") != "", True)
+                values = app.posterior_table.item(f"class-{class_id}", "values")
+                self.assertEqual(values[0], str(class_id))
+                for value in values[1:]:
+                    self.assertTrue(np.isfinite(float(value)))
+            feature_rows = [
+                app.feature_table.item(f"feature-{index}", "values")
+                for index in range(10)
+            ]
+            self.assertEqual(tuple(row[0] for row in feature_rows), bayes_net.FEATURE_NAMES)
+            self.assertTrue(all(row[2] for row in feature_rows))
+            self.assertTrue(feature_rows[8][3].startswith("C="))
+            self.assertTrue(feature_rows[9][3].startswith("H="))
+            self.assertIn("log-joint margin", app.margin_var.get())
 
+            app.manual_label_var.set("5")
             app.clear_button.invoke()
             root.update()
             self.assertIsNone(app._drawing.getbbox())
-            self.assertEqual(app.prediction_var.get(), "Prediction: —")
+            self.assertEqual(app.model_prediction_vars["P-B"].get(), "—")
+            self.assertEqual(app.posterior_table.item("class-0", "values")[1], "—")
+            self.assertEqual(app.feature_table.item("feature-0", "values")[1], "—")
             self.assertIn("Ready", app.status_var.get())
+            self.assertEqual(app.manual_label_var.get(), "")
         finally:
             app.close()
         self.assertTrue(app._closing)
         self.assertIsNone(app._after_id)
+
+    def test_bn_explanation_failure_keeps_three_predictions(self):
+        root = tk.Tk()
+        root.withdraw()
+        app = ui.DigitDrawingApp(root, models=self._models())
+        try:
+            app._on_press(SimpleNamespace(x=90, y=80))
+            app._on_drag(SimpleNamespace(x=110, y=100))
+            with mock.patch.object(
+                app, "_render_bn_explanation", side_effect=ValueError("bad factor")
+            ):
+                app.recognize()
+            self.assertEqual(app.model_prediction_vars["P-B"].get(), "3")
+            self.assertEqual(app.model_prediction_vars["P-C"].get(), "8")
+            self.assertTrue(app.model_prediction_vars["BN"].get().isdigit())
+            self.assertIn("predictions are ready", app.status_var.get())
+            self.assertIn("explanation unavailable", app.status_var.get())
+        finally:
+            app.close()
 
     def test_background_loading_error_disables_recognition(self):
         root = tk.Tk()
@@ -307,7 +398,7 @@ class TkSmokeTests(unittest.TestCase):
                 time.sleep(0.01)
             self.assertIn("missing MNIST manifest", app.status_var.get())
             self.assertEqual(str(app.recognize_button["state"]), "disabled")
-            self.assertEqual(str(app.model_selector["state"]), "disabled")
+            self.assertEqual(str(app.retrain_button["state"]), "normal")
         finally:
             app.close()
 
@@ -330,6 +421,118 @@ class TkSmokeTests(unittest.TestCase):
         if thread is not None:
             thread.join(timeout=1.0)
         self.assertFalse(thread.is_alive())
+
+    def test_true_label_save_does_not_use_any_prediction_as_label(self):
+        root = tk.Tk()
+        root.withdraw()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            app = ui.DigitDrawingApp(root, models=self._models(), manual_dir=temp_dir)
+            try:
+                app._on_press(SimpleNamespace(x=90, y=80))
+                app._on_drag(SimpleNamespace(x=110, y=100))
+                app.manual_label_var.set("6")
+                app.save_labeled_sample()
+                X_saved, y_saved = manual_data.load_manual_data(temp_dir)
+                self.assertEqual(X_saved.shape, (1, 784))
+                self.assertEqual(X_saved.dtype, np.uint8)
+                np.testing.assert_array_equal(X_saved[0], ui.prepare_model_input(app._drawing)[0])
+                np.testing.assert_array_equal(y_saved, np.asarray([6], dtype=np.int64))
+                self.assertIn("true label 6", app.status_var.get())
+                self.assertIn("manual saved: 1", app.count_var.get())
+                self.assertIn("trained manual: 0", app.count_var.get())
+            finally:
+                app.close()
+
+    def test_invalid_label_and_blank_drawing_are_not_saved(self):
+        root = tk.Tk()
+        root.withdraw()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            app = ui.DigitDrawingApp(root, models=self._models(), manual_dir=temp_dir)
+            try:
+                app.manual_label_var.set("10")
+                app.save_labeled_sample()
+                self.assertIn("true digit label", app.status_var.get())
+                app.manual_label_var.set("2")
+                app.save_labeled_sample()
+                self.assertIn("Blank drawing", app.status_var.get())
+                self.assertEqual(manual_data.load_manual_data(temp_dir)[0].shape, (0, 784))
+            finally:
+                app.close()
+
+    def test_retrain_uses_background_worker_and_updates_trained_count(self):
+        root = tk.Tk()
+        root.withdraw()
+        calls = []
+        fitted_models = self._models()
+
+        def loader():
+            calls.append(len(calls) + 1)
+            return ui.FittedModelSet(
+                fitted_models,
+                official_samples=60000,
+                manual_samples=0 if len(calls) == 1 else 1,
+            )
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            app = ui.DigitDrawingApp(
+                root, model_loader=loader, manual_dir=temp_dir, poll_interval_ms=10
+            )
+            try:
+                self._wait_for_training(root, app)
+                self.assertEqual(app.official_sample_count, 60000)
+                self.assertEqual(app.trained_manual_count, 0)
+                app._on_press(SimpleNamespace(x=90, y=80))
+                app.manual_label_var.set("4")
+                app.save_labeled_sample()
+                self.assertEqual(app.saved_manual_count, 1)
+                previous_models = app.models
+                app.retrain_button.invoke()
+                self.assertTrue(app._busy)
+                self.assertEqual(str(app.recognize_button["state"]), "disabled")
+                self.assertEqual(str(app.save_button["state"]), "disabled")
+                self._wait_for_training(root, app)
+                self.assertEqual(len(calls), 2)
+                self.assertIsNot(app.models, previous_models)
+                self.assertEqual(app.trained_manual_count, 1)
+                self.assertEqual(app.saved_manual_count, 1)
+                self.assertIn("trained manual: 1", app.count_var.get())
+            finally:
+                app.close()
+
+    def test_failed_retrain_keeps_the_previous_models_ready(self):
+        root = tk.Tk()
+        root.withdraw()
+        calls = []
+
+        def loader():
+            calls.append(len(calls) + 1)
+            if len(calls) == 1:
+                return ui.FittedModelSet(
+                    self._models(), official_samples=60000, manual_samples=2
+                )
+            raise RuntimeError("manual retrain failed")
+
+        app = ui.DigitDrawingApp(root, model_loader=loader, poll_interval_ms=10)
+        try:
+            self._wait_for_training(root, app)
+            previous_models = app.models
+            saved_count = app.saved_manual_count
+            trained_count = app.trained_manual_count
+            app.retrain_button.invoke()
+            self._wait_for_training(root, app)
+            self.assertIs(app.models, previous_models)
+            self.assertTrue(app._ready)
+            self.assertEqual(app.saved_manual_count, saved_count)
+            self.assertEqual(app.trained_manual_count, trained_count)
+            self.assertIn("previous models remain active", app.status_var.get())
+            self.assertEqual(str(app.recognize_button["state"]), "normal")
+            app._on_press(SimpleNamespace(x=90, y=80))
+            app._on_drag(SimpleNamespace(x=110, y=100))
+            app.recognize()
+            self.assertEqual(app.model_prediction_vars["P-B"].get(), "3")
+            self.assertTrue(app.model_prediction_vars["BN"].get().isdigit())
+        finally:
+            app.close()
 
 
 if __name__ == "__main__":
