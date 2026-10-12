@@ -32,3 +32,15 @@ desktop.ini
 
 # Local benchmark suite (outside assignment scope)
 _local_benchmark/
+
+# Assignment 2 local data and generated outputs
+assignment2-data/mnist/train-images-idx3-ubyte.gz
+assignment2-data/mnist/train-labels-idx1-ubyte.gz
+assignment2-data/mnist/t10k-images-idx3-ubyte.gz
+assignment2-data/mnist/t10k-labels-idx1-ubyte.gz
+cache/
+assignment2/runs/
+tmp/
+temp/
+assignment2-data/__MACOSX/
+._*
