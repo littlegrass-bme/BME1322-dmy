@@ -1,0 +1,8 @@
+# Verified with Python 3.13.5 in the course environment.
+numpy==2.3.2
+scipy==1.16.1
+scikit-image==0.26.0
+matplotlib==3.10.6
+
+# Tkinter is a system Python component, not a pip package.
+# Add Pillow only if the optional UI is implemented in T8.

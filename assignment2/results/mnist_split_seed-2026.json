@@ -1,0 +1,60 @@
+{
+  "data_dir": "F:\\大学\\大三上\\人工智能\\hw2\\assignment2-data\\mnist",
+  "dataset": "MNIST",
+  "fit_class_counts": {
+    "0": 4936,
+    "1": 5618,
+    "2": 4965,
+    "3": 5109,
+    "4": 4868,
+    "5": 4517,
+    "6": 4932,
+    "7": 5221,
+    "8": 4876,
+    "9": 4958
+  },
+  "fit_indices_sha256": "d0b6d1887c0cdb5501c10a6cbe5e4bf90514a06acf2b92152e1d3fc1e9dcb26d",
+  "fit_samples": 50000,
+  "image_dtype": "uint8",
+  "input_shape": [
+    784
+  ],
+  "label_dtype": "int64",
+  "manifest_sha256": "5c41d02ad5f35713689e8fbed2a1a8ef40afee8e04daeb2866e1657413452894",
+  "pixel_max": 255,
+  "pixel_min": 0,
+  "seed": 2026,
+  "split": "stratified_fit_validation",
+  "split_rule": "largest_remainder; remainder ties by ascending class; per-class and final shuffle",
+  "train_samples": 60000,
+  "validation_class_counts": {
+    "0": 987,
+    "1": 1124,
+    "2": 993,
+    "3": 1022,
+    "4": 974,
+    "5": 904,
+    "6": 986,
+    "7": 1044,
+    "8": 975,
+    "9": 991
+  },
+  "validation_indices_sha256": "fe002a5311b67eb995cc92faf185df0cf6866918f18d732ca49774631f8917dc",
+  "validation_quotas": {
+    "0": 987,
+    "1": 1124,
+    "2": 993,
+    "3": 1022,
+    "4": 974,
+    "5": 904,
+    "6": 986,
+    "7": 1044,
+    "8": 975,
+    "9": 991
+  },
+  "validation_samples": 10000,
+  "verified_file_sha256": {
+    "train-images-idx3-ubyte.gz": "440fcabf73cc546fa21475e81ea370265605f56be210a4024d2ca8f203523609",
+    "train-labels-idx1-ubyte.gz": "3552534a0a558bbed6aed32b30c495cca23d567ec52cac8be1a0730e8010255c"
+  }
+}

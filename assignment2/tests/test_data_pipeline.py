@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import inspect
 import json
 import os
 from pathlib import Path
@@ -38,6 +40,25 @@ def _toy_labels() -> np.ndarray:
     return np.concatenate(
         [np.full(count, class_id, dtype=np.int64) for class_id, count in enumerate(counts)]
     )
+
+
+def _directory_snapshot(root: Path) -> tuple[bool, tuple[tuple[str, str, str], ...]]:
+    """Capture directory existence, relative entries, and file content hashes."""
+    if not root.exists():
+        return False, ()
+
+    entries: list[tuple[str, str, str]] = []
+    paths = sorted(root.rglob("*"), key=lambda path: path.relative_to(root).as_posix())
+    for path in paths:
+        relative = path.relative_to(root).as_posix()
+        if path.is_file():
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            entries.append((relative, "file", digest))
+        elif path.is_dir():
+            entries.append((relative, "directory", ""))
+        else:
+            entries.append((relative, "other", ""))
+    return True, tuple(entries)
 
 
 class StratifiedSplitTests(unittest.TestCase):
@@ -139,21 +160,78 @@ class IntegrityTests(unittest.TestCase):
                 self.assertEqual(json.load(stream), sample.metadata)
 
     def test_import_has_no_dataset_or_output_side_effects(self) -> None:
-        code = (
-            "import sys; "
-            f"sys.path.insert(0, {str(ASSIGNMENT2_DIR)!r}); "
-            "import data_pipeline"
-        )
         with tempfile.TemporaryDirectory() as temporary_dir:
-            subprocess.run(
-                [sys.executable, "-B", "-c", code],
-                cwd=temporary_dir,
-                check=True,
-                capture_output=True,
-                text=True,
+            temporary_root = Path(temporary_dir)
+
+            def run_import(module_dir: Path, runs_dir: Path, cwd: Path) -> None:
+                cwd.mkdir()
+                before = _directory_snapshot(runs_dir)
+                code = "\n".join(
+                    (
+                        "from __future__ import annotations",
+                        "import hashlib",
+                        "import json",
+                        "import sys",
+                        "from pathlib import Path",
+                        inspect.getsource(_directory_snapshot),
+                        f"module_dir = Path({str(module_dir)!r})",
+                        f"runs_dir = Path({str(runs_dir)!r})",
+                        "before = _directory_snapshot(runs_dir)",
+                        "sys.path.insert(0, str(module_dir))",
+                        "import data_pipeline",
+                        "after = _directory_snapshot(runs_dir)",
+                        "assert after == before, 'import changed assignment2/runs'",
+                        "print(json.dumps(after, sort_keys=True))",
+                    )
+                )
+                completed = subprocess.run(
+                    [sys.executable, "-B", "-c", code],
+                    cwd=cwd,
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(
+                    json.loads(completed.stdout),
+                    json.loads(json.dumps(before)),
+                )
+                self.assertEqual(_directory_snapshot(runs_dir), before)
+                self.assertEqual(list(cwd.iterdir()), [])
+
+            sandbox_module_dir = temporary_root / "sandbox" / "assignment2"
+            sandbox_module_dir.mkdir(parents=True)
+            (sandbox_module_dir / "data_pipeline.py").write_bytes(
+                (ASSIGNMENT2_DIR / "data_pipeline.py").read_bytes()
             )
-            self.assertEqual(list(Path(temporary_dir).iterdir()), [])
-        self.assertFalse((ASSIGNMENT2_DIR / "runs").exists())
+            sandbox_runs_dir = sandbox_module_dir / "runs"
+            self.assertEqual(_directory_snapshot(sandbox_runs_dir), (False, ()))
+            run_import(
+                sandbox_module_dir,
+                sandbox_runs_dir,
+                temporary_root / "empty-runs-cwd",
+            )
+            self.assertEqual(_directory_snapshot(sandbox_runs_dir), (False, ()))
+
+            actual_runs_dir = ASSIGNMENT2_DIR / "runs"
+            actual_runs_before = _directory_snapshot(actual_runs_dir)
+            run_import(
+                ASSIGNMENT2_DIR,
+                actual_runs_dir,
+                temporary_root / "existing-runs-cwd",
+            )
+            self.assertEqual(_directory_snapshot(actual_runs_dir), actual_runs_before)
+
+            fixture_root = temporary_root / "snapshot-fixture"
+            fixture_root.mkdir()
+            fixture_file = fixture_root / "result.bin"
+            fixture_file.write_bytes(b"original content")
+            content_snapshot = _directory_snapshot(fixture_root)
+            fixture_file.write_bytes(b"modified content")
+            self.assertNotEqual(content_snapshot, _directory_snapshot(fixture_root))
+            fixture_file.write_bytes(b"original content")
+            path_snapshot = _directory_snapshot(fixture_root)
+            (fixture_root / "new-result.bin").write_bytes(b"new content")
+            self.assertNotEqual(path_snapshot, _directory_snapshot(fixture_root))
 
 
 REAL_DATA_AVAILABLE = all(

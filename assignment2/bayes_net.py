@@ -235,3 +235,327 @@ def extract_features(X: object) -> np.ndarray:
     for index, image in enumerate(images):
         features[index] = _measure_image(image)
     return features
+
+
+# T4: fixed hand-authored discrete Bayesian network and reusable CPT engine.
+
+_CLASS_NODE = "Y"
+_N_BN_CLASSES = 10
+FEATURE_PARENT_MAP = (None, None, None, None, None, None, None, None, 7, 6)
+BN_NODE_NAMES = (_CLASS_NODE,) + FEATURE_NAMES
+BN_DAG_EDGES = tuple((_CLASS_NODE, name) for name in FEATURE_NAMES) + (
+    ("C", "E"),
+    ("H", "J"),
+)
+_BN_LOG_FLOAT64_TINY = float(np.log(np.finfo(np.float64).tiny))
+
+
+def _validate_bn_alpha(alpha: object) -> float:
+    if isinstance(alpha, (bool, np.bool_, str, bytes)) or not np.isscalar(alpha):
+        raise ValueError("alpha must be a finite positive scalar")
+    try:
+        value = float(alpha)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("alpha must be a finite positive scalar") from exc
+    if not np.isfinite(value) or value <= 0.0:
+        raise ValueError("alpha must be a finite positive scalar")
+    return value
+
+
+def _bn_log_counts(counts: np.ndarray) -> np.ndarray:
+    values = np.asarray(counts, dtype=np.float64)
+    result = np.full(values.shape, -np.inf, dtype=np.float64)
+    np.log(values, out=result, where=values > 0)
+    return result
+
+
+def _bn_probabilities_from_log(
+    log_probabilities: np.ndarray, axis: int = -1
+) -> np.ndarray:
+    shifted = log_probabilities - np.max(
+        log_probabilities, axis=axis, keepdims=True
+    )
+    probabilities = np.exp(np.maximum(shifted, _BN_LOG_FLOAT64_TINY))
+    probabilities /= np.sum(probabilities, axis=axis, keepdims=True)
+    return probabilities
+
+
+def _validate_bn_labels(y: object, n_samples: int) -> np.ndarray:
+    try:
+        labels = np.asarray(y)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("y must be a one-dimensional array of integer labels") from exc
+    if labels.ndim != 1 or labels.shape[0] != n_samples:
+        raise ValueError("y must have shape (n_samples,)")
+    if labels.dtype.kind not in "iuf":
+        raise ValueError("y must contain integer labels from 0 through 9")
+    if not np.all(np.isfinite(labels)):
+        raise ValueError("y must contain only finite labels")
+    if np.any(labels < 0) or np.any(labels >= _N_BN_CLASSES):
+        raise ValueError("y labels must be in the range 0..9")
+    if np.any(labels != np.floor(labels)):
+        raise ValueError("y labels must be integers")
+    return labels.astype(np.int64, copy=False)
+
+
+def _validate_discrete_features(
+    F: object, cardinalities: tuple[int, ...]
+) -> np.ndarray:
+    try:
+        features = np.asarray(F)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("F must be a numeric matrix of discrete states") from exc
+    if features.ndim != 2 or features.shape[1] != len(cardinalities):
+        raise ValueError(f"F must have shape (n_samples, {len(cardinalities)})")
+    if features.dtype.kind not in "iuf":
+        raise ValueError("F must contain integer-valued discrete states")
+    if not np.all(np.isfinite(features)):
+        raise ValueError("F must contain only finite states")
+    if np.any(features != np.floor(features)):
+        raise ValueError("F states must be integers")
+    for index, cardinality in enumerate(cardinalities):
+        if np.any(features[:, index] < 0) or np.any(
+            features[:, index] >= cardinality
+        ):
+            raise ValueError(
+                f"F column {index} must be in the range 0..{cardinality - 1}"
+            )
+    return features.astype(np.int64, copy=False)
+
+
+class _DiscreteCPTModel:
+    """Manual CPT estimator for a fixed discrete DAG with observed class labels.
+
+    parent_map[i] is None or the index of one additional feature parent for
+    feature i. The class Y is an implicit parent of every feature. No graph
+    search or structure learning is performed.
+    """
+
+    def __init__(
+        self,
+        cardinalities: tuple[int, ...],
+        parent_map: tuple[int | None, ...],
+        alpha: float = 1.0,
+    ) -> None:
+        try:
+            cards = tuple(cardinalities)
+            parents = tuple(parent_map)
+        except TypeError as exc:
+            raise ValueError("cardinalities and parent_map must be sequences") from exc
+        if not cards or any(
+            isinstance(card, (bool, np.bool_))
+            or not isinstance(card, (int, np.integer))
+            or int(card) < 2
+            for card in cards
+        ):
+            raise ValueError("each feature cardinality must be an integer >= 2")
+        cards = tuple(int(card) for card in cards)
+        if len(parents) != len(cards):
+            raise ValueError("parent_map must have one entry per feature")
+        normalized_parents: list[int | None] = []
+        for child, parent in enumerate(parents):
+            if parent is None:
+                normalized_parents.append(None)
+                continue
+            if (
+                isinstance(parent, (bool, np.bool_))
+                or not isinstance(parent, (int, np.integer))
+            ):
+                raise ValueError("each feature parent must be None or an integer index")
+            parent = int(parent)
+            if parent < 0 or parent >= len(cards) or parent == child:
+                raise ValueError(
+                    "feature parent index is out of range or self-referential"
+                )
+            normalized_parents.append(parent)
+        parents = tuple(normalized_parents)
+
+        for start in range(len(parents)):
+            visited: set[int] = set()
+            current = start
+            while parents[current] is not None:
+                current = int(parents[current])
+                if current in visited:
+                    raise ValueError("parent_map must describe an acyclic graph")
+                visited.add(current)
+
+        self.cardinalities = cards
+        self.parent_map = parents
+        self.alpha = _validate_bn_alpha(alpha)
+        self.classes_ = np.arange(_N_BN_CLASSES, dtype=np.int64)
+        self._is_fitted = False
+
+    def _validate_features(self, F: object) -> np.ndarray:
+        return _validate_discrete_features(F, self.cardinalities)
+
+    def fit(self, F: object, y: object) -> "_DiscreteCPTModel":
+        features = self._validate_features(F)
+        if features.shape[0] == 0:
+            raise ValueError("fit requires at least one training sample")
+        labels = _validate_bn_labels(y, features.shape[0])
+        class_counts = np.bincount(labels, minlength=_N_BN_CLASSES).astype(
+            np.int64, copy=False
+        )
+        log_alpha = float(np.log(self.alpha))
+        log_prior_denominator = np.logaddexp(
+            np.log(features.shape[0]), np.log(float(_N_BN_CLASSES)) + log_alpha
+        )
+        class_log_prior = (
+            np.logaddexp(_bn_log_counts(class_counts), log_alpha)
+            - log_prior_denominator
+        )
+
+        cpt_counts: list[np.ndarray] = []
+        context_counts: list[np.ndarray] = []
+        cpt_log_probabilities: list[np.ndarray] = []
+        cpt_probabilities: list[np.ndarray] = []
+        for feature_index, cardinality in enumerate(self.cardinalities):
+            parent = self.parent_map[feature_index]
+            if parent is None:
+                counts = np.zeros(
+                    (_N_BN_CLASSES, cardinality), dtype=np.int64
+                )
+                contexts = class_counts.copy()
+                for class_id in range(_N_BN_CLASSES):
+                    selected = features[labels == class_id, feature_index]
+                    if selected.size:
+                        counts[class_id] = np.bincount(
+                            selected, minlength=cardinality
+                        )
+            else:
+                parent_cardinality = self.cardinalities[parent]
+                counts = np.zeros(
+                    (_N_BN_CLASSES, parent_cardinality, cardinality),
+                    dtype=np.int64,
+                )
+                contexts = np.zeros(
+                    (_N_BN_CLASSES, parent_cardinality), dtype=np.int64
+                )
+                for class_id in range(_N_BN_CLASSES):
+                    selected_rows = labels == class_id
+                    parent_values = features[selected_rows, parent]
+                    feature_values = features[selected_rows, feature_index]
+                    if parent_values.size:
+                        contexts[class_id] = np.bincount(
+                            parent_values, minlength=parent_cardinality
+                        )
+                        joint_indices = parent_values * cardinality + feature_values
+                        counts[class_id] = np.bincount(
+                            joint_indices,
+                            minlength=parent_cardinality * cardinality,
+                        ).reshape(parent_cardinality, cardinality)
+
+            log_denominator = np.logaddexp(
+                _bn_log_counts(contexts)[..., None],
+                np.log(float(cardinality)) + log_alpha,
+            )
+            log_probabilities = (
+                np.logaddexp(_bn_log_counts(counts), log_alpha)
+                - log_denominator
+            )
+            probabilities = _bn_probabilities_from_log(log_probabilities, axis=-1)
+            cpt_counts.append(counts)
+            context_counts.append(contexts)
+            cpt_log_probabilities.append(log_probabilities)
+            cpt_probabilities.append(probabilities)
+
+        cell_count = _N_BN_CLASSES
+        free_parameter_count = _N_BN_CLASSES - 1
+        for feature_index, cardinality in enumerate(self.cardinalities):
+            parent = self.parent_map[feature_index]
+            parent_contexts = 1 if parent is None else self.cardinalities[parent]
+            cell_count += _N_BN_CLASSES * parent_contexts * cardinality
+            free_parameter_count += (
+                _N_BN_CLASSES * parent_contexts * (cardinality - 1)
+            )
+
+        self.class_count_ = class_counts
+        self.class_log_prior_ = class_log_prior
+        self.class_prior_ = _bn_probabilities_from_log(class_log_prior, axis=0)
+        self.cpt_counts_ = tuple(cpt_counts)
+        self.context_counts_ = tuple(context_counts)
+        self.cpt_log_probabilities_ = tuple(cpt_log_probabilities)
+        self.cpt_probabilities_ = tuple(cpt_probabilities)
+        self.cpt_cell_count_ = int(cell_count)
+        self.cpt_free_parameter_count_ = int(free_parameter_count)
+        self._is_fitted = True
+        return self
+
+    def score(self, F: object) -> np.ndarray:
+        """Return log P(Y, F) for each row and class column 0 through 9."""
+        if not self._is_fitted:
+            raise RuntimeError("the CPT model has not been fitted")
+        features = self._validate_features(F)
+        n_samples = features.shape[0]
+        scores = np.broadcast_to(
+            self.class_log_prior_, (n_samples, _N_BN_CLASSES)
+        ).copy()
+        if n_samples == 0:
+            return scores
+
+        class_indices = np.arange(_N_BN_CLASSES, dtype=np.int64)[None, :]
+        for feature_index, parent in enumerate(self.parent_map):
+            state_values = features[:, feature_index, None]
+            if parent is None:
+                contribution = self.cpt_log_probabilities_[feature_index][
+                    :, features[:, feature_index]
+                ].T
+            else:
+                parent_values = features[:, parent, None]
+                contribution = self.cpt_log_probabilities_[feature_index][
+                    class_indices, parent_values, state_values
+                ]
+            scores += contribution
+        return scores
+
+
+class BayesNetClassifier:
+    """Fixed MNIST feature BN with class Y, ten features, and two extra edges."""
+
+    def __init__(self, alpha: float = 1.0):
+        self.alpha = _validate_bn_alpha(alpha)
+        self.classes_ = np.arange(_N_BN_CLASSES, dtype=np.int64)
+        self.feature_names_ = FEATURE_NAMES
+        self.feature_cardinalities_ = FEATURE_CARDINALITIES
+        self.feature_parent_map_ = FEATURE_PARENT_MAP
+        self.node_names_ = BN_NODE_NAMES
+        self.edges_ = BN_DAG_EDGES
+        self._is_fitted = False
+
+    def fit(self, X, y):
+        features = extract_features(X)
+        if features.shape[0] == 0:
+            raise ValueError("fit requires at least one training sample")
+        labels = _validate_bn_labels(y, features.shape[0])
+        cpt_model = _DiscreteCPTModel(
+            cardinalities=FEATURE_CARDINALITIES,
+            parent_map=FEATURE_PARENT_MAP,
+            alpha=self.alpha,
+        ).fit(features, labels)
+        self.cpt_model_ = cpt_model
+        self.class_count_ = cpt_model.class_count_
+        self.class_prior_ = cpt_model.class_prior_
+        self.class_log_prior_ = cpt_model.class_log_prior_
+        self.cpt_cell_count_ = cpt_model.cpt_cell_count_
+        self.cpt_free_parameter_count_ = cpt_model.cpt_free_parameter_count_
+        self._is_fitted = True
+        return self
+
+    def predict(self, X):
+        scores = self._joint_log_likelihood(X)
+        if scores.shape[0] == 0:
+            return np.empty((0,), dtype=np.int64)
+        return self.classes_[np.argmax(scores, axis=1)]
+
+    def predict_proba(self, X):
+        """Return stable, normalized posterior probabilities in class order 0..9."""
+        scores = self._joint_log_likelihood(X)
+        if scores.shape[0] == 0:
+            return np.empty((0, _N_BN_CLASSES), dtype=np.float64)
+        return _bn_probabilities_from_log(scores, axis=1)
+
+    def _joint_log_likelihood(self, X) -> np.ndarray:
+        if not self._is_fitted:
+            raise RuntimeError("the classifier has not been fitted")
+        features = extract_features(X)
+        return self.cpt_model_.score(features)
