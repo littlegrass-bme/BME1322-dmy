@@ -51,7 +51,7 @@ def fit_public_model():
         dtype=np.uint8,
     )
     labels = np.array([0, 0, 1, 1, 1, 2], dtype=np.int64)
-    model = BAYES_NET.BayesNetClassifier()
+    model = BAYES_NET.LegacyBayesNetClassifier()
     raw_images = np.zeros((len(labels), 784), dtype=np.uint8)
     with mock.patch.object(
         BAYES_NET, "extract_features", return_value=training_features
@@ -236,7 +236,7 @@ class ExplanationTests(unittest.TestCase):
 
     def test_unfitted_or_non_bn_models_are_rejected(self):
         with self.assertRaises(RuntimeError):
-            MODULE.explain_bn_features(BAYES_NET.BayesNetClassifier(), FEATURES)
+            MODULE.explain_bn_features(BAYES_NET.LegacyBayesNetClassifier(), FEATURES)
 
         diagnostic_model = FixedPublicModel()
         diagnostic_model.feature_parent_map_ = (None,) * 10

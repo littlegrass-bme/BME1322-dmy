@@ -20,7 +20,8 @@ SPEC = importlib.util.spec_from_file_location("assignment2_bayes_net_t4", MODULE
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
-BayesNetClassifier = MODULE.BayesNetClassifier
+# These historical contract/oracle tests target the frozen ten-feature model.
+BayesNetClassifier = MODULE.LegacyBayesNetClassifier
 DiscreteCPTModel = MODULE._DiscreteCPTModel
 FEATURE_NAMES = MODULE.FEATURE_NAMES
 FEATURE_CARDINALITIES = MODULE.FEATURE_CARDINALITIES

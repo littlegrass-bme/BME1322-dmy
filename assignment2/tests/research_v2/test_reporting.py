@@ -98,6 +98,7 @@ class PostEvaluationReporterTests(unittest.TestCase):
         fixture = analysis_fixtures.AnalysisArtifactTests()
         fixture.setUp()
         self.addCleanup(fixture.tearDown)
+        (fixture.root / "assignment_2.md").write_text("# Synthetic assignment brief\n", encoding="utf-8")
         # The synthetic run hashes the source files present in this fixture dir.
         # Reporter verification needs analysis.py to exist there as well.
         (fixture.source_dir / "analysis.py").write_text("# synthetic analysis source\n", encoding="utf-8")
@@ -168,8 +169,17 @@ class PostEvaluationReporterTests(unittest.TestCase):
                 source_root=fixture.source_dir,
                 require_full_splits=False,
             )
+            course_output = fixture.root / "assignment2/report.md"
+            course_report = post_report.render_course_report(
+                fixture.root,
+                development_run=development_results,
+                final_run=final_results,
+                output_path=course_output,
+                source_root=fixture.source_dir,
+                require_full_splits=False,
+            )
 
-        train_loader.assert_called_once()
+        self.assertEqual(train_loader.call_count, 2)
         test_loader.assert_not_called()
         model_factory.assert_not_called()
         bn_fit.assert_not_called()
@@ -181,6 +191,16 @@ class PostEvaluationReporterTests(unittest.TestCase):
             self.assertTrue(public_figure.is_file(), name)
             self.assertGreater(public_figure.stat().st_size, 1000)
         self.assertEqual(output.read_text(encoding="utf-8"), report)
+        self.assertEqual(course_output.read_text(encoding="utf-8"), course_report)
+        self.assertIn("# MNIST 手写数字识别：朴素贝叶斯与特征融合贝叶斯网络", course_report)
+        self.assertIn("| 模型变体 | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |", course_report)
+        self.assertIn("| 类别 | 样本数 | 精确率 | 召回率 | F1 |", course_report)
+        self.assertNotIn("<details>", course_report)
+        self.assertIn("P(Y) × ∏_{Z} P(Z|Y) × P(E|C,Y) × P(J|H,Y)", course_report)
+        self.assertIn("十个模型变体使用完全相同的 MNIST 训练集外折样本", course_report)
+        self.assertIn("teacher_variant_confusions.png", course_report)
+        self.assertIn("Set-Location -LiteralPath", course_report)
+        self.assertTrue((course_output.parent / "research_v2/figures/teacher_variant_confusions.png").is_file())
         self.assertIn("| 0.2 | G | 54 | 6 | 90.0000% | 10.0000% |", report)
         self.assertIn("| 0.2 | Q | 48 | 12 | 80.0000% | 20.0000% |", report)
         self.assertIn("| 0.2 | G | 8 | 2 | 80.0000% | 20.0000% |", report)
@@ -225,6 +245,36 @@ class PostEvaluationReporterTests(unittest.TestCase):
         self.assertIn((1, 7), pairs)
         self.assertIn((3, 5), pairs)
         self.assertEqual(len(errors), 3)
+
+    def test_teacher_confusion_overview_checks_shared_indices_and_renders_ten_variants(self):
+        fixture = analysis_fixtures.AnalysisArtifactTests()
+        fixture.setUp()
+        self.addCleanup(fixture.tearDown)
+        (fixture.source_dir / "analysis.py").write_text("# synthetic analysis source\n", encoding="utf-8")
+        (fixture.source_dir / "models.py").write_text("# synthetic model metadata source\n", encoding="utf-8")
+        development_results = fixture._write_teacher_run()
+        dev = post_report.analysis.load_run(
+            development_results,
+            stage="teacher_development",
+            source_root=fixture.source_dir,
+            require_full_splits=False,
+        )
+        figure = fixture.root / "assignment2/research_v2/figures/teacher_variant_confusions.png"
+        result = post_report.build_teacher_confusion_overview(dev, output_path=figure)
+        self.assertEqual(result, {"variants": 10, "n": 60})
+        self.assertGreater(figure.stat().st_size, 1000)
+
+        mismatched = {**dev, "by_key": dict(dev["by_key"])}
+        broken_entry = dict(mismatched["by_key"][(0, "N0", "BN")])
+        broken_indices = np.asarray(broken_entry["indices"], dtype=np.int64).copy()
+        broken_indices[0] += 1
+        broken_entry["indices"] = broken_indices
+        mismatched["by_key"][(0, "N0", "BN")] = broken_entry
+        with self.assertRaisesRegex(ValueError, "share saved labels and indices"):
+            post_report.build_teacher_confusion_overview(
+                mismatched,
+                output_path=fixture.root / "should_not_render.png",
+            )
 
 
 if __name__ == "__main__":

@@ -73,7 +73,9 @@ class FrozenConfigurationTests(unittest.TestCase):
         self.assertEqual(by_id["F-S"]["feature_count"], 6)
         self.assertEqual(by_id["F-ST"]["feature_count"], 8)
         self.assertEqual(by_id["F-STSk"]["feature_count"], 10)
-        self.assertEqual(by_id["BN-STSk"]["model_class"], "BayesNetClassifier")
+        self.assertEqual(
+            by_id["BN-STSk"]["model_class"], "LegacyBayesNetClassifier"
+        )
         self.assertEqual(
             by_id["BN-STSk"]["feature_parent_map"],
             [None, None, None, None, None, None, None, None, 7, 6],
@@ -280,15 +282,15 @@ class ModelExecutionTests(unittest.TestCase):
 
 
 class EntryPointTests(unittest.TestCase):
-    def test_cli_defaults_to_validation_and_is_cwd_independent(self):
+    def test_cli_defaults_to_integrated_model_and_is_cwd_independent(self):
         parser = experiments
-        self.assertEqual(
+        arguments = (
             __import__("assignment2.main", fromlist=["build_argument_parser"])
             .build_argument_parser()
             .parse_args([])
-            .stage,
-            "validation",
         )
+        self.assertIsNone(arguments.stage)
+        self.assertFalse(arguments.legacy_six)
         main_path = Path(parser.__file__).with_name("main.py")
         with tempfile.TemporaryDirectory() as cwd:
             result = subprocess.run(

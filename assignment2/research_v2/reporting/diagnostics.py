@@ -625,7 +625,93 @@ def _format_metric(metrics: Mapping[str, Any]) -> str:
 
 
 def render_iteration_report(result: Mapping[str, Any]) -> str:
-    """Render a privacy-preserving Markdown summary from aggregate JSON."""
+    """Render a privacy-preserving Chinese summary from aggregate JSON."""
+    dev = result["teacher_development"]
+    pred = dev["predictions"]
+    lines = [
+        "# V2 本机聚合诊断摘要",
+        "",
+        "本摘要只使用已经保存的外折预测、角色安全人工汇总和本机计时；不把诊断结果用于特征、阈值或模型选择。官方最终结果仅为已锁定的一次性记录。",
+        "",
+        f"教师开发 run：`{dev['artifact']['run_id']}`；六折非嵌套外折，共 {dev['artifact']['outer_validation_n']:,} 个预测；results SHA-256 `{dev['artifact']['results_sha256']}`。",
+        "",
+        "## 教师外折总体指标",
+        "",
+        "| 固定特征行 | NB 准确率 / 十类宏 F1 | BN 准确率 / 十类宏 F1 |",
+        "|---|---:|---:|",
+    ]
+    for row in ROWS:
+        nb = pred["metrics"][row]["NB"]["metrics"]
+        bn = pred["metrics"][row]["BN"]["metrics"]
+        lines.append(f"| {row} | {_format_metric(nb)} | {_format_metric(bn)} |")
+    availability = dev["feature_availability"]
+    n0n1 = availability["N0_N1_same_sample"]
+    lines.extend([
+        "",
+        f"N0/N1 十维状态在 {n0n1['all_10_equal_samples']:,}/{n0n1['n']:,} 个同样本上完全一致。",
+        f"G/Q 状态 0 分别为不可测；保存的外折汇总中 G 可测 {availability['G']['measurable_nonzero']:,}/{availability['G']['n']:,}，Q 可测 {availability['Q']['measurable_nonzero']:,}/{availability['Q']['n']:,}。H=0 是合法无孔代理状态，不是不可测码。",
+        "",
+        "## 人工池聚合（仅已保存快照）",
+        "",
+    ])
+    manual = result["manual"]
+    lines.append(
+        f"B0 固定历史训练池包含 {manual['b0']['count']} 个已标注样本；本快照的 unassigned 行数为 {manual['unassigned'].get('count', 0)}。不输出逐行标签、图像、哈希或预测。"
+    )
+    lines.extend([
+        "",
+        "| 协议 | 模型 | 正确数 / n | Accuracy / 十类宏 F1 |",
+        "|---|---|---:|---:|",
+    ])
+    for protocol in ("teacher-only", "teacher+history"):
+        metrics = manual["protocols"][protocol]["B0_score"]["metrics"]
+        for key in ("legacy_BN", "N1+G+Q__BN"):
+            item = metrics[key]
+            correct = sum(int(item["confusion_matrix"][i][i]) for i in range(10))
+            lines.append(f"| {protocol} | {key} | {correct} / {item['n']} | {_format_metric(item)} |")
+    lines.extend([
+        "",
+        "teacher-only 未用 B0 拟合；teacher+history 的 B0 分数是同一批 55 张图上的训练重代入结果。相同汇总不证明历史数据无效或未来泛化。B1–B4 的真实前向评分在此保存快照中尚无证据。",
+        "",
+        "## 本机计时",
+        "",
+        "| 阶段 | 样本量与轮数 | p50 / p95 |",
+        "|---|---:|---:|",
+    ])
+    cold = result["runtime"]["cold_load_and_fit"]
+    history = result["runtime"]["history_fit"]
+    warm = result["runtime"]["warm_inference"]
+    gui = result["runtime"]["hidden_tk_recognize"]
+    lines.extend([
+        f"| teacher-only 全 bundle 初始化 | 60,000；{cold['rounds']} 轮 | {cold['total']['p50_ms']/1000:.3f} / {cold['total']['p95_ms']/1000:.3f} s |",
+        f"| teacher+history 初始化 | 60,000 + B0 {history['B0_fit_count']}；{history['rounds']} 轮 | {history['total']['p50_ms']/1000:.3f} / {history['total']['p95_ms']/1000:.3f} s |",
+        f"| 13 模型直接 warm 评分 | {warm['sample_count']} 张教师训练图 × {warm['repeats']} 次 | {warm['single_sample_stages']['all13_score_path']['p50_ms']:.2f} / {warm['single_sample_stages']['all13_score_path']['p95_ms']:.2f} ms |",
+        f"| 隐藏 Tk 完整识别/控件更新 | {gui['sample_count']} 张教师训练图 | {gui['single_sample_total']['p50_ms']:.2f} / {gui['single_sample_total']['p95_ms']:.2f} ms |",
+        "",
+        "计时只反映记录的本机代码快照；无课程延迟门槛，不据此删除模型。teacher+history 的单轮 p95 不解释为稳定分位数。",
+        "",
+        "诊断 JSON 位于 ignored 的 `assignment2/runs/v2/diagnostics-*`。重渲染本摘要时默认输出到标准输出；只有显式传入 --output 才写 Markdown 文件。",
+    ])
+    if result.get("official_final"):
+        final = result["official_final"]
+        lines.extend([
+            "",
+            "## 已锁定的一次性官方结果（描述性）",
+            "",
+            "| 特征行 | NB Accuracy / F1 | BN Accuracy / F1 |",
+            "|---|---:|---:|",
+        ])
+        for row in ROWS:
+            lines.append(
+                f"| {row} | {_format_metric(final['metrics'][row]['NB']['metrics'])} "
+                f"| {_format_metric(final['metrics'][row]['BN']['metrics'])} |"
+            )
+        lines.append("该测试集已有冻结 V1 历史使用，不用于重新选择或调整模型。")
+    return "\n".join(lines)
+
+
+def _render_legacy_iteration_report(result: Mapping[str, Any]) -> str:
+    """Kept temporarily for source compatibility; not used by any CLI default."""
     dev = result["teacher_development"]
     lines = [
         "# Assignment 2 — V2 iteration diagnostics",
@@ -748,8 +834,12 @@ def render_iteration_report(result: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def render_saved_report(diagnostics_json: str | Path) -> Path:
-    """Regenerate the iteration report from one existing aggregate JSON only."""
+def render_saved_report(
+    diagnostics_json: str | Path,
+    *,
+    output_path: str | Path | None = None,
+) -> str | Path:
+    """Render a Chinese aggregate summary; default output is stdout text only."""
     json_path = Path(diagnostics_json).resolve(strict=True)
     output_dir = json_path.parent
     if (output_dir.name[:12] != "diagnostics-" or output_dir.parent.name != "v2"
@@ -765,34 +855,16 @@ def render_saved_report(diagnostics_json: str | Path) -> Path:
         raise DiagnosticsError("frozen V2 source hashes differ from the saved diagnostics artifact")
     assignment = output_dir.parent.parent.parent
     root = assignment.parent
-    result["report_render_source_sha256"] = analysis.sha256_file(Path(__file__).resolve())
-    result.setdefault("ui_source_sha256", analysis.sha256_file(assignment / "ui.py"))
-    result["report_postprocessing_note"] = (
-        "This report was regenerated from the saved aggregate diagnostics JSON only. "
-        "No model fit, prediction, train/test/manual loader, or benchmark ran during report rendering."
-    )
-    result["report_generation_command"] = (
-        "& 'C:\\Users\\21895\\miniconda3\\python.exe' -B -m "
-        "assignment2.research_v2.reporting.diagnostics --render-saved-json "
-        f"'{json_path}'"
-    )
-    if not result.get("invocation"):
-        run_id = result["teacher_development"]["artifact"]["run_id"]
-        dev_root = root / "assignment2" / "runs" / "v2" / run_id
-        final_path = dev_root / FINAL_RELATIVE
-        result["invocation"] = {
-            "root": str(root),
-            "development_results": str(dev_root / "results.json"),
-            "final_results": str(final_path),
-            "manual_dir": str(assignment / "manual"),
-            "per_class_benchmark": int(result["runtime"]["warm_inference"]["sample_count"] // 10),
-            "repeats": int(result["runtime"]["warm_inference"]["repeats"]),
-            "seed": int(result["runtime"]["warm_inference"]["seed"]),
-            "python": result["runtime"]["machine"]["python"],
-        }
-    report_path = assignment / "research_v2_iteration_report.md"
-    _write_json(json_path, result)
-    report_path.write_text(render_iteration_report(result), encoding="utf-8")
+    text = render_iteration_report(result)
+    if output_path is None:
+        return text
+    report_path = Path(output_path).resolve()
+    try:
+        report_path.relative_to(root)
+    except ValueError as exc:
+        raise DiagnosticsError("diagnostic Markdown output must stay inside the repository") from exc
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(text, encoding="utf-8")
     return report_path
 
 
@@ -836,9 +908,6 @@ def run_diagnostics(
     if output.exists() and any(output.iterdir()):
         raise DiagnosticsError("diagnostics output directory must be new and empty")
     output.mkdir(parents=True, exist_ok=True)
-    report_path = assignment / "research_v2_iteration_report.md"
-    if report_path.exists():
-        raise DiagnosticsError("iteration report already exists; refusing to overwrite")
     manual_root = Path(manual_dir).resolve(strict=True) if manual_dir is not None else assignment / "manual"
     dev_results = Path(development_run).resolve(strict=True)
     if dev_results.is_dir():
@@ -1025,14 +1094,15 @@ def run_diagnostics(
         },
     }
     _write_json(output / "diagnostics.json", result)
-    report_path.write_text(render_iteration_report(result), encoding="utf-8")
     return result
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--render-saved-json", type=Path,
-                        help="regenerate only the Markdown report from an existing aggregate diagnostics JSON")
+                        help="render a Markdown summary from saved aggregate diagnostics JSON; stdout unless --output is supplied")
+    parser.add_argument("--output", type=Path,
+                        help="explicit destination for --render-saved-json; no report file is written by default")
     parser.add_argument("--root", type=Path, help="repository root")
     parser.add_argument("--development-run", type=Path,
                         help="saved teacher-development run directory or results.json")
@@ -1045,9 +1115,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=2026)
     args = parser.parse_args(argv)
     if args.render_saved_json is not None:
-        report_path = render_saved_report(args.render_saved_json)
-        print(json.dumps({"report": str(report_path), "render_only": True}, ensure_ascii=False))
+        rendered = render_saved_report(args.render_saved_json, output_path=args.output)
+        if isinstance(rendered, Path):
+            print(json.dumps({"report": str(rendered), "render_only": True}, ensure_ascii=False))
+        else:
+            print(rendered)
         return 0
+    if args.output is not None:
+        parser.error("--output is used only with --render-saved-json")
     if args.root is None or args.development_run is None:
         parser.error("--root and --development-run are required unless --render-saved-json is used")
     result = run_diagnostics(

@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from PIL import Image
 
-from assignment2.bayes_net import BayesNetClassifier
+from assignment2.bayes_net import LegacyBayesNetClassifier
 from assignment2 import ui as ui_module
 from assignment2.research_v2.reporting import diagnostics
 
@@ -118,7 +118,7 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertTrue(all(model.calls > 0 and model.fit_calls == 0 for model in [*legacy.values(), *v2.values()]))
         self.assertIn("model load", output["excludes"])
 
-    def test_real_bayes_net_predict_receives_raw_784_pixels(self) -> None:
+    def test_real_legacy_bayes_net_predict_receives_raw_784_pixels(self) -> None:
         X = np.zeros((4, 784), dtype=np.uint8)
         X[0, 4 * 28 + 13:23 * 28 + 15] = 255
         X[1, 4 * 28 + 5:7 * 28 + 23] = 255
@@ -126,7 +126,7 @@ class DiagnosticsTests(unittest.TestCase):
         X[2, 5 * 28 + 8:22 * 28 + 20] = 180
         X[3, 7 * 28 + 3:20 * 28 + 24] = 220
         y = np.array([0, 1, 0, 1], dtype=np.int64)
-        bn = BayesNetClassifier(alpha=1.0).fit(X, y)
+        bn = LegacyBayesNetClassifier(alpha=1.0).fit(X, y)
         direct_prediction = bn.predict(X[:1])
         direct_posterior = bn.predict_proba(X[:1])
         ui_label, ui_posterior = ui_module.predict_one(bn, X[:1])

@@ -185,7 +185,7 @@ class DrawingInputTests(unittest.TestCase):
     def test_legacy_bn_safe_history_fit_and_prediction_use_raw_784_pixels(self):
         from assignment2.research_v2 import dataset_roles
 
-        class ShapeRecordingBN(bayes_net.BayesNetClassifier):
+        class ShapeRecordingBN(bayes_net.LegacyBayesNetClassifier):
             def fit(self, X, y):
                 self.fit_input_shape = np.asarray(X).shape
                 return super().fit(X, y)
@@ -302,7 +302,7 @@ class DrawingInputTests(unittest.TestCase):
             mock.patch.object(manual_data, "load_manual_data", side_effect=AssertionError("manual CSV bypass")),
             mock.patch.object(ui, "NaiveBayesClassifier", return_value=recorder) as pb,
             mock.patch.object(ui, "CategoricalNaiveBayesClassifier", return_value=recorder) as pc,
-            mock.patch.object(ui, "BayesNetClassifier", return_value=recorder) as bn,
+            mock.patch.object(ui, "LegacyBayesNetClassifier", return_value=recorder) as bn,
         ):
             loaded = ui.load_and_fit_models(train_data=(X, y), train_cutoff="2026-10-13T00:00:00Z")
         pb.assert_called_once_with(alpha=1.0)
@@ -503,7 +503,7 @@ class TkSmokeTests(unittest.TestCase):
             image[3:24, 5 + index % 7 : 8 + index % 7] = 255
             image[3 + index % 5 : 6 + index % 5, 5:20] = 180
         labels = np.arange(20, dtype=np.int64) % 10
-        bn = bayes_net.BayesNetClassifier(alpha=1.0).fit(images, labels)
+        bn = bayes_net.LegacyBayesNetClassifier(alpha=1.0).fit(images, labels)
         return {"P-B": ToyModel(3), "P-C": ToyModel(8), "BN": bn}
 
     def _wait_for_training(self, root, app):

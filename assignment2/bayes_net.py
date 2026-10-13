@@ -509,8 +509,8 @@ class _DiscreteCPTModel:
         return scores
 
 
-class BayesNetClassifier:
-    """Fixed MNIST feature BN with class Y, ten features, and two extra edges."""
+class LegacyBayesNetClassifier:
+    """Frozen ten-feature course baseline, retained for explicit comparisons."""
 
     def __init__(self, alpha: float = 1.0):
         self.alpha = _validate_bn_alpha(alpha)
@@ -559,3 +559,61 @@ class BayesNetClassifier:
             raise RuntimeError("the classifier has not been fitted")
         features = extract_features(X)
         return self.cpt_model_.score(features)
+
+
+def _load_integrated_classifier():
+    """Load the final adapter by absolute path without package/cwd assumptions."""
+
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    module_name = "_assignment2_final_model_for_course"
+    model_path = Path(__file__).resolve().with_name("final_model.py")
+    cached = sys.modules.get(module_name)
+    if cached is not None and Path(cached.__file__).resolve() == model_path:
+        return cached.IntegratedBayesNetClassifier
+    spec = importlib.util.spec_from_file_location(module_name, model_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load integrated Bayesian network at {model_path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        sys.modules.pop(module_name, None)
+        raise
+    return module.IntegratedBayesNetClassifier
+
+
+class BayesNetClassifier:
+    """Final course model: raw pixels, N1 normalization, and twelve BN states."""
+
+    def __init__(self, alpha: float = 1.0):
+        self._integrated_model = _load_integrated_classifier()(alpha=alpha)
+        self.alpha = self._integrated_model.alpha
+
+    def __getattr__(self, name):
+        model = self.__dict__.get("_integrated_model")
+        if model is not None and hasattr(model, name):
+            return getattr(model, name)
+        raise AttributeError(name)
+
+    def fit(self, X, y):
+        self._integrated_model.fit(X, y)
+        return self
+
+    def predict(self, X):
+        return self._integrated_model.predict(X)
+
+    def predict_proba(self, X):
+        return self._integrated_model.predict_proba(X)
+
+    def predict_log_proba(self, X):
+        return self._integrated_model.predict_log_proba(X)
+
+    def _joint_log_likelihood(self, X):
+        return self._integrated_model.joint_log_likelihood(X)
+
+    def score(self, X, y):
+        return self._integrated_model.score(X, y)

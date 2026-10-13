@@ -28,13 +28,13 @@ if __package__:
     from . import bayes_net
     from . import experiments as legacy_experiments
     from .research_v2 import experiments as v2_experiments
-    from .bayes_net import BayesNetClassifier, FEATURE_NAMES, extract_features
+    from .bayes_net import LegacyBayesNetClassifier, FEATURE_NAMES, extract_features
     from .naive_bayes import CategoricalNaiveBayesClassifier, NaiveBayesClassifier
 else:
     import bayes_net
     import experiments as legacy_experiments
     from research_v2 import experiments as v2_experiments
-    from bayes_net import BayesNetClassifier, FEATURE_NAMES, extract_features
+    from bayes_net import LegacyBayesNetClassifier, FEATURE_NAMES, extract_features
     from naive_bayes import CategoricalNaiveBayesClassifier, NaiveBayesClassifier
 
 
@@ -272,7 +272,7 @@ def load_and_fit_models(
     factories = model_factories or {
         "P-B": lambda: NaiveBayesClassifier(alpha=1.0),
         "P-C": lambda: CategoricalNaiveBayesClassifier(alpha=1.0),
-        "BN": lambda: BayesNetClassifier(alpha=1.0),
+        "BN": lambda: LegacyBayesNetClassifier(alpha=1.0),
     }
     if set(factories) != set(MODEL_NAMES):
         raise ValueError(f"model_factories must define exactly {MODEL_NAMES}")

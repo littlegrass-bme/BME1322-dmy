@@ -27,7 +27,7 @@ if __package__:
         FEATURE_CARDINALITIES,
         FEATURE_NAMES,
         FEATURE_PARENT_MAP,
-        BayesNetClassifier,
+        LegacyBayesNetClassifier,
         _DiscreteCPTModel,
         extract_features,
     )
@@ -41,7 +41,7 @@ else:
         FEATURE_CARDINALITIES,
         FEATURE_NAMES,
         FEATURE_PARENT_MAP,
-        BayesNetClassifier,
+        LegacyBayesNetClassifier,
         _DiscreteCPTModel,
         extract_features,
     )
@@ -162,7 +162,7 @@ def frozen_experiment_configurations() -> list[dict[str, Any]]:
         configs.append(config)
     bn_config = {
         "id": "BN-STSk",
-        "model_class": "BayesNetClassifier",
+        "model_class": "LegacyBayesNetClassifier",
         "model_kind": "public_bayesian_network",
         "input": "raw uint8 pixels (n, 784), public fit/predict API",
         "purpose": "same ten features with the frozen two feature-to-feature edges",
@@ -644,9 +644,9 @@ def _run_six_models(
         elif kind == "public_bayesian_network":
             # Preserve the public protocol: fit on raw pixels and use its own
             # internal fixed feature extraction for both fit and prediction.
-            classifier = BayesNetClassifier(alpha=ALPHA)
+            classifier = LegacyBayesNetClassifier(alpha=ALPHA)
             if tuple(classifier.feature_parent_map_) != tuple(FEATURE_PARENT_MAP):
-                raise ValueError("BayesNetClassifier does not expose the frozen parent map")
+                raise ValueError("LegacyBayesNetClassifier does not expose the frozen parent map")
             model = classifier.fit(X_train, y_train)
         else:
             raise RuntimeError(f"Unrecognized frozen model kind: {kind}")
