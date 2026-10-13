@@ -182,6 +182,108 @@ class DrawingInputTests(unittest.TestCase):
             self.assertEqual(model.fit_args[1].tolist(), [0, 0, 0, 7])
             self.assertEqual(model.fit_args[0].shape[0], 4)
 
+    def test_legacy_bn_safe_history_fit_and_prediction_use_raw_784_pixels(self):
+        from assignment2.research_v2 import dataset_roles
+
+        class ShapeRecordingBN(bayes_net.BayesNetClassifier):
+            def fit(self, X, y):
+                self.fit_input_shape = np.asarray(X).shape
+                return super().fit(X, y)
+
+            def predict(self, X):
+                self.predict_input_shape = np.asarray(X).shape
+                return super().predict(X)
+
+            def predict_proba(self, X):
+                self.predict_proba_input_shape = np.asarray(X).shape
+                return super().predict_proba(X)
+
+        teacher_images = np.zeros((20, 784), dtype=np.uint8)
+        for index in range(20):
+            image = teacher_images[index].reshape(28, 28)
+            image[3:24, 5 + index % 7 : 8 + index % 7] = 255
+            image[3 + index % 5 : 6 + index % 5, 5:20] = 180
+        teacher_labels = np.arange(20, dtype=np.int64) % 10
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            image_root = root / "images"
+            image_root.mkdir()
+            records = []
+            for batch, role, label, fill in (
+                ("B0", "train", 7, 71),
+                ("B1", "validation", 9, 91),
+            ):
+                pixels = np.zeros((28, 28), dtype=np.uint8)
+                pixels[4:24, 10:14] = fill
+                digest = hashlib.sha256(pixels.tobytes()).hexdigest()
+                Image.fromarray(pixels).save(image_root / f"{digest}.png")
+                records.append(dataset_roles.SampleRecord(
+                    sample_hash=digest,
+                    image_path=f"images/{digest}.png",
+                    created_utc="2026-10-01T00:00:00Z",
+                    batch_id=batch,
+                    session_id=None if batch == "B0" else "real-session-B1",
+                    role=role,
+                    transform_version="ui-shared-prepared28-v1",
+                    label_source="user",
+                    label=label,
+                    model_version=None,
+                    train_cutoff=None,
+                    predicted_utc=None,
+                    reviewed_utc=None,
+                    prediction=None,
+                    batch_state=None,
+                    scored_utc=None,
+                    promoted_utc=None,
+                ))
+            manifest = root / "roles.json"
+            dataset_roles.write_role_manifest(manifest, records, image_root=".")
+            factories = {
+                "P-B": lambda: NaiveBayesClassifier(alpha=1.0),
+                "P-C": lambda: CategoricalNaiveBayesClassifier(alpha=1.0),
+                "BN": lambda: ShapeRecordingBN(alpha=1.0),
+            }
+
+            loaded = ui.load_and_fit_models(
+                manual_dir=root,
+                model_factories=factories,
+                data_protocol="teacher+history",
+                current_batch="B2",
+                train_data=(teacher_images, teacher_labels),
+                train_cutoff="2026-10-13T00:00:00Z",
+                role_manifests=(manifest,),
+            )
+
+        self.assertEqual(loaded.manual_samples, 1)
+        self.assertEqual(len(loaded.manual_hashes), 1)
+        self.assertEqual(loaded["P-B"].n_features_in_, 784)
+        self.assertEqual(loaded["P-C"].n_features_in_, 784)
+        bn = loaded["BN"]
+        self.assertEqual(bn.fit_input_shape, (21, 784))
+        label, probabilities = ui.predict_one(bn, teacher_images[:1])
+        self.assertIn(label, range(10))
+        self.assertEqual(probabilities.shape, (10,))
+        self.assertEqual(bn.predict_input_shape, (1, 784))
+        self.assertEqual(bn.predict_proba_input_shape, (1, 784))
+
+        teacher_only_bn = ShapeRecordingBN(alpha=1.0)
+        teacher_only = ui.load_and_fit_models(
+            model_factories={
+                "P-B": lambda: NaiveBayesClassifier(alpha=1.0),
+                "P-C": lambda: CategoricalNaiveBayesClassifier(alpha=1.0),
+                "BN": lambda: teacher_only_bn,
+            },
+            data_protocol="teacher-only",
+            train_data=(teacher_images, teacher_labels),
+            train_cutoff="2026-10-13T00:00:00Z",
+        )
+        self.assertEqual(teacher_only.manual_samples, 0)
+        self.assertEqual(teacher_only_bn.fit_input_shape, (20, 784))
+        _label, _posterior = ui.predict_one(teacher_only_bn, teacher_images[:1])
+        self.assertEqual(teacher_only_bn.predict_input_shape, (1, 784))
+        self.assertEqual(teacher_only_bn.predict_proba_input_shape, (1, 784))
+
     def test_teacher_only_training_uses_empty_manifest_and_alpha_one(self):
         X = np.zeros((10, 784), dtype=np.uint8)
         y = np.arange(10, dtype=np.int64)

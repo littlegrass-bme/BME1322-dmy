@@ -285,8 +285,12 @@ def load_and_fit_models(
     selected_hashes: tuple[str, ...] | None = None
     for name in MODEL_NAMES:
         model = factories[name]()
-        feature_fn = extract_features if name == "BN" else (lambda images: np.asarray(images))
-        teacher_X = feature_fn(X_train)
+        # All frozen legacy classifiers accept raw uint8 (n, 784) pixels.
+        # The BN class applies its own frozen ten-feature extractor in fit and
+        # prediction; pre-extracting here would feed it ten columns and make it
+        # attempt to extract them a second time. Keep feature states for the
+        # separate explanation display only.
+        teacher_X = X_train
         returned, records = v2_experiments.fit_with_role_filter(
             model,
             teacher_X,
@@ -295,7 +299,7 @@ def load_and_fit_models(
             cutoff,
             data_protocol=data_protocol,
             current_batch=current_batch,
-            feature_fn=feature_fn,
+            feature_fn=np.asarray,
         )
         fitted[name] = model if returned is None else returned
         hashes = tuple(record.sample_hash for record in records)
