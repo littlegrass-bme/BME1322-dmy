@@ -1,38 +1,52 @@
 # Optional drawing UI
 
-From the repository root in PowerShell, change to the assignment2 directory
-and run its launcher:
+From the repository root in PowerShell, launch the UI with the verified course
+Python:
 
     Set-Location .\assignment2
     .\launch_ui.cmd
 
-The launcher selects the verified course Python. Avoid bare python or
-pythonw on this machine because PATH resolves to Python 3.6.2rc1, which
-cannot load this source. The window is fixed-size and shows P-B, P-C, and BN
-predictions and posterior probabilities together.
+The window opens before loading starts. It remains fixed-size (1040×700 when
+the display permits, with a 900×620 minimum), with P-B, P-C, and BN predictions
+alongside the five V2 rows (N0, N1, N1+G, N1+Q, and N1+G+Q). The first tab keeps
+the ten V2 NB/BN predictions visible. Legacy class posteriors and the BN local
+CPT explanation are in the details tab. Posterior values are not calibrated
+confidence; CPT contributions are local model factors, not causal or global
+feature importance.
 
-At startup, the UI loads only the official 60,000-image training split and
-fits the three frozen models with alpha 1.0 in a background thread. Any saved
-manual samples are appended to those training arrays; official test data is
-never loaded. The count line distinguishes official samples, saved manual
-samples, and manual samples included in the currently fitted models.
+At startup, the selected protocol is teacher-only. The UI reads the official
+training IDX files only, loads the numeric models from the reviewed final lock,
+and fits the three frozen legacy models in a background worker. It does not
+open official test data. Missing or changed lock, cache, source, or model
+artifacts are shown as a loading error; the UI does not substitute another
+model. A running older window does not hot-reload these changes; launch the UI
+again when you want the updated version.
 
-Draw a digit on the black canvas. Recognition normalizes the Pillow-backed
-grayscale drawing to raw uint8 shape (1, 784), then predicts with all three
-models. The probabilities are normalized model posteriors, not calibrated
-confidence. The BN table shows the fixed ten feature states and the local CPT
-log-factor contributions for its top class versus the runner-up. These are
-model-factor contributions, not causal or global feature importance.
+Draw a digit on the black canvas. The existing canvas-to-28×28 conversion is
+shared by legacy and V2 predictions and by saved images; V2 applies its frozen
+N transform once after that boundary. Enter the digit you actually observed
+in the explicit true-label field. The prediction never fills this field.
 
-To add a training example, enter its true digit label from 0 to 9 and select
-“Save labeled sample.” The UI saves the normalized image and that explicit
-label under assignment2/manual/; it never turns a prediction into a label.
-New samples do not update fitted models immediately. Select “Retrain with
-manual” to fit all three models again, or restart the UI to include saved
-samples automatically. Identical image/label pairs are deduplicated; assigning
-a different label to an already saved image is rejected.
+“Save unassigned” records that true label locally with role `unassigned`.
+Saving does not fit or promote a sample. New samples are not added to the
+historical B0 snapshot by rescanning the CSV. B0 is the one-time historical
+manifest snapshot; its session and prior training history remain unknown.
 
-The manual directory is local and ignored by Git. The UI is optional and
-separate from the frozen six-configuration experiment and its published
-results. Tkinter is provided by the Python installation; install pinned
-packages from assignment2/requirements.txt.
+For a future batch, choose the actual B1–B4 and enter its real session ID. Load
+both `teacher-only` and `teacher+history` for that same batch. History fitting
+uses the fixed B0 manifest and previously promoted batches only, through the
+role-safe loader with a strict training cutoff. Validation, locked-final,
+current-batch, future, unassigned, or unknown-role samples are not fit inputs.
+
+Use “Queue batch” to record the sample and explicit user label as pending. Then
+“Archive both protocols’ predictions” stores all 20 model predictions without
+passing labels to prediction. Review the labels and select “Review labels and
+score” to score both protocols. Only after both protocol archives are complete
+and scored can B1–B3 be promoted for later history fitting. B4 remains
+locked-final and cannot be promoted. Missing batch/session information keeps
+the sample unassigned; the UI does not invent it.
+
+All manual images, labels, role manifests, and lifecycle archives stay in the
+local ignored `assignment2/manual/` directory. The UI is separate from the
+frozen course source and published experiment results. Tkinter and pinned
+packages are provided by the course Python environment.

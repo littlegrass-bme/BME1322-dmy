@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import hashlib
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -61,6 +63,13 @@ class DrawingInputTests(unittest.TestCase):
         self.assertEqual((int(xs.min()), int(xs.max())), (9, 18))
         self.assertEqual((int(ys.min()), int(ys.max())), (4, 23))
 
+    def test_v2_inference_and_saved_history_share_the_legacy_prepared28_boundary(self):
+        source = np.zeros((280, 280), dtype=np.uint8)
+        source[65:190, 103:158] = 255
+        expected = ui.prepare_model_input(source)
+        np.testing.assert_array_equal(ui.prepare_v2_input(source), expected)
+        self.assertEqual(ui.TRANSFORM_VERSION, "ui-shared-prepared28-v1")
+
     def test_rejects_non_grayscale_or_out_of_range_arrays(self):
         with self.assertRaisesRegex(ValueError, "two-dimensional"):
             ui.prepare_model_input(np.zeros((28, 28, 3), dtype=np.uint8))
@@ -100,91 +109,192 @@ class DrawingInputTests(unittest.TestCase):
                 self.assertTrue(np.all(probabilities >= 0.0))
                 self.assertAlmostEqual(float(probabilities.sum()), 1.0, places=12)
 
-    def test_training_helper_uses_only_reconstructed_train_and_alpha_one(self):
-        X = np.arange(30 * 784, dtype=np.uint32).reshape(30, 784).astype(np.uint8)
-        y = np.arange(30, dtype=np.int64) % 10
-        validation_data = object()
-        X_manual = np.full((1, 784), 19, dtype=np.uint8)
-        y_manual = np.asarray([7], dtype=np.int64)
+    def test_ui_keeps_legacy_and_v2_loader_modules_distinct(self):
+        self.assertIsNot(ui.legacy_experiments, ui.v2_experiments)
+        self.assertEqual(ui.legacy_experiments.__name__, "assignment2.experiments")
+        self.assertEqual(ui.v2_experiments.__name__, "assignment2.research_v2.experiments")
+        self.assertTrue(callable(ui.v2_experiments.fit_with_role_filter))
+
+    def test_history_fit_uses_only_earlier_train_roles(self):
+        from assignment2.research_v2 import dataset_roles
 
         class FitRecorder:
             def __init__(self):
                 self.fit_args = None
 
             def fit(self, images, labels):
-                self.fit_args = (images.copy(), labels.copy())
+                self.fit_args = (np.asarray(images).copy(), np.asarray(labels).copy())
                 return self
 
-        models = {name: FitRecorder() for name in ui.MODEL_NAMES}
-        factories = {name: (lambda model=models[name]: model) for name in ui.MODEL_NAMES}
-        with (
-            mock.patch.object(
-                ui.data_pipeline, "load_validation_data", return_value=validation_data
-            ) as load_validation,
-            mock.patch.object(
-                ui.experiments,
-                "reconstruct_full_training_arrays",
-                return_value=(X, y),
-            ) as reconstruct,
-            mock.patch.object(
-                ui.data_pipeline,
-                "load_official_test",
-                side_effect=AssertionError("UI training must not open official test"),
-            ) as load_test,
-            mock.patch.object(
-                manual_data,
-                "load_manual_data",
-                return_value=(X_manual, y_manual),
-            ) as load_manual,
-        ):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            image_root = root / "images"
+            image_root.mkdir()
+            records = []
+            pixels_by_role = {}
+            for batch, role, label, fill in (
+                ("B0", "train", 7, 71),
+                ("B1", "validation", 9, 91),
+            ):
+                pixels = np.full((28, 28), fill, dtype=np.uint8)
+                digest = __import__("hashlib").sha256(pixels.tobytes()).hexdigest()
+                Image.fromarray(pixels).save(image_root / f"{digest}.png")
+                pixels_by_role[batch] = pixels
+                records.append(dataset_roles.SampleRecord(
+                    sample_hash=digest,
+                    image_path=f"images/{digest}.png",
+                    created_utc="2026-10-01T00:00:00Z",
+                    batch_id=batch,
+                    session_id=None if batch == "B0" else "real-session-B1",
+                    role=role,
+                    transform_version="stored-28x28",
+                    label_source="user",
+                    label=label,
+                    model_version=None,
+                    train_cutoff=None,
+                    predicted_utc=None,
+                    reviewed_utc=None,
+                    prediction=None,
+                    batch_state=None,
+                    scored_utc=None,
+                    promoted_utc=None,
+                ))
+            manifest = root / "roles.json"
+            dataset_roles.write_role_manifest(manifest, records, image_root=".")
+            X = np.zeros((3, 784), dtype=np.uint8)
+            y = np.zeros(3, dtype=np.int64)
+            models = {name: FitRecorder() for name in ui.MODEL_NAMES}
+            factories = {name: (lambda model=models[name]: model) for name in ui.MODEL_NAMES}
             loaded = ui.load_and_fit_models(
-                Path("custom-data"),
-                manual_dir=Path("manual-data"),
+                manual_dir=root,
                 model_factories=factories,
+                data_protocol="teacher+history",
+                current_batch="B2",
+                train_data=(X, y),
+                train_cutoff="2026-10-13T00:00:00Z",
+                role_manifests=(manifest,),
             )
 
-        load_validation.assert_called_once_with(Path("custom-data"), seed=2026)
-        reconstruct.assert_called_once_with(validation_data)
-        load_test.assert_not_called()
-        load_manual.assert_called_once_with(Path("manual-data"))
         self.assertEqual(set(loaded), set(ui.MODEL_NAMES))
-        self.assertEqual(loaded.official_samples, X.shape[0])
         self.assertEqual(loaded.manual_samples, 1)
-        for model in models.values():
-            np.testing.assert_array_equal(model.fit_args[0], np.concatenate((X, X_manual)))
-            np.testing.assert_array_equal(model.fit_args[1], np.concatenate((y, y_manual)))
+        self.assertEqual(len(loaded.manual_hashes), 1)
+        for name, model in models.items():
+            self.assertEqual(model.fit_args[1].tolist(), [0, 0, 0, 7])
+            self.assertEqual(model.fit_args[0].shape[0], 4)
 
-    def test_default_training_factories_use_existing_public_models_at_alpha_one(self):
+    def test_teacher_only_training_uses_empty_manifest_and_alpha_one(self):
         X = np.zeros((10, 784), dtype=np.uint8)
         y = np.arange(10, dtype=np.int64)
         recorder = mock.Mock()
         recorder.fit.return_value = recorder
+        calls = []
+
+        def safe_fit(model, teacher_X, teacher_y, manifest, cutoff, **kwargs):
+            calls.append((manifest, cutoff, kwargs))
+            model.fit(teacher_X, teacher_y)
+            return model, ()
+
         with (
-            mock.patch.object(ui.data_pipeline, "load_validation_data", return_value=object()),
-            mock.patch.object(
-                ui.experiments,
-                "reconstruct_full_training_arrays",
-                return_value=(X, y),
-            ),
-            mock.patch.object(
-                manual_data,
-                "load_manual_data",
-                return_value=(
-                    np.empty((0, 784), dtype=np.uint8),
-                    np.empty((0,), dtype=np.int64),
-                ),
-            ),
+            mock.patch.object(ui, "_load_official_train", return_value=(X, y, {})),
+            mock.patch.object(ui.v2_experiments, "fit_with_role_filter", side_effect=safe_fit),
+            mock.patch.object(manual_data, "load_manual_data", side_effect=AssertionError("manual CSV bypass")),
             mock.patch.object(ui, "NaiveBayesClassifier", return_value=recorder) as pb,
-            mock.patch.object(
-                ui, "CategoricalNaiveBayesClassifier", return_value=recorder
-            ) as pc,
+            mock.patch.object(ui, "CategoricalNaiveBayesClassifier", return_value=recorder) as pc,
             mock.patch.object(ui, "BayesNetClassifier", return_value=recorder) as bn,
         ):
-            ui.load_and_fit_models()
+            loaded = ui.load_and_fit_models(train_data=(X, y), train_cutoff="2026-10-13T00:00:00Z")
         pb.assert_called_once_with(alpha=1.0)
         pc.assert_called_once_with(alpha=1.0)
         bn.assert_called_once_with(alpha=1.0)
-        self.assertEqual(recorder.fit.call_count, 3)
+        self.assertEqual(len(calls), 3)
+        self.assertTrue(all(call[0] == () for call in calls))
+        self.assertTrue(all(call[1] == "2026-10-13T00:00:00Z" for call in calls))
+        self.assertEqual(loaded.manual_samples, 0)
+
+    def test_b0_manifest_must_match_the_fixed_one_time_hash_snapshot(self):
+        from assignment2.research_v2 import dataset_roles
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / "images").mkdir()
+            digest = "1" * 64
+            record = dataset_roles.SampleRecord(
+                sample_hash=digest,
+                image_path=f"images/{digest}.png",
+                created_utc="2026-10-01T00:00:00Z",
+                batch_id="B0",
+                session_id=None,
+                role="train",
+                transform_version="legacy-snapshot",
+                label_source="user",
+                label=3,
+                model_version=None,
+                train_cutoff=None,
+                predicted_utc=None,
+                reviewed_utc=None,
+                prediction=None,
+                batch_state=None,
+                scored_utc=None,
+                promoted_utc=None,
+            )
+            dataset_roles.write_role_manifest(root / "roles_v2.json", (record,), image_root=".")
+            provenance = {
+                "role": "historical pool B0",
+                "count": 1,
+                "sample_hash_set_sha256": "0" * 64,
+            }
+            (root / "v2_provenance.json").write_text(
+                json.dumps(provenance), encoding="utf-8"
+            )
+            with self.assertRaisesRegex(ValueError, "fixed one-time provenance"):
+                ui._history_manifest_paths(root, "B1")
+
+    def test_history_legacy_and_v2_models_receive_the_same_cutoff(self):
+        official_X = np.zeros((60_000, 784), dtype=np.uint8)
+        official_y = np.zeros(60_000, dtype=np.int64)
+        hashes = {"images_sha256": "train-images", "labels_sha256": "train-labels"}
+        cache = {
+            "N0": np.zeros((60_000, 10), dtype=np.uint8),
+            "0.2": np.zeros((60_000, 12), dtype=np.uint8),
+            "0.35": np.zeros((60_000, 12), dtype=np.uint8),
+        }
+        sample_hash = "a" * 64
+        seen = {}
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            run = Path(temp_dir)
+            (run / "final_lock.json").write_text("{}", encoding="utf-8")
+            legacy = ui.FittedModelSet(
+                {name: object() for name in ui.MODEL_NAMES},
+                official_samples=60_000,
+                manual_samples=1,
+            )
+            legacy.manual_hashes = (sample_hash,)
+
+            def fit_legacy(**kwargs):
+                seen["legacy"] = kwargs["train_cutoff"]
+                legacy.train_cutoff = kwargs["train_cutoff"]
+                return legacy
+
+            def fit_v2(_arrays, _labels, *, manifests, current_batch, cutoff):
+                seen["v2"] = cutoff
+                self.assertEqual(manifests, (Path(temp_dir) / "B0.json",))
+                self.assertEqual(current_batch, "B2")
+                return ({key: object() for key in ui.v2_experiments.MODEL_KEYS}, (sample_hash,))
+
+            with (
+                mock.patch.object(ui, "_load_official_train", return_value=(official_X, official_y, hashes)),
+                mock.patch.object(ui, "_verify_locked_run", return_value=(run, {"data_sha256": hashes}, cache)),
+                mock.patch.object(ui, "_history_manifest_paths", return_value=(Path(temp_dir) / "B0.json",)),
+                mock.patch.object(ui, "load_and_fit_models", side_effect=fit_legacy),
+                mock.patch.object(ui, "_fit_v2_history_models", side_effect=fit_v2),
+            ):
+                bundle = ui.load_ui_models(
+                    protocol="teacher+history", manual_dir=temp_dir, current_batch="B2"
+                )
+
+        self.assertEqual(seen["legacy"], seen["v2"])
+        self.assertEqual(bundle.metadata["legacy_fit_cutoff"], bundle.metadata["train_cutoff"])
 
     def test_import_has_no_window_or_data_loading_side_effect(self):
         script = (
@@ -196,6 +306,26 @@ class DrawingInputTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             result = subprocess.run(
                 [sys.executable, "-B", "-c", script],
+                cwd=temp_dir,
+                env={**os.environ, "PYTHONPATH": str(PROJECT_ROOT)},
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_direct_script_import_binds_v2_and_legacy_modules_without_window(self):
+        script = (
+            "import tkinter,runpy,sys,pathlib; sys.path.insert(0,str(pathlib.Path(sys.argv[1]).parent)); "
+            "tkinter.Tk=lambda *a,**k: (_ for _ in ()).throw(AssertionError('window')); "
+            "ns=runpy.run_path(sys.argv[1],run_name='ui_direct'); "
+            "assert ns['legacy_experiments'].__name__=='experiments'; "
+            "assert ns['v2_experiments'].__name__=='research_v2.experiments'; "
+            "assert callable(ns['v2_experiments'].fit_with_role_filter)"
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            result = subprocess.run(
+                [sys.executable, "-B", "-c", script, str(Path(ui.__file__).resolve())],
                 cwd=temp_dir,
                 env={**os.environ, "PYTHONPATH": str(PROJECT_ROOT)},
                 check=False,
@@ -294,18 +424,102 @@ class TkSmokeTests(unittest.TestCase):
             self.assertEqual(tuple(int(value) for value in root.resizable()), (0, 0))
             self.assertLessEqual(root.winfo_width(), root.winfo_screenwidth())
             self.assertLessEqual(root.winfo_height(), root.winfo_screenheight())
-            self.assertEqual(len(app.posterior_table.get_children()), 10)
-            self.assertEqual(len(app.feature_table.get_children()), 10)
-            for table, prefix in (
-                (app.posterior_table, "class"),
-                (app.feature_table, "feature"),
-            ):
-                for index in range(10):
-                    row = table.bbox(f"{prefix}-{index}")
-                    self.assertTrue(row, f"row {index} is not visible in {table}")
-                    self.assertLessEqual(row[1] + row[3], table.winfo_height())
+            self.assertEqual(len(app.model_prediction_vars), 3)
+            self.assertEqual(
+                tuple(app.v2_table.get_children()),
+                tuple(f"v2-{row}" for row in ui.V2_ROW_NAMES),
+            )
+            for row_id in app.v2_table.get_children():
+                bounds = app.v2_table.bbox(row_id)
+                self.assertTrue(bounds, f"summary row {row_id} is not visible")
+                self.assertLessEqual(bounds[1] + bounds[3], app.v2_table.winfo_height())
+            self.assertEqual(
+                tuple(app.notebook.tab(tab, "text") for tab in app.notebook.tabs()),
+                ("V2 five-row summary", "Posteriors and BN detail", "Data and protocol state"),
+            )
+            self.assertEqual(app.notebook.select(), str(app.summary_tab))
+            self.assertEqual(app.manual_label_var.get(), "")
+            self.assertEqual(app.protocol_var.get(), "teacher-only")
+            self.assertEqual(str(app.protocol_menu.cget("state")), "readonly")
+            self.assertEqual(str(app.batch_menu.cget("state")), "readonly")
+            self.assertEqual(str(app.promote_button.cget("state")), "disabled")
+            self.assertEqual(
+                (root.winfo_width(), root.winfo_height()),
+                (ui.WINDOW_WIDTH, ui.WINDOW_HEIGHT),
+            )
+            for index, row_id in enumerate(app.v2_table.get_children()):
+                row = app.v2_table.bbox(row_id)
+                self.assertTrue(row, f"V2 summary row {index} is clipped")
+                self.assertLessEqual(row[1] + row[3], app.v2_table.winfo_height())
+            outer = root.winfo_children()[0]
+            right = outer.winfo_children()[1]
+            prediction_cards = right.winfo_children()[0].winfo_children()
+            self.assertEqual(len(prediction_cards), 3)
+            self.assertTrue(all(card.winfo_ismapped() for card in prediction_cards))
         finally:
             app.close()
+
+    def test_direct_main_shows_loading_before_background_fit(self):
+        root = tk.Tk()
+        root.withdraw()
+        app_holder = {}
+        observed = []
+
+        class RowModel:
+            def predict(self, X):
+                return np.asarray([1], dtype=np.int64)
+
+        legacy = self._models()
+        v2_models = {key: RowModel() for key in ui.v2_experiments.MODEL_KEYS}
+        bundle = ui.UiModelBundle(
+            legacy=legacy,
+            v2=v2_models,
+            protocol="teacher-only",
+            current_batch="B1",
+            metadata={
+                "model_version": "locked-fixture",
+                "train_cutoff": "2026-10-12T00:00:00Z",
+                "cut": 0.20,
+            },
+            official_samples=60_000,
+            manual_samples=0,
+        )
+
+        original_init = ui.DigitDrawingApp.__init__
+        original_start = ui.DigitDrawingApp._start_training
+
+        def checked_start(app, *, initial=False):
+            root.update_idletasks()
+            self.assertTrue(root.winfo_exists())
+            self.assertTrue(hasattr(app, "v2_table"))
+            self.assertIn("Loading", app.status_var.get())
+            observed.append((initial, app.root.winfo_exists(), app.v2_table.winfo_exists()))
+            return original_start(app, initial=initial)
+
+        def capture_init(app, *args, **kwargs):
+            original_init(app, *args, **kwargs)
+            app_holder["app"] = app
+
+        def short_mainloop():
+            app = app_holder["app"]
+            deadline = time.monotonic() + 3.0
+            while app._busy and time.monotonic() < deadline:
+                root.update()
+                time.sleep(0.01)
+            root.update()
+            self.assertFalse(app._busy)
+            self.assertTrue(app._ready)
+            app.close()
+
+        with (
+            mock.patch.object(ui.tk, "Tk", return_value=root),
+            mock.patch.object(ui, "load_ui_models", return_value=bundle),
+            mock.patch.object(ui.DigitDrawingApp, "__init__", capture_init),
+            mock.patch.object(ui.DigitDrawingApp, "_start_training", checked_start),
+            mock.patch.object(root, "mainloop", short_mainloop),
+        ):
+            self.assertEqual(ui.main([]), 0)
+        self.assertEqual(observed, [(True, True, True)])
 
     def test_draw_recognizes_all_three_models_and_clear_resets_views(self):
         root = tk.Tk()
@@ -361,6 +575,43 @@ class TkSmokeTests(unittest.TestCase):
             app.close()
         self.assertTrue(app._closing)
         self.assertIsNone(app._after_id)
+
+    def test_recognition_updates_all_five_v2_rows_without_filling_true_label(self):
+        root = tk.Tk()
+        root.withdraw()
+
+        class RowModel:
+            def __init__(self, label):
+                self.label = label
+                self.calls = 0
+
+            def predict(self, X):
+                self.calls += 1
+                self.asserted_shape = np.asarray(X).shape
+                return np.asarray([self.label], dtype=np.int64)
+
+        v2_models = {
+            f"{row}__{architecture}": RowModel(index + 1)
+            for index, row in enumerate(ui.V2_ROW_NAMES)
+            for architecture in ("NB", "BN")
+        }
+        app = ui.DigitDrawingApp(root, models=self._models(), v2_models=v2_models)
+        try:
+            app._on_press(SimpleNamespace(x=90, y=80))
+            app._on_drag(SimpleNamespace(x=110, y=100))
+            app.recognize()
+            for index, row in enumerate(ui.V2_ROW_NAMES):
+                self.assertEqual(
+                    app.v2_table.item(f"v2-{row}", "values"),
+                    (row, str(index + 1), str(index + 1)),
+                )
+                for architecture in ("NB", "BN"):
+                    model = v2_models[f"{row}__{architecture}"]
+                    self.assertEqual(model.calls, 1)
+                    self.assertEqual(model.asserted_shape, (1, len(ui.v2_experiments.ROWS[row])))
+            self.assertEqual(app.manual_label_var.get(), "")
+        finally:
+            app.close()
 
     def test_bn_explanation_failure_keeps_three_predictions(self):
         root = tk.Tk()
@@ -440,6 +691,109 @@ class TkSmokeTests(unittest.TestCase):
                 self.assertIn("true label 6", app.status_var.get())
                 self.assertIn("manual saved: 1", app.count_var.get())
                 self.assertIn("trained manual: 0", app.count_var.get())
+            finally:
+                app.close()
+
+    def test_batch_requires_queue_then_archive_then_user_score_and_locks_b4(self):
+        root = tk.Tk()
+        root.withdraw()
+
+        class RollingRecorder:
+            def __init__(self):
+                self.prediction_call = None
+                self.score_call = None
+                self.promoted = []
+
+            def predict_batch(self, *args, **kwargs):
+                self.prediction_call = (args, kwargs)
+                return {
+                    "role": "validation",
+                    "prediction_archive": "B1_predictions.npz",
+                    "predicted_utc": "2026-10-13T00:01:00Z",
+                }
+
+            def score_batch(self, batch, labels, *, label_source):
+                self.score_call = (batch, np.asarray(labels).copy(), label_source)
+                return {"scored-model-count": 20}
+
+            def promote_batch(self, batch):
+                self.promoted.append(batch)
+                return {
+                    "promoted_utc": "2026-10-13T00:02:00Z",
+                    "promoted_manifests": {
+                        "teacher-only": "B1_teacher.json",
+                        "teacher+history": "B1_history.json",
+                    },
+                }
+
+        class RowModel:
+            def predict(self, X):
+                return np.asarray([1], dtype=np.int64)
+
+        v2 = {key: RowModel() for key in ui.v2_experiments.MODEL_KEYS}
+        rolling = RollingRecorder()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            app = ui.DigitDrawingApp(root, models=self._models(), v2_models=v2, manual_dir=temp_dir)
+            try:
+                for protocol in ui.PROTOCOLS:
+                    app.protocol_models[protocol] = ui.UiModelBundle(
+                        legacy=self._models(),
+                        v2=v2,
+                        protocol=protocol,
+                        current_batch="B1",
+                        metadata={
+                            "model_version": f"{protocol}-B1-fixture",
+                            "train_cutoff": "2026-10-12T00:00:00Z",
+                        },
+                        official_samples=60_000,
+                        manual_samples=0,
+                    )
+                app._rolling = lambda: rolling
+                app.batch_var.set("B1")
+                app.session_var.set("session-B1-from-user")
+                app._on_press(SimpleNamespace(x=92, y=82))
+                app._on_drag(SimpleNamespace(x=113, y=103))
+                app.manual_label_var.set("6")
+                app.queue_current_for_batch()
+
+                queued = json.loads(app._pending_batch_path("B1").read_text(encoding="utf-8"))
+                self.assertEqual(queued["status"], "queued")
+                self.assertEqual(queued["session_id"], "session-B1-from-user")
+                self.assertEqual(queued["samples"][0]["role"], "queued-validation")
+                self.assertEqual(queued["samples"][0]["true_label"], 6)
+                self.assertFalse((Path(temp_dir) / "roles_v2.json").exists())
+                self.assertEqual(str(app.archive_button.cget("state")), "normal")
+
+                app.archive_queued_batch()
+                archived = json.loads(app._pending_batch_path("B1").read_text(encoding="utf-8"))
+                self.assertEqual(archived["status"], "predicted")
+                args, kwargs = rolling.prediction_call
+                self.assertEqual(len(args), 6)
+                self.assertEqual(args[0], "B1")
+                self.assertEqual(args[1].shape, (1, 784))
+                self.assertEqual(set(args[3]), set(ui.PROTOCOLS))
+                self.assertNotIn("labels", kwargs)
+                self.assertNotIn("true_labels", kwargs)
+                self.assertEqual(str(app.score_button.cget("state")), "normal")
+
+                app.score_queued_batch()
+                scored = json.loads(app._pending_batch_path("B1").read_text(encoding="utf-8"))
+                self.assertEqual(scored["status"], "scored")
+                self.assertEqual(rolling.score_call[0], "B1")
+                np.testing.assert_array_equal(rolling.score_call[1], np.asarray([6]))
+                self.assertEqual(rolling.score_call[2], "user")
+                self.assertEqual(str(app.promote_button.cget("state")), "normal")
+
+                app.promote_queued_batch()
+                promoted = json.loads(app._pending_batch_path("B1").read_text(encoding="utf-8"))
+                self.assertEqual(promoted["status"], "promoted")
+                self.assertEqual(rolling.promoted, ["B1"])
+
+                app.batch_var.set("B4")
+                app.promote_queued_batch()
+                self.assertIn("locked-final", app.status_var.get())
+                self.assertEqual(rolling.promoted, ["B1"])
+                self.assertEqual(str(app.promote_button.cget("state")), "disabled")
             finally:
                 app.close()
 
@@ -524,7 +878,7 @@ class TkSmokeTests(unittest.TestCase):
             self.assertTrue(app._ready)
             self.assertEqual(app.saved_manual_count, saved_count)
             self.assertEqual(app.trained_manual_count, trained_count)
-            self.assertIn("previous models remain active", app.status_var.get())
+            self.assertIn("no fallback prediction was substituted", app.status_var.get())
             self.assertEqual(str(app.recognize_button["state"]), "normal")
             app._on_press(SimpleNamespace(x=90, y=80))
             app._on_drag(SimpleNamespace(x=110, y=100))
