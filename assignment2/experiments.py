@@ -29,7 +29,7 @@ if __package__:
         FEATURE_PARENT_MAP,
         LegacyBayesNetClassifier,
         _DiscreteCPTModel,
-        extract_features,
+        extract_legacy_features as extract_features,
     )
     from .evaluation import compute_classification_metrics
     from .naive_bayes import CategoricalNaiveBayesClassifier, NaiveBayesClassifier
@@ -43,7 +43,7 @@ else:
         FEATURE_PARENT_MAP,
         LegacyBayesNetClassifier,
         _DiscreteCPTModel,
-        extract_features,
+        extract_legacy_features as extract_features,
     )
     from evaluation import compute_classification_metrics
     from naive_bayes import CategoricalNaiveBayesClassifier, NaiveBayesClassifier

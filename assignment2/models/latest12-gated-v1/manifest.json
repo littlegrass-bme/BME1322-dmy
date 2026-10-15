@@ -63,10 +63,10 @@
   "training_rows": 60000,
   "feature_matrix_sha256": "c7cb6cc881af2bc9684a4d5db7c37ef0805088a5de140fcf28b350d9c912b202",
   "source_sha256": {
-    "candidate_model_source": "5037a8e7a8eb4a63805211db3cad5b3acb9f85b735086e479ef1345905bbe506",
+    "candidate_model_source": "508c363b39b517f8abd9dae64d6ff546f9b5538fdedd05bc7a6f4a68181a17f4",
     "candidate_feature_source": "e70f323cf3eb67d27fe4b18b395209bda4de565df5453933748ec70364a017c6",
     "preprocessing_source": "80310dd4894f030c8bd09d9a97cbe3501eac2868164f0f6f0e312b94f7cc799a",
-    "legacy_feature_source": "1d64dfaa29a0cecc04390f94053f8b7992e6f7ddc8a8320e941ed458f9649cc6",
+    "legacy_feature_source": "1bd05d4916c57d9706c0a9aebf96af689f9042cfb9d1335b900801b7d3e64d82",
     "gating_source": "5436c55c4403096dd967a19f6b698786fcfe65373b38382bf2ec3101688834ae"
   },
   "cache_sha256": {
@@ -104,5 +104,55 @@
     }
   ],
   "free_parameter_count_before": 709,
-  "free_parameter_count_after": 646
+  "free_parameter_count_after": 646,
+  "source_compatibility_verifications": [
+    {
+      "verified_utc": "2026-10-15T15:36:48.455598+00:00",
+      "reason": "Course API promoted to ungated fixed12; UI feature extraction now explicitly calls the unchanged legacy shape extractor.",
+      "previous_source_sha256": {
+        "candidate_model_source": "5037a8e7a8eb4a63805211db3cad5b3acb9f85b735086e479ef1345905bbe506",
+        "legacy_feature_source": "1d64dfaa29a0cecc04390f94053f8b7992e6f7ddc8a8320e941ed458f9649cc6"
+      },
+      "updated_source_sha256": {
+        "candidate_model_source": "508c363b39b517f8abd9dae64d6ff546f9b5538fdedd05bc7a6f4a68181a17f4",
+        "legacy_feature_source": "1bd05d4916c57d9706c0a9aebf96af689f9042cfb9d1335b900801b7d3e64d82"
+      },
+      "model_sha256_unchanged": "a48880565eb6af371d7b9496be8b39f3767585bb89424e32d73210896e8c39be",
+      "configuration_sha256": "60a7efa0a5c5a2fe16a78712c38671929e34750b1c422954bc3f613d959f71e4",
+      "training_feature_equivalence": {
+        "shape": [
+          60000,
+          12
+        ],
+        "array_equal": true,
+        "sha256": "c7cb6cc881af2bc9684a4d5db7c37ef0805088a5de140fcf28b350d9c912b202"
+      },
+      "gated_cpt_reconstruction": {
+        "class_prior_and_all_12_log_and_probability_tables_array_equal": true
+      },
+      "training_joint_score_equivalence": {
+        "shape": [
+          60000,
+          10
+        ],
+        "array_equal": true,
+        "max_absolute_difference": 0.0
+      },
+      "fixed_synthetic_inputs": {
+        "generator": "ui-fixed-inputs-seed1322-v1",
+        "rows": 36,
+        "baseline_file_sha256": "5d830a00d80307446f1fe6b6bcbf28ee9b353a78112b6e66df996405fa25aed0",
+        "prepared28_sha256": "49e3b08fca53a74c1b5b3c8ae0ed5073f447066303a784c82225ddd67f6ac60d",
+        "normalized28_sha256": "980325a757dfc53372dfdf9f8ec1eed154423360050afd3de0aac6386a08490a",
+        "feature_states_sha256": "5fa98354ff95935138bb1f72c445abacd31e0ae61b4cb2f7617bf0e76ee07fef",
+        "gate_enabled_sha256": "4d76a8e07293ab0f0f03fdfac009845631cde02c427e14dc7c4cfc9419a1b3cc",
+        "joint_scores_sha256": "69ba02c6ffc57118f2f1a690e437a03fc2535cfaa43c2aad32860805623213aa",
+        "probabilities_sha256": "dd0790be148550014cef91d0ce7e6b92d76e50b65160dceec824e012df5044b8",
+        "all_arrays_equal": true,
+        "max_joint_score_difference": 0.0
+      },
+      "training_equivalence_evidence_sha256": "de8e560bf3bd68bd083962fd2c661159d923d1bab939c8ae706f419a8dfcda0b",
+      "scope": "Source compatibility only. Model arrays, model version, gate rules, UI input and saving behavior are unchanged; 91.1833% remains exploratory six-fold development accuracy."
+    }
+  ]
 }

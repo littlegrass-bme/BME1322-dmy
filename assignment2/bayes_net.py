@@ -1,7 +1,10 @@
-"""Frozen, stateless MNIST feature extraction for the small Bayesian network.
+"""Fixed course-facing Bayesian network and compatible legacy feature tools.
 
-The classifier is added in a later project stage. This module currently exposes
-only the feature metadata and extract_features(X).
+``extract_features`` and ``BayesNetClassifier`` are the public twelve-feature
+course API. ``extract_legacy_features`` and ``LegacyBayesNetClassifier`` retain
+the original ten-feature implementation for historical comparisons. The
+module-level ``FEATURE_NAMES`` constants remain the legacy schema; the public
+schema is named by ``COURSE_FEATURE_NAMES``.
 """
 
 from __future__ import annotations
@@ -218,7 +221,7 @@ def _measure_image(image: np.ndarray) -> np.ndarray:
     )
 
 
-def extract_features(X: object) -> np.ndarray:
+def extract_legacy_features(X: object) -> np.ndarray:
     """Extract ten fixed discrete features from raw flattened MNIST images.
 
     Args:
@@ -523,7 +526,7 @@ class LegacyBayesNetClassifier:
         self._is_fitted = False
 
     def fit(self, X, y):
-        features = extract_features(X)
+        features = extract_legacy_features(X)
         if features.shape[0] == 0:
             raise ValueError("fit requires at least one training sample")
         labels = _validate_bn_labels(y, features.shape[0])
@@ -557,7 +560,7 @@ class LegacyBayesNetClassifier:
     def _joint_log_likelihood(self, X) -> np.ndarray:
         if not self._is_fitted:
             raise RuntimeError("the classifier has not been fitted")
-        features = extract_features(X)
+        features = extract_legacy_features(X)
         return self.cpt_model_.score(features)
 
 
@@ -587,7 +590,7 @@ def _load_integrated_classifier():
 
 
 class BayesNetClassifier:
-    """Final course model: raw pixels, N1 normalization, and twelve BN states."""
+    """Public course model: raw pixels and the fixed twelve-feature BN."""
 
     def __init__(self, alpha: float = 1.0):
         self._integrated_model = _load_integrated_classifier()(alpha=alpha)
@@ -617,3 +620,21 @@ class BayesNetClassifier:
 
     def score(self, X, y):
         return self._integrated_model.score(X, y)
+
+
+def extract_features(X: object) -> np.ndarray:
+    """Return the public fixed twelve-feature states from raw MNIST pixels.
+
+    The module-level ``FEATURE_NAMES`` and ``FEATURE_CARDINALITIES`` remain
+    the frozen ten-feature metadata for explicit legacy compatibility.
+    ``COURSE_FEATURE_NAMES`` and ``COURSE_FEATURE_CARDINALITIES`` describe
+    this public extractor and the default :class:`BayesNetClassifier`.
+    """
+    adapter = _load_integrated_classifier()(alpha=1.0)
+    return adapter.transform_features(X)
+
+
+COURSE_FEATURE_NAMES = (
+    "A", "V", "L", "K", "Ru", "Rl", "H", "BU", "BL", "DU", "DL", "MX"
+)
+COURSE_FEATURE_CARDINALITIES = (4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5)

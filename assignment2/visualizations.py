@@ -33,7 +33,7 @@ if __package__:
         FEATURE_NAMES,
         _clean_foreground,
         _foreground_bbox,
-        extract_features,
+        extract_legacy_features as extract_features,
     )
     from .evaluation import compute_classification_metrics
 else:
@@ -50,7 +50,7 @@ else:
         FEATURE_NAMES,
         _clean_foreground,
         _foreground_bbox,
-        extract_features,
+        extract_legacy_features as extract_features,
     )
     from assignment2.evaluation import compute_classification_metrics
 

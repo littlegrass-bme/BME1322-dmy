@@ -1,7 +1,7 @@
 """Reviewable 12-feature research candidate, separate from the locked V2 API."""
 from __future__ import annotations
 import numpy as np
-from assignment2.bayes_net import _DiscreteCPTModel, extract_features as legacy_features
+from assignment2.bayes_net import _DiscreteCPTModel, extract_legacy_features as legacy_features
 from assignment2.research_v2.preprocessing import transform_images
 from assignment2.research_v3.explore import candidate_features, parent_map
 

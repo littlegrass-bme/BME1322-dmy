@@ -5,16 +5,22 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import sys
 from time import perf_counter
 from typing import Sequence
 
 if __package__:
     from . import data_pipeline
+    from . import final_evaluation
     from .experiments import run_all_stages, run_stage
     from .bayes_net import BayesNetClassifier
     from .evaluation import compute_classification_metrics
 else:
+    _project_root = str(Path(__file__).resolve().parent.parent)
+    if _project_root not in sys.path:
+        sys.path.insert(0, _project_root)
     import data_pipeline
+    import final_evaluation
     from experiments import run_all_stages, run_stage
     from bayes_net import BayesNetClassifier
     from evaluation import compute_classification_metrics
@@ -58,10 +64,9 @@ def run_integrated_validation(data_dir: str | Path | None = None) -> dict:
 
 def build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description=(
-            "Run the integrated final BN on train-only validation by default. "
-            "Use --legacy-six for the frozen six-model comparisons."
-        )
+        description=("Run train-only validation by default. Use --stage final-test "
+                     "to explicitly evaluate the fixed 12-feature BN and pixel NB "
+                     "on the official test split; use --legacy-six for historical models.")
     )
     parser.add_argument(
         "--legacy-six",
@@ -72,7 +77,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
         "--stage",
         choices=("validation", "final-test", "all"),
         default=None,
-        help="legacy six-model stage; final-test explicitly opens the official test set",
+        help="run train-only validation or explicitly select the final official test evaluation",
     )
     parser.add_argument(
         "--data-dir",
@@ -91,7 +96,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_argument_parser().parse_args(argv)
-    if args.legacy_six or args.stage is not None:
+    if args.legacy_six:
         stage = args.stage or "validation"
         if stage == "all":
             summaries = run_all_stages(
@@ -107,6 +112,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
             ]
     else:
+        stage = args.stage or "validation"
+        if stage == "final-test":
+            summary = final_evaluation.run_final_evaluation(
+                data_dir=args.data_dir,
+                output_dir=args.output_dir,
+            )
+            print(json.dumps(summary, ensure_ascii=False, indent=2))
+            return 0
+        if stage == "all":
+            raise SystemExit("--stage all is available only with explicit --legacy-six")
         summaries = [run_integrated_validation(data_dir=args.data_dir)]
     print(json.dumps(summaries, ensure_ascii=False, indent=2))
     return 0

@@ -155,7 +155,7 @@ def extract_arrays(X,destination):
     destination=Path(destination)
     destination.mkdir(parents=True,exist_ok=False)
     X=X.astype(np.uint8,copy=False)
-    started=time.perf_counter(); old=bayes_net.extract_features(X)
+    started=time.perf_counter(); old=bayes_net.extract_legacy_features(X)
     timing={'N0_extraction_seconds':time.perf_counter()-started}
     normalized=[]; transform_diag=[]; started=time.perf_counter()
     for start in range(0,len(X),256):
@@ -534,7 +534,7 @@ class ManualRolling:
         from assignment2.research_v2.preprocessing import transform_images
         from assignment2.research_v2.features import extract_features,GeometryConfig
         if cut not in (0.20,0.35): raise ValueError('shared manual feature cut must be exactly 0.20 or 0.35')
-        n0=bayes_net.extract_features(X)
+        n0=bayes_net.extract_legacy_features(X)
         normalized,_=transform_images(X)
         normalized_features=extract_features(normalized,GeometryConfig(cap_ratio_cut=cut))
         return {

@@ -779,7 +779,7 @@ def extract_features(
         raise ValueError("return_diagnostics must be Boolean")
 
     images = _FROZEN._validate_images(X)
-    legacy_features = _FROZEN.extract_features(images)
+    legacy_features = _FROZEN.extract_legacy_features(images)
     features = np.empty((images.shape[0], len(FEATURE_NAMES)), dtype=np.uint8)
     features[:, : len(FROZEN_FEATURE_NAMES)] = legacy_features
     diagnostics: list[dict[str, Any]] = []

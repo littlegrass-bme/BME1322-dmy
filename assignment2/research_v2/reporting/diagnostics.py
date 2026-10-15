@@ -431,7 +431,7 @@ def feature_rows_from_raw(X: object, cut: float = 0.20) -> dict[str, np.ndarray]
     raw = np.asarray(X)
     if raw.ndim != 2 or raw.shape[1] != 784 or raw.dtype != np.uint8:
         raise ValueError("raw diagnostic images must be uint8 with shape (n, 784)")
-    legacy = bayes_net.extract_features(raw)
+    legacy = bayes_net.extract_legacy_features(raw)
     normalized, _ = preprocessing.transform_images(raw)
     new12 = features.extract_features(
         normalized, features.GeometryConfig(cap_ratio_cut=float(cut))
@@ -504,7 +504,7 @@ def benchmark_inference_stages(
     for _ in range(repeats):
         for pixels in X:
             raw = pixels.reshape(1, 784)
-            t0 = time.perf_counter(); old10 = bayes_net.extract_features(raw); stages["legacy_old10_extract"].append(time.perf_counter()-t0)
+            t0 = time.perf_counter(); old10 = bayes_net.extract_legacy_features(raw); stages["legacy_old10_extract"].append(time.perf_counter()-t0)
             t0 = time.perf_counter(); normalized, _diag = preprocessing.transform_images(raw); stages["V2_N_transform"].append(time.perf_counter()-t0)
             t0 = time.perf_counter(); new12 = features.extract_features(normalized, features.GeometryConfig(cap_ratio_cut=cut)); stages["V2_GQ_12state_extract"].append(time.perf_counter()-t0)
 

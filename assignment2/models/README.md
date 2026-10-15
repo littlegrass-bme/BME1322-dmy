@@ -29,3 +29,5 @@ python -m assignment2.ui.model --build --root . `
 `--data-dir` must point to the external MNIST directory containing its manifest and IDX files. If omitted, the builder uses `MNIST_DATA_DIR`; it reports an explicit error when neither is set. Raw data stays outside this repository.
 
 The builder refuses to overwrite existing archives. Loading the bundled model needs only the checked-in archive and the feature/model source files; it does not read the training data, feature caches, manual samples, or test IDX files.
+
+The manifest records a source compatibility review after the course API moved to an ungated fixed-12 classifier. The UI continues to use the same gated archive, version and input transform. The review confirmed bitwise equality of the 60,000×12 training states, reconstructed gated CPT arrays and 60,000×10 joint scores, plus all preprocessing, feature, gate, score and probability outputs for 36 fixed synthetic drawings. Only the two changed source checksums were refreshed after these checks; all source and archive checks remain enforced. The model archive SHA-256 remains `a48880565eb6af371d7b9496be8b39f3767585bb89424e32d73210896e8c39be`.
