@@ -1,0 +1,108 @@
+{
+  "model_version": "latest12-gated-v1",
+  "model_key": "fixed12_primary_Ru1_BL3",
+  "features": [
+    "A",
+    "V",
+    "L",
+    "K",
+    "Ru",
+    "Rl",
+    "H",
+    "BU",
+    "BL",
+    "DU",
+    "DL",
+    "MX"
+  ],
+  "feature_cardinalities": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5
+  ],
+  "edges": [
+    [
+      "BU",
+      "BL"
+    ],
+    [
+      "H",
+      "Ru"
+    ]
+  ],
+  "gates": {
+    "Ru": {
+      "parent": "H",
+      "off_states": [
+        1
+      ],
+      "description_zh": "上部单孔时停用"
+    },
+    "BL": {
+      "parent": "BU",
+      "off_states": [
+        3
+      ],
+      "description_zh": "上部凹口向下时停用"
+    }
+  },
+  "alpha": 1.0,
+  "training_data": "MNIST 60000-row training split only; no manual labels or test IDX",
+  "development_cv_accuracy": 0.9118333333333333,
+  "development_scope": "train-only six-fold exploratory selection; not an independent test result",
+  "official_test_opened": false,
+  "training_rows": 60000,
+  "feature_matrix_sha256": "c7cb6cc881af2bc9684a4d5db7c37ef0805088a5de140fcf28b350d9c912b202",
+  "source_sha256": {
+    "candidate_model_source": "5037a8e7a8eb4a63805211db3cad5b3acb9f85b735086e479ef1345905bbe506",
+    "candidate_feature_source": "e70f323cf3eb67d27fe4b18b395209bda4de565df5453933748ec70364a017c6",
+    "preprocessing_source": "80310dd4894f030c8bd09d9a97cbe3501eac2868164f0f6f0e312b94f7cc799a",
+    "legacy_feature_source": "1d64dfaa29a0cecc04390f94053f8b7992e6f7ddc8a8320e941ed458f9649cc6",
+    "gating_source": "5436c55c4403096dd967a19f6b698786fcfe65373b38382bf2ec3101688834ae"
+  },
+  "cache_sha256": {
+    "development_feature_cache": "81b1517061aaf9489379a8ead8bdba64fde0764e9191e2f08b52f4172a8c698c",
+    "initial_feature_cache": "84b6bfad98922fafc15c1365f8444abcd2b89a275151b1da5a35900de0721890"
+  },
+  "model_sha256": "a48880565eb6af371d7b9496be8b39f3767585bb89424e32d73210896e8c39be",
+  "shared_contexts": [
+    {
+      "child": "Ru",
+      "parent": "H",
+      "parent_state": 1,
+      "probabilities": [
+        0.00019912385503783353,
+        0.05575467941059339,
+        0.9249303066507367,
+        0.019115890083632018
+      ],
+      "pooled_count": 5018,
+      "description_zh": "单孔偏上"
+    },
+    {
+      "child": "BL",
+      "parent": "BU",
+      "parent_state": 3,
+      "probabilities": [
+        0.1567741935483871,
+        0.011612903225806452,
+        0.10451612903225807,
+        0.17548387096774193,
+        0.5516129032258065
+      ],
+      "pooled_count": 1545,
+      "description_zh": "下部开口"
+    }
+  ],
+  "free_parameter_count_before": 709,
+  "free_parameter_count_after": 646
+}

@@ -1,9 +1,7 @@
-"""Read-only aggregate diagnostics for the frozen V2 and manual UI workflow.
+"""Read-only helpers for saved V2 aggregate diagnostics.
 
-This module never fits the locked model. Its only fits are timed UI training
-bundles: teacher-only from official train IDX, and teacher+history through the
-existing role-safe B0 loader. Manual labels, image hashes, and row-level
-predictions remain in process and are never written to diagnostics artifacts.
+This module can render saved aggregate JSON and provides local feature and
+metric helpers. It does not import the UI, load training data, or fit models.
 """
 from __future__ import annotations
 
@@ -426,14 +424,30 @@ def summarize_feature_matrix(y: np.ndarray, values: np.ndarray, cut: float) -> d
     }
 
 
+def feature_rows_from_raw(X: object, cut: float = 0.20) -> dict[str, np.ndarray]:
+    """Extract registered frozen V2 feature rows without importing UI code."""
+    from ... import bayes_net
+
+    raw = np.asarray(X)
+    if raw.ndim != 2 or raw.shape[1] != 784 or raw.dtype != np.uint8:
+        raise ValueError("raw diagnostic images must be uint8 with shape (n, 784)")
+    legacy = bayes_net.extract_features(raw)
+    normalized, _ = preprocessing.transform_images(raw)
+    new12 = features.extract_features(
+        normalized, features.GeometryConfig(cap_ratio_cut=float(cut))
+    )
+    return {
+        row: legacy if row == "N0" else new12[:, experiments.ROWS[row]]
+        for row in ROWS
+    }
+
+
 def _predict_manual(models: Mapping[str, Any], X: np.ndarray, y: np.ndarray, cut: float) -> dict[str, Any]:
     """Aggregate predictions for one protocol; inputs stay process-local."""
-    from ... import ui as ui_module
-
     if not len(y):
         return {"n": 0, "metrics": {}, "feature_states": {}}
     raw = np.asarray(X, dtype=np.uint8)
-    features_by_row = ui_module._feature_rows_from_raw(raw, cut)
+    features_by_row = feature_rows_from_raw(raw, cut)
     predictions: dict[str, np.ndarray] = {
         "P-B": np.asarray(models["legacy"]["P-B"].predict(raw), dtype=np.int64),
         "P-C": np.asarray(models["legacy"]["P-C"].predict(raw), dtype=np.int64),
@@ -478,14 +492,13 @@ def benchmark_inference_stages(
 ) -> dict[str, Any]:
     """Measure the real single-sample model stages on train-only raw 28x28 data."""
     from ... import bayes_net
-    from ... import ui as ui_module
 
     if X.ndim != 2 or X.shape[1] != 784 or X.dtype != np.uint8 or not len(X):
         raise ValueError("benchmark input must be raw uint8 (n,784) train data")
     stages: dict[str, list[float]] = {
         "legacy_PB_score": [], "legacy_PC_score": [], "legacy_old10_extract": [],
         "legacy_BN_raw_predict_including_extract": [], "V2_N_transform": [],
-        "V2_GQ_12state_extract": [], "V2_UI_feature_adapter": [],
+        "V2_GQ_12state_extract": [], "V2_feature_rows": [],
         "V2_all10_model_scores": [], "all13_score_path": [],
     }
     for _ in range(repeats):
@@ -495,14 +508,13 @@ def benchmark_inference_stages(
             t0 = time.perf_counter(); normalized, _diag = preprocessing.transform_images(raw); stages["V2_N_transform"].append(time.perf_counter()-t0)
             t0 = time.perf_counter(); new12 = features.extract_features(normalized, features.GeometryConfig(cap_ratio_cut=cut)); stages["V2_GQ_12state_extract"].append(time.perf_counter()-t0)
 
-            # The full wall-clock path follows the same adapter as DigitDrawingApp.
-            # Its internal normalization/extraction is intentionally not added
-            # again to the separately timed decomposition stages above.
+            # Time the local registered feature-row adapter separately from
+            # its transform and feature-extraction components above.
             total = time.perf_counter()
             t0 = time.perf_counter(); models["legacy"]["P-B"].predict(raw); stages["legacy_PB_score"].append(time.perf_counter()-t0)
             t0 = time.perf_counter(); models["legacy"]["P-C"].predict(raw); stages["legacy_PC_score"].append(time.perf_counter()-t0)
             t0 = time.perf_counter(); models["legacy"]["BN"].predict(raw); stages["legacy_BN_raw_predict_including_extract"].append(time.perf_counter()-t0)
-            t0 = time.perf_counter(); ui_rows = ui_module._feature_rows_from_raw(raw, cut); stages["V2_UI_feature_adapter"].append(time.perf_counter()-t0)
+            t0 = time.perf_counter(); ui_rows = feature_rows_from_raw(raw, cut); stages["V2_feature_rows"].append(time.perf_counter()-t0)
             if not np.array_equal(ui_rows["N0"], old10) or any(
                 not np.array_equal(ui_rows[row], new12[:, experiments.ROWS[row]])
                 for row in ROWS if row != "N0"
@@ -522,43 +534,6 @@ def benchmark_inference_stages(
         "includes": "model calls and transforms explicitly named by stage",
         "excludes": "canvas preparation, Tk rendering, file I/O, model load, and all fitting",
         "input_domain": "stratified official training IDX samples only; no official test or manual images",
-    }
-
-
-def benchmark_hidden_tk_path(
-    X: np.ndarray, bundle: Any,
-) -> dict[str, Any]:
-    """Time the actual UI recognition/table-update path in a hidden new root."""
-    import tkinter as tk
-    from ... import ui as ui_module
-
-    root = tk.Tk()
-    root.withdraw()
-    app = None
-    durations: list[float] = []
-    try:
-        app = ui_module.DigitDrawingApp(root, models=bundle.legacy, v2_models=bundle.v2)
-        for pixels in X:
-            canvas = Image.fromarray(pixels.reshape(28, 28)).resize(
-                (280, 280), Image.Resampling.NEAREST
-            )
-            app._drawing = canvas
-            app._pillow_draw = __import__("PIL.ImageDraw", fromlist=["Draw"]).Draw(canvas)
-            started = time.perf_counter()
-            app.recognize()
-            durations.append(time.perf_counter() - started)
-        root.update_idletasks()
-    finally:
-        try:
-            root.destroy()
-        except tk.TclError:
-            pass
-    return {
-        "sample_count": int(len(X)),
-        "single_sample_total": _time_summary(durations),
-        "includes": "280x280 canvas to shared 28x28 boundary, all 3 legacy + 10 V2 predictions, posterior/factor work, widget updates, hidden Tk idle update",
-        "excludes": "window display/paint, model loading, model fitting, and real manual images",
-        "root_visibility": "new root withdrawn before app creation; destroyed after timing",
     }
 
 
@@ -868,283 +843,19 @@ def render_saved_report(
     return report_path
 
 
-def _new_output_dir(root: Path) -> Path:
-    base = root / "runs" / "v2"
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    candidate = base / f"diagnostics-{stamp}"
-    suffix = 1
-    while candidate.exists():
-        candidate = base / f"diagnostics-{stamp}-{suffix:02d}"
-        suffix += 1
-    candidate.mkdir(parents=True, exist_ok=False)
-    return candidate
-
-
-def _write_json(path: Path, value: Mapping[str, Any]) -> None:
-    path.write_text(json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
-
-
-def run_diagnostics(
-    *,
-    root: str | Path,
-    development_run: str | Path,
-    final_run: str | Path | None = None,
-    manual_dir: str | Path | None = None,
-    output_dir: str | Path | None = None,
-    per_class_benchmark: int = 8,
-    repeats: int = 3,
-    seed: int = 2026,
-) -> dict[str, Any]:
-    """Run aggregate-only diagnostics and local, train-only speed benchmarks."""
-    project = Path(root).resolve(strict=True)
-    assignment = project / "assignment2"
-    source_root = assignment / "research_v2"
-    if not source_root.is_dir():
-        raise DiagnosticsError("V2 source root is missing")
-    output = Path(output_dir).resolve() if output_dir is not None else _new_output_dir(assignment)
-    runs_root = (assignment / "runs" / "v2").resolve()
-    if not output.is_relative_to(runs_root) or not output.name.startswith("diagnostics-"):
-        raise DiagnosticsError("diagnostics output must be a unique runs/v2/diagnostics-* directory")
-    if output.exists() and any(output.iterdir()):
-        raise DiagnosticsError("diagnostics output directory must be new and empty")
-    output.mkdir(parents=True, exist_ok=True)
-    manual_root = Path(manual_dir).resolve(strict=True) if manual_dir is not None else assignment / "manual"
-    dev_results = Path(development_run).resolve(strict=True)
-    if dev_results.is_dir():
-        dev_results = dev_results / "results.json"
-    dev = analysis.load_run(dev_results, stage="teacher_development", source_root=source_root)
-    final = None
-    final_results_path: Path | None = None
-    if final_run is not None:
-        final_results_path = Path(final_run).resolve(strict=True)
-        if final_results_path.is_dir():
-            final_results_path = final_results_path / FINAL_RELATIVE
-        final = analysis.load_run(final_results_path, stage="official_final", source_root=source_root)
-
-    X_train, y_train, train_hashes = experiments.load_train()
-    if X_train.shape != (60_000, 784) or y_train.shape != (60_000,):
-        raise DiagnosticsError("train-only IDX loader did not return 60,000 aligned samples")
-    run_dir = dev["run_dir"]
-    feature_path = run_dir / "data" / "features.npz"
-    if not feature_path.is_file():
-        raise DiagnosticsError("saved development train feature cache is missing")
-    labels_outer, selected_outer, n0_outer = _outer_features(dev, feature_path, y_train)
-    dev_summary = summarize_saved_predictions(dev)
-    dev_summary["feature_availability"] = summarize_feature_availability(
-        labels_outer, selected_outer, n0_outer
-    )
-    dev_summary["artifact"] = {
-        "run_id": run_dir.name,
-        "results_sha256": dev["results_sha256"],
-        "feature_cache_sha256": analysis.sha256_file(feature_path),
-        "source_sha256": dev["config"].get("source_sha256"),
-        "config_sha256": dev["config"].get("config_sha256"),
-        "train_images_sha256": train_hashes.get("images_sha256"),
-        "train_labels_sha256": train_hashes.get("labels_sha256"),
-        "outer_validation_n": int(dev_summary["n_per_registered_row"]),
-        "outer_fold_count": 6,
-    }
-
-    final_summary = summarize_saved_predictions(final) if final is not None else None
-    if final_summary is not None:
-        lock = json.loads((final["run_dir"] / "final_lock.json").read_text(encoding="utf-8"))
-        final_summary["artifact"] = {
-            "results_sha256": final["results_sha256"],
-            "lock_sha256": analysis.sha256_file(final["run_dir"] / "final_lock.json"),
-            "config_sha256": final["config"].get("config_sha256"),
-            "source_sha256": final["config"].get("source_sha256"),
-            "test_sample_count": int(final_summary["n_per_registered_row"]),
-            "interpretation": "saved once-only result; descriptive only; no selection or tuning",
-        }
-
-    # One teacher-only loader cycle provides the exact frozen bundles for warm
-    # public-train scoring. Separate loader/fit measurements below are cold.
-    from ... import ui as ui_module
-    cold_times, teacher_bundle = _timed(
-        lambda: ui_module.load_ui_models(protocol="teacher-only", current_batch="B1"), rounds=3
-    )
-    if teacher_bundle.metadata.get("lock_sha256") != dev["payload"].get("lock_sha256", teacher_bundle.metadata.get("lock_sha256")):
-        raise DiagnosticsError("loaded teacher UI bundle does not match the saved locked run")
-    history_times, history_bundle = _timed(
-        lambda: ui_module.load_ui_models(
-            protocol="teacher+history", current_batch="B1", manual_dir=manual_root
-        ),
-        rounds=1,
-    )
-    b0_X, b0_y, _b0_records, b0_provenance = _b0_snapshot(manual_root)
-    unassigned_X, unassigned_y, unassigned_provenance = _load_unassigned_diagnostic(manual_root)
-    if teacher_bundle.manual_samples != 0 or history_bundle.manual_samples != len(b0_y):
-        raise DiagnosticsError("protocol training counts do not match teacher-only/B0 role boundaries")
-    manual_summary = _aggregate_manual_protocols(
-        b0_X, b0_y, b0_provenance, unassigned_X, unassigned_y,
-        unassigned_provenance, teacher_bundle, history_bundle,
-    )
-    manual_summary["b0"].update(b0_provenance)
-    manual_summary["unassigned"].update(unassigned_provenance)
-
-    # Cold components: numeric model restoration and legacy fit are measured
-    # separately from complete bundle initialization.
-    v2_restore_times, _ = _timed(
-        lambda: experiments.load_locked_models(teacher_bundle.metadata["run_id"]), rounds=3
-    )
-    # Train arrays are already loaded; this times classifier fit only.
-    legacy_fit_times, _ = _timed(
-        lambda: ui_module.load_and_fit_models(
-            data_protocol="teacher-only", current_batch="B1", train_data=(X_train, y_train)
-        ), rounds=3
-    )
-
-    sample_indices = _stratified_training_indices(
-        y_train, per_class=per_class_benchmark, seed=seed
-    )
-    sample_X = np.ascontiguousarray(X_train[sample_indices], dtype=np.uint8)
-    warm = benchmark_inference_stages(
-        sample_X, {"legacy": teacher_bundle.legacy, "v2": teacher_bundle.v2},
-        cut=float(teacher_bundle.metadata["cut"]), repeats=repeats,
-    )
-    warm["seed"] = int(seed)
-    warm["stratification"] = f"{per_class_benchmark} per true class, selected from official train IDX"
-    try:
-        gui_timing = benchmark_hidden_tk_path(sample_X, teacher_bundle)
-    except Exception as exc:
-        gui_timing = {
-            "sample_count": 0,
-            "available": False,
-            "failure_type": type(exc).__name__,
-            "failure_message": "hidden Tk benchmark unavailable in this desktop environment",
-        }
-    else:
-        gui_timing["available"] = True
-
-    # Manual times are descriptive local compute-only timings. No sample-level
-    # output is retained; each protocol is predict-only for unassigned rows.
-    def timed_manual(bundle: Any, X: np.ndarray, y: np.ndarray) -> dict[str, Any]:
-        if not len(y):
-            return {"n": 0, "total_ms": 0.0, "mean_ms_per_sample": None}
-        raw = np.asarray(X, dtype=np.uint8)
-        times: list[float] = []
-        cut = float(bundle.metadata["cut"])
-        for i in range(len(raw)):
-            sample = raw[i:i+1]
-            started = time.perf_counter()
-            legacy = bundle.legacy
-            legacy["P-B"].predict(sample); legacy["P-C"].predict(sample)
-            legacy["BN"].predict(sample)
-            rows = ui_module._feature_rows_from_raw(sample, cut)
-            for row in ROWS:
-                for arch in ARCHITECTURES:
-                    bundle.v2[f"{row}__{arch}"].predict(rows[row])
-            times.append(time.perf_counter()-started)
-        return {"n": int(len(y)), "per_sample": _time_summary(times), "scope": "predict/feature extraction only; excludes fit and decode"}
-
-    manual_speed: dict[str, Any] = {"teacher-only": {}, "teacher+history": {}}
-    for protocol, bundle in (("teacher-only", teacher_bundle), ("teacher+history", history_bundle)):
-        manual_speed[protocol]["B0_seen"] = timed_manual(bundle, b0_X, b0_y)
-        manual_speed[protocol]["unassigned_exploratory"] = timed_manual(bundle, unassigned_X, unassigned_y)
-
-    result: dict[str, Any] = {
-        "schema_version": 1,
-        "created_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-        "output_dir": str(output),
-        "diagnostics_source_sha256": analysis.sha256_file(Path(__file__).resolve()),
-        "ui_source_sha256": analysis.sha256_file(assignment / "ui.py"),
-        "frozen_v2_source_sha256": experiments.source_hashes(),
-        "invocation": {
-            "root": str(project),
-            "development_results": str(dev_results),
-            "final_results": None if final_results_path is None else str(final_results_path),
-            "manual_dir": str(manual_root),
-            "per_class_benchmark": int(per_class_benchmark),
-            "repeats": int(repeats),
-            "seed": int(seed),
-            "python": __import__("platform").python_version(),
-        },
-        "teacher_development": {"artifact": dev_summary["artifact"], "predictions": dev_summary,
-                                "feature_availability": dev_summary["feature_availability"]},
-        "manual": manual_summary,
-        "official_final": final_summary,
-        "runtime": {
-            "cold_load_and_fit": {"rounds": len(cold_times), "total": _time_summary(cold_times),
-                                  "includes": "60k train-only IDX load, source/lock/cache verification, three legacy fits, and numeric locked V2 model restore",
-                                  "excludes": "Tk root/UI widget creation and manual history"},
-            "locked_v2_restore_only": {"rounds": len(v2_restore_times), "total": _time_summary(v2_restore_times),
-                                       "includes": "numeric final_models.npz restore and lock hash verification; no fit"},
-            "legacy_train_fit_only": {"rounds": len(legacy_fit_times), "total": _time_summary(legacy_fit_times),
-                                      "sample_count": int(len(y_train)), "includes": "three legacy classifier fits on official train arrays; train IDX load excluded"},
-            "history_fit": {"rounds": len(history_times), "total": _time_summary(history_times),
-                            "sample_count": int(len(y_train)), "B0_fit_count": int(history_bundle.manual_samples),
-                            "includes": "train-only load, fixed B0 role-safe decode, legacy and all ten V2 history model fits; no B1-B4"},
-            "warm_inference": warm,
-            "hidden_tk_recognize": gui_timing,
-            "manual_predict_only": manual_speed,
-            "machine": {
-                "platform": __import__("platform").platform(),
-                "python": __import__("platform").python_version(),
-                "numpy": np.__version__,
-                "timer": "time.perf_counter; per-sample p50/p95 over sample×repeat calls",
-                "threads_note": "BLAS/OpenMP thread environment not changed by diagnostics",
-            },
-        },
-        "data_provenance": {
-            "development": "verified saved 6-fold outer predictions and feature cache",
-            "training_benchmark": "canonical official 60k train IDX only",
-            "manual": "fixed B0 and metadata-filtered user-labelled unassigned rows only; local aggregate output",
-            "official_test": "loaded only from saved once-final y_true/y_pred artifact when provided; no raw test loader called",
-            "model_fit": "locked numeric archive unchanged; only transient diagnostic UI bundles fit",
-        },
-    }
-    _write_json(output / "diagnostics.json", result)
-    return result
-
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--render-saved-json", type=Path,
-                        help="render a Markdown summary from saved aggregate diagnostics JSON; stdout unless --output is supplied")
+    parser.add_argument("--render-saved-json", type=Path, required=True,
+                        help="render Markdown from an existing aggregate diagnostics JSON")
     parser.add_argument("--output", type=Path,
-                        help="explicit destination for --render-saved-json; no report file is written by default")
-    parser.add_argument("--root", type=Path, help="repository root")
-    parser.add_argument("--development-run", type=Path,
-                        help="saved teacher-development run directory or results.json")
-    parser.add_argument("--final-run", type=Path,
-                        help="optional saved once-final run directory or official_test/results.json")
-    parser.add_argument("--manual-dir", type=Path, help="ignored local manual directory")
-    parser.add_argument("--output-dir", type=Path, help="new ignored diagnostics-* output directory")
-    parser.add_argument("--per-class-benchmark", type=int, default=8)
-    parser.add_argument("--repeats", type=int, default=3)
-    parser.add_argument("--seed", type=int, default=2026)
+                        help="optional Markdown destination; stdout when omitted")
     args = parser.parse_args(argv)
-    if args.render_saved_json is not None:
-        rendered = render_saved_report(args.render_saved_json, output_path=args.output)
-        if isinstance(rendered, Path):
-            print(json.dumps({"report": str(rendered), "render_only": True}, ensure_ascii=False))
-        else:
-            print(rendered)
-        return 0
-    if args.output is not None:
-        parser.error("--output is used only with --render-saved-json")
-    if args.root is None or args.development_run is None:
-        parser.error("--root and --development-run are required unless --render-saved-json is used")
-    result = run_diagnostics(
-        root=args.root,
-        development_run=args.development_run,
-        final_run=args.final_run,
-        manual_dir=args.manual_dir,
-        output_dir=args.output_dir,
-        per_class_benchmark=args.per_class_benchmark,
-        repeats=args.repeats,
-        seed=args.seed,
-    )
-    print(json.dumps({
-        "output_dir": result["output_dir"],
-        "development": result["teacher_development"]["artifact"],
-        "manual": {"b0_count": result["manual"]["b0"]["count"],
-                   "unassigned_count": result["manual"]["unassigned"]["count"]},
-        "runtime": {"cold": result["runtime"]["cold_load_and_fit"]["total"],
-                    "history": result["runtime"]["history_fit"]["total"],
-                    "warm": result["runtime"]["warm_inference"]["single_sample_stages"],
-                    "gui": result["runtime"]["hidden_tk_recognize"]},
-    }, ensure_ascii=False, sort_keys=True))
+    rendered = render_saved_report(args.render_saved_json, output_path=args.output)
+    if isinstance(rendered, Path):
+        print(json.dumps({"report": str(rendered), "render_only": True}, ensure_ascii=False))
+    else:
+        print(rendered)
     return 0
 
 

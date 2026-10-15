@@ -9,6 +9,7 @@ small train-only error illustration.
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -24,6 +25,10 @@ from assignment2.research_v2 import analysis
 
 
 REPORTING_SOURCE_SHA256 = "report.py"
+FONT_BODY = 11
+FONT_TITLE = 13
+FONT_HEADING = 15
+FONT_NOTE = 10
 _MARKDOWN_LINK_RE = re.compile(r"(!?\[[^\]]*\]\()([^\s)]+)(\))")
 
 
@@ -41,6 +46,12 @@ def _configure_chinese_font(plt: Any) -> None:
         "Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "Arial Unicode MS", "DejaVu Sans"
     ]
     plt.rcParams["axes.unicode_minus"] = False
+    plt.rcParams.update({
+        "font.size": FONT_BODY, "axes.labelsize": FONT_BODY,
+        "xtick.labelsize": FONT_BODY, "ytick.labelsize": FONT_BODY,
+        "axes.titlesize": FONT_TITLE, "figure.titlesize": FONT_HEADING,
+        "legend.fontsize": FONT_BODY, "savefig.dpi": 190,
+    })
 
 
 def _resolve_path(root: Path, value: str | Path, stage: str) -> Path:
@@ -272,15 +283,15 @@ def build_teacher_error_figure(
     figure, axes = plt.subplots(
         len(examples),
         3,
-        figsize=(8.2, 2.65 * len(examples)),
+        figsize=(11.5, 2.65 * len(examples)),
         gridspec_kw={"width_ratios": [1.2, 1, 1]},
         squeeze=False,
     )
     _configure_chinese_font(plt)
     figure.suptitle(
-        "MNIST 训练集六折外折错误示例：第 0 折，N1+G+Q 小型贝叶斯网\n"
+        "MNIST 训练集六折外折错误示例：第 0 折，完整 V2 贝叶斯网\n"
         "G/Q 为保存的离散状态；状态 0 表示按定义不可测",
-        fontsize=11,
+        fontsize=FONT_BODY,
     )
     for row, example in enumerate(examples):
         raw = train_images[example["index"]].reshape(28, 28)
@@ -288,14 +299,14 @@ def build_teacher_error_figure(
         axes[row, 1].imshow(raw, cmap="gray", vmin=0, vmax=255, interpolation="nearest")
         axes[row, 2].imshow(normalized, cmap="gray", vmin=0, vmax=255, interpolation="nearest")
         if row == 0:
-            axes[row, 1].set_title("训练图像", fontsize=9, pad=5)
-            axes[row, 2].set_title("N1 规范化", fontsize=9, pad=5)
+            axes[row, 1].set_title("训练图像", fontsize=FONT_BODY, pad=5)
+            axes[row, 2].set_title("基础归一化", fontsize=FONT_BODY, pad=5)
         annotation = (
             f"真实类别 {example['truth']} → 预测 {example['prediction']}\n"
             f"外折 0；G={example['G']}，Q={example['Q']}；切点={example['cut'] / 100:.2f}"
         )
         axes[row, 0].axis("off")
-        axes[row, 0].text(1.0, 0.5, annotation, ha="right", va="center", fontsize=9)
+        axes[row, 0].text(1.0, 0.5, annotation, ha="right", va="center", fontsize=FONT_BODY)
         for axis in axes[row, 1:]:
             axis.set_xticks([])
             axis.set_yticks([])
@@ -342,7 +353,7 @@ def build_fixed_bn_dag_figure(*, output_path: Path, source_root: Path) -> dict[s
         for node, x in zip(row, x_positions):
             positions[node] = (x, y)
 
-    figure, axis = plt.subplots(figsize=(12.4, 7.6))
+    figure, axis = plt.subplots(figsize=(11.5, 7.6))
     axis.set_xlim(0, 1)
     axis.set_ylim(0.06, 1.0)
     axis.axis("off")
@@ -390,20 +401,20 @@ def build_fixed_bn_dag_figure(*, output_path: Path, source_root: Path) -> dict[s
             text,
             ha="center",
             va="center",
-            fontsize=9,
+            fontsize=FONT_BODY,
             bbox={"boxstyle": "round,pad=0.45", "facecolor": face, "edgecolor": "#334155", "linewidth": 1.1},
             zorder=3,
         )
 
-    axis.text(0.5, 0.965, "固定 12 特征全局贝叶斯网络", ha="center", va="center", fontsize=16, weight="bold")
+    axis.text(0.5, 0.965, "固定 12 特征全局贝叶斯网络", ha="center", va="center", fontsize=FONT_HEADING, weight="bold")
     axis.text(
         0.5,
         0.045,
-        "Y → 全部 12 个特征；C → E、H → J；不启用 G → Q\n"
-        "13 个节点 · 14 条边 · 840 个 CPT 概率格 · 649 个自由参数 · 仅依据固定元数据绘制",
+        "Y → 全部 12 个特征；特征间依赖为 C → E、H → J\n"
+        "13 个节点 · 14 条边 · 840 个条件概率格 · 649 个自由参数",
         ha="center",
         va="center",
-        fontsize=10,
+        fontsize=FONT_BODY,
     )
     figure.tight_layout(rect=(0.02, 0.08, 0.98, 0.94))
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -444,12 +455,12 @@ def build_locked_confusion_figure(run: dict[str, Any], *, output_path: Path) -> 
     if len(y_true) != int(item["entry"]["metrics"]["n"]):
         raise ValueError("saved final confusion matrix denominator is inconsistent")
 
-    figure, axis = plt.subplots(figsize=(8.5, 7.2))
+    figure, axis = plt.subplots(figsize=(11.5, 8.5))
     image = axis.imshow(matrix, cmap="Blues", interpolation="nearest")
     axis.set_title(
-        f"已锁定课程模型混淆矩阵 — N1+G+Q 全局贝叶斯网\n"
-        f"仅重算已保存预测；真实类别为行、预测类别为列；n={len(y_true):,}",
-        fontsize=12,
+        f"锁定的十二特征全局贝叶斯网\n"
+        f"官方测试：真实类别为行、预测类别为列；n={len(y_true):,}",
+        fontsize=FONT_TITLE,
         pad=13,
     )
     axis.set_xlabel("预测类别")
@@ -470,7 +481,7 @@ def build_locked_confusion_figure(run: dict[str, Any], *, output_path: Path) -> 
                 f"{value:,}",
                 ha="center",
                 va="center",
-                fontsize=8,
+                fontsize=FONT_BODY,
                 color="white" if value > midpoint else "#172033",
             )
     figure.colorbar(image, ax=axis, fraction=0.046, pad=0.04, label="样本数")
@@ -528,14 +539,18 @@ def build_teacher_feature_distribution_figure(
         if int(counts[name][0]) != saved_unmeasurable or int(counts[name].sum()) != len(matrix):
             raise ValueError(f"cached {name} state frequencies do not match saved extraction validity")
 
-    figure, axes = plt.subplots(1, 2, figsize=(10.6, 5.4), sharey=True)
+    figure, axes = plt.subplots(1, 2, figsize=(11.5, 5.6), sharey=True)
+    state_labels = {
+        "G": ("不可测", "短斜帽\n竖主体", "横帽\n斜主体", "弧形\n顶端", "其他\n可测形态"),
+        "Q": ("不可测", "近直线", "偏顺时针\n弯曲", "偏逆时针\n弯曲", "双向\n转折"),
+    }
     palette = ["#d95f02", "#4c78a8", "#4c78a8", "#4c78a8", "#4c78a8"]
     for axis, name in zip(axes, ("G", "Q")):
         state_counts = counts[name]
         bars = axis.bar(range(5), state_counts, color=palette, width=0.7)
-        axis.set_title(f"{name} 特征状态分布", fontsize=12)
+        axis.set_title(f"{name} 特征状态分布", fontsize=FONT_TITLE)
         axis.set_xlabel("离散状态")
-        axis.set_xticks(range(5), labels=[str(value) for value in range(5)])
+        axis.set_xticks(range(5), labels=state_labels[name])
         axis.set_ylabel("MNIST 训练样本数" if name == "G" else "")
         axis.grid(axis="y", alpha=0.25, linewidth=0.7)
         axis.set_axisbelow(True)
@@ -548,14 +563,14 @@ def build_teacher_feature_distribution_figure(
                 textcoords="offset points",
                 ha="center",
                 va="bottom",
-                fontsize=8,
+                fontsize=FONT_BODY,
             )
     figure.suptitle(
-        f"MNIST 训练样本特征状态：固定切点 0.20，n={len(matrix):,}\n"
-        "状态 0 表示按几何规则不可测；图中不含人工样本",
-        fontsize=12,
+        f"训练集 G/Q 形态状态分布（n={len(matrix):,}）\n"
+        "固定几何切点 0.20；橙色为测量保留状态，蓝色为可测形态；柱高为图像数量。",
+        fontsize=FONT_TITLE,
     )
-    figure.tight_layout(rect=(0.02, 0, 0.98, 0.88), w_pad=1.2)
+    figure.tight_layout(rect=(0.02, 0, 0.98, 0.86), w_pad=1.2)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output_path, dpi=180, bbox_inches="tight")
     plt.close(figure)
@@ -691,22 +706,33 @@ def _conditional_geometry_transitions(
 
 
 def build_teacher_ablation_figure(run: dict[str, Any], *, output_path: Path) -> dict[str, Any]:
-    """Plot pooled saved outer accuracy and macro-F1 for the ten registered models."""
+    """Compare four matched feature sets and both classifiers on the same OOF cases."""
     from matplotlib import pyplot as plt
 
     _configure_chinese_font(plt)
-    rows = analysis.EXPECTED_ROWS
-    labels = ["N0", "N1", "N1+G", "N1+Q", "N1+G+Q"]
-    summaries = {
-        (row, architecture): _pooled_saved_predictions(run, row, architecture)[2]
-        for row in rows
-        for architecture in analysis.EXPECTED_ARCHITECTURES
-    }
+    rows = ("N1", "N1+G", "N1+Q", "N1+G+Q")
+    labels = ["十特征", "+ G", "+ Q", "+ G 与 Q"]
+    summaries: dict[tuple[str, str], dict[str, Any]] = {}
+    reference_truth: np.ndarray | None = None
+    sample_count = 0
+    for row in rows:
+        for architecture in analysis.EXPECTED_ARCHITECTURES:
+            truth, _, summary = _pooled_saved_predictions(run, row, architecture)
+            if reference_truth is None:
+                reference_truth = truth
+                sample_count = len(truth)
+            elif not np.array_equal(reference_truth, truth):
+                raise ValueError("ablation comparisons must share saved labels and indices")
+            summaries[(row, architecture)] = summary
     positions = np.arange(len(rows), dtype=np.float64)
     width = 0.34
-    figure, axes = plt.subplots(1, 2, figsize=(12.0, 4.9))
+    figure, axes = plt.subplots(1, 2, figsize=(11.5, 4.8))
     panels = (("accuracy", "准确率（%）"), ("macro_f1", "十类宏平均 F1（%）"))
     colors = {"NB": "#4c78a8", "BN": "#e45756"}
+    all_values = [100.0 * float(summary[metric]) for summary in summaries.values()
+                  for metric, _ in panels]
+    lower = max(0.0, float(np.floor(min(all_values) - 0.7)))
+    upper = min(100.0, float(np.ceil(max(all_values) + 1.5)))
     for axis, (metric, title) in zip(axes, panels):
         for offset, architecture in ((-width / 2, "NB"), (width / 2, "BN")):
             values = [100.0 * float(summaries[(row, architecture)][metric]) for row in rows]
@@ -719,20 +745,23 @@ def build_teacher_ablation_figure(run: dict[str, Any], *, output_path: Path) -> 
             )
             for x, value in zip(positions + offset, values):
                 axis.annotate(f"{value:.2f}", (x, value), xytext=(0, 3),
-                              textcoords="offset points", ha="center", fontsize=7)
+                              textcoords="offset points", ha="center", fontsize=FONT_BODY)
         axis.set_title(title)
         axis.set_xticks(positions, labels=labels, rotation=15)
         axis.set_ylabel("百分比")
         axis.grid(axis="y", alpha=0.25, linewidth=0.7)
         axis.set_axisbelow(True)
-        axis.legend(frameon=False, fontsize=8)
-    figure.suptitle("MNIST 训练集：五种固定特征输入的六折外折汇总", fontsize=13)
+        axis.set_ylim(lower, upper)
+    handles, legend_labels = axes[0].get_legend_handles_labels()
+    figure.legend(handles, legend_labels, loc="upper center", ncol=2,
+                  bbox_to_anchor=(0.5, 0.925), frameon=False)
+    figure.suptitle("MNIST 训练集六折外折：几何特征与分类结构对比", fontsize=FONT_TITLE)
     figure.text(
         0.5, 0.01,
-        "柱形依据同一组已保存外折预测重算；各折 G 切点只由该折内层训练/验证选择。",
-        ha="center", fontsize=9,
+        f"同一组 {sample_count:,} 个外折样本；全部采用基础预处理。纵轴从 {lower:g}% 起，以便观察差异。",
+        ha="center", fontsize=FONT_BODY,
     )
-    figure.tight_layout(rect=(0.02, 0.07, 0.98, 0.92), w_pad=1.4)
+    figure.tight_layout(rect=(0.02, 0.09, 0.98, 0.82), w_pad=1.4)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output_path, dpi=180, bbox_inches="tight")
     plt.close(figure)
@@ -740,7 +769,254 @@ def build_teacher_ablation_figure(run: dict[str, Any], *, output_path: Path) -> 
         "path": output_path,
         "sha256": _sha256_file(output_path),
         "metrics": summaries,
+        "n": sample_count,
+        "ylimits": (lower, upper),
     }
+
+
+def build_method_pipeline_figure(*, output_path: Path) -> None:
+    """Draw the pixel-to-posterior path without implying stroke tracking."""
+    from matplotlib import pyplot as plt
+    from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+
+    _configure_chinese_font(plt)
+    steps = (
+        ("输入图像", "28×28 灰度像素\n目标：识别 0–9"),
+        ("轻量归一化", "裁出前景\n等比缩放至 20px\n居中并保留灰度"),
+        ("提取视觉线索", "位置与外形\n孔洞与连通域\n骨架与静态几何"),
+        ("离散特征向量", "12 个离散特征\nG/Q 的 0 表示不可测"),
+        ("固定全局 BN", "Y 指向全部特征\n另有 C→E、H→J"),
+        ("类别后验", "计算十类后验概率\n输出概率最高的一类"),
+    )
+    figure, axis = plt.subplots(figsize=(11.5, 4.4))
+    axis.set_xlim(0, 6)
+    axis.set_ylim(0, 1)
+    axis.axis("off")
+    width = 0.83
+    height = 0.54
+    y = 0.56
+    for index, (title, detail) in enumerate(steps):
+        x = index + 0.08
+        box = FancyBboxPatch(
+            (x, y - height / 2), width, height,
+            boxstyle="round,pad=0.025,rounding_size=0.035",
+            linewidth=1.3,
+            edgecolor="#334155",
+            facecolor=("#dbeafe" if index in (0, 5) else "#f1f5f9"),
+        )
+        axis.add_patch(box)
+        axis.text(x + width / 2, y + 0.11, title, ha="center", va="center", fontsize=FONT_BODY, weight="bold")
+        axis.text(x + width / 2, y - 0.09, detail, ha="center", va="center", fontsize=FONT_NOTE, linespacing=1.3)
+        if index < len(steps) - 1:
+            axis.add_patch(FancyArrowPatch(
+                (x + width + 0.015, y), (x + 1.0 - 0.02, y),
+                arrowstyle="-|>", mutation_scale=12, linewidth=1.2, color="#64748b",
+            ))
+    axis.text(
+        3.0, 0.13,
+        "预处理保留孔洞拓扑；G/Q 表示静态几何形态，路径方向采用确定性坐标约定。",
+        ha="center", va="center", fontsize=FONT_BODY, color="#334155",
+    )
+    figure.tight_layout()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(output_path, dpi=190, bbox_inches="tight")
+    plt.close(figure)
+
+
+def build_official_accuracy_figure(
+    historical: dict[str, float],
+    *,
+    full_nb_accuracy: float,
+    full_bn_accuracy: float,
+    output_path: Path,
+) -> None:
+    """Compare verified official-test accuracies while labeling their history."""
+    from matplotlib import pyplot as plt
+
+    _configure_chinese_font(plt)
+    labels = (
+        "Bernoulli 像素 NB（P-B）",
+        "四档灰度像素 NB（P-C）",
+        "旧十特征 BN",
+        "十二特征 NB",
+        "十二特征 BN",
+    )
+    values = np.asarray([
+        historical["P-B"], historical["P-C"], historical["BN-STSk"],
+        full_nb_accuracy, full_bn_accuracy,
+    ], dtype=np.float64) * 100.0
+    y = np.arange(len(labels))
+    colors = ["#8aa0b8", "#8aa0b8", "#8aa0b8", "#4c78a8", "#e45756"]
+    figure, axis = plt.subplots(figsize=(11.5, 5.3))
+    bars = axis.barh(y, values, height=0.56, color=colors, edgecolor="white")
+    for bar, value in zip(bars, values):
+        axis.annotate(f"{value:.2f}%", (value, bar.get_y() + bar.get_height() / 2),
+                      xytext=(5, 0), textcoords="offset points", va="center", fontsize=FONT_BODY)
+    axis.axhline(2.5, color="#94a3b8", linestyle="--", linewidth=0.9)
+    axis.set_yticks(y, labels=labels)
+    axis.invert_yaxis()
+    axis.set_xlim(0.0, 100.0)
+    axis.set_xlabel("官方测试准确率（%）")
+    axis.set_title("五种方法的官方测试准确率", fontsize=FONT_TITLE, pad=12)
+    axis.grid(axis="x", alpha=0.25, linewidth=0.7)
+    axis.set_axisbelow(True)
+    figure.text(
+        0.5, 0.005,
+        "灰色为历史课程结果；蓝/红色为本次锁定结果。横轴从 0% 起；差值是描述性比较。",
+        ha="center", fontsize=FONT_NOTE,
+    )
+    figure.tight_layout(rect=(0.02, 0.055, 0.98, 0.99))
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(output_path, dpi=190, bbox_inches="tight")
+    plt.close(figure)
+
+
+def build_teacher_error_pair_figure(
+    run: dict[str, Any], *, output_path: Path
+) -> dict[str, Any]:
+    """Plot selected directional confusions from the same 60,000 OOF cases."""
+    from matplotlib import pyplot as plt
+
+    _configure_chinese_font(plt)
+    if run.get("stage") != "teacher_development":
+        raise ValueError("error-pair figure requires the shared teacher outer folds")
+    rows = ("N1", "N1+G", "N1+Q", "N1+G+Q")
+    pairs = (
+        ("1 与 7", ((1, 7), (7, 1))),
+        ("3 与 5", ((3, 5), (5, 3))),
+        ("2 与 5", ((2, 5), (5, 2))),
+        ("7 误判为 4", ((7, 4),)),
+    )
+    summaries: dict[str, dict[str, list[int]]] = {}
+    confusion_by_row: dict[str, np.ndarray] = {}
+    reference_truth: np.ndarray | None = None
+    reference_indices: list[np.ndarray] | None = None
+    sample_count: int | None = None
+    for row in rows:
+        indices = [
+            np.asarray(run["by_key"][(fold, row, "BN")]["indices"], dtype=np.int64)
+            for fold in analysis.EXPECTED_FOLDS
+        ]
+        if reference_indices is None:
+            reference_indices = indices
+        elif any(
+            not np.array_equal(reference, candidate)
+            for reference, candidate in zip(reference_indices, indices)
+        ):
+            raise ValueError("error-pair comparisons must share saved labels and indices")
+        truth, _, summary = _pooled_saved_predictions(run, row, "BN")
+        if reference_truth is None:
+            reference_truth = truth
+            sample_count = len(truth)
+        elif not np.array_equal(reference_truth, truth):
+            raise ValueError("error-pair comparisons must share saved labels and indices")
+        matrix = np.asarray(summary["confusion_matrix"], dtype=np.int64)
+        confusion_by_row[row] = matrix
+
+    additions = ("N1+G", "N1+Q", "N1+G+Q")
+    addition_labels = ("加入 G", "加入 Q", "加入 G 与 Q")
+    for title, directions in pairs:
+        summaries[title] = {}
+        for pair in directions:
+            baseline = int(confusion_by_row["N1"][pair[0]][pair[1]])
+            summaries[title][f"{pair[0]}→{pair[1]}"] = [
+                int(confusion_by_row[row][pair[0]][pair[1]]) - baseline for row in additions
+            ]
+
+    figure, axes = plt.subplots(2, 2, figsize=(11.6, 7.2), sharex=False)
+    colors = ("#4c78a8", "#f28e2b", "#59a14f")
+    for axis, (title, directions) in zip(axes.flat, pairs):
+        y_positions = np.arange(len(directions), dtype=np.float64) if len(directions) > 1 else np.array([0.5])
+        bar_height = 0.22
+        for addition_index, (row, addition_label) in enumerate(zip(additions, addition_labels)):
+            values = [
+                int(confusion_by_row[row][pair[0]][pair[1]])
+                - int(confusion_by_row["N1"][pair[0]][pair[1]])
+                for pair in directions
+            ]
+            offsets = y_positions + (addition_index - 1) * bar_height
+            bars = axis.barh(
+                offsets, values, height=bar_height, color=colors[addition_index],
+                label=addition_label,
+            )
+            for bar, value in zip(bars, values):
+                axis.annotate(
+                    f"{value:+d}", (value, bar.get_y() + bar.get_height() / 2),
+                    xytext=(4 if value >= 0 else -4, 0), textcoords="offset points",
+                    ha="left" if value >= 0 else "right", va="center", fontsize=FONT_BODY,
+                )
+        # Reserve space inside each panel for labels at both ends of the bars.
+        values = [value for deltas in summaries[title].values() for value in deltas]
+        lower, upper = min(0, min(values)), max(0, max(values))
+        padding = max(3.0, (upper - lower) * 0.15)
+        axis.set_xlim(lower - padding, upper + padding)
+        axis.axvline(0, color="#334155", linewidth=0.9)
+        axis.set_title(title, fontsize=FONT_BODY)
+        axis.set_yticks(y_positions, labels=[f"{a}→{b}" for a, b in directions])
+        # Identical coordinate spans give identical physical bar thickness,
+        # including the one-direction panel in the lower-right corner.
+        axis.set_ylim(-0.55, 1.55)
+        axis.set_xlabel("相对基础十特征 BN 的错误数变化（个）")
+        axis.grid(axis="x", alpha=0.25, linewidth=0.7)
+        axis.set_axisbelow(True)
+        axis.invert_yaxis()
+    handles, legend_labels = axes[0, 0].get_legend_handles_labels()
+    figure.legend(handles, legend_labels, loc="upper center", ncol=3, frameon=False,
+                  bbox_to_anchor=(0.5, 0.975), fontsize=FONT_BODY)
+    figure.suptitle("加入几何特征后，几组错误如何变化", y=1.025, fontsize=FONT_HEADING)
+    figure.text(
+        0.5, 0.005,
+        f"负值表示错误减少；全部采用基础预处理，同一组 {sample_count:,} 个训练集外折样本。",
+        ha="center", fontsize=FONT_NOTE,
+    )
+    figure.tight_layout(rect=(0.02, 0.055, 0.98, 0.91), h_pad=1.3, w_pad=1.0)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(output_path, dpi=190, bbox_inches="tight")
+    plt.close(figure)
+    return {"n": int(sample_count or 0), "pairs": summaries}
+
+
+def _load_historical_final_accuracy(repository_root: Path) -> dict[str, float]:
+    """Read only the three aggregate accuracy rows needed for the comparison plot."""
+    path = repository_root / "assignment2" / "results" / "results.csv"
+    required = {"P-B", "P-C", "BN-STSk"}
+    found: dict[str, float] = {}
+    with path.open("r", newline="", encoding="utf-8") as stream:
+        for row in csv.DictReader(stream):
+            name = row.get("experiment")
+            if row.get("stage") != "final-test" or name not in required:
+                continue
+            if int(row.get("n_eval", 0)) != 10_000:
+                raise ValueError("historical official-test aggregates must describe 10,000 cases")
+            if int(row.get("seed", -1)) != 2026:
+                raise ValueError("historical official-test aggregate seed differs from 2026")
+            if name in found:
+                raise ValueError(f"duplicate historical accuracy row for {name}")
+            found[name] = float(row["accuracy"])
+    if set(found) != required:
+        raise ValueError("historical official-test accuracy aggregates are incomplete")
+    return found
+
+
+def _n0_n1_feature_agreement(run_dir: Path, *, require_full_splits: bool) -> tuple[int, int]:
+    """Count exact N0/N1 feature rows from the saved teacher cache."""
+    cache_path = run_dir / "data" / "features.npz"
+    with np.load(cache_path, allow_pickle=False) as cache:
+        if not {"N0", "0.2", "0.35"}.issubset(cache.files):
+            raise ValueError("saved feature cache lacks N0 or a registered geometry-cut matrix")
+        n0 = np.asarray(cache["N0"])
+        expected_n = 60_000 if require_full_splits else n0.shape[0]
+        if n0.shape != (expected_n, 10) or n0.dtype != np.uint8:
+            raise ValueError("saved N0 feature cache has an invalid shape or type")
+        results: list[int] = []
+        for cut in ("0.2", "0.35"):
+            n1 = np.asarray(cache[cut])
+            if n1.shape != (expected_n, 12) or n1.dtype != np.uint8:
+                raise ValueError(f"saved N1 feature cache for cut {cut} has an invalid shape or type")
+            results.append(int(np.count_nonzero(np.all(n0 == n1[:, :10], axis=1))))
+    if results[0] != results[1]:
+        raise ValueError("N0/N1 feature agreement must be stable across geometry cuts")
+    return expected_n, results[0]
 
 
 def build_teacher_confusion_overview(run: dict[str, Any], *, output_path: Path) -> dict[str, int]:
@@ -784,20 +1060,20 @@ def build_teacher_confusion_overview(run: dict[str, Any], *, output_path: Path) 
             matrices[(row, architecture)] = counts.astype(np.int64)
             axis = axes[row_index, column_index]
             image = axis.imshow(normalized, vmin=0.0, vmax=100.0, cmap="Blues", interpolation="nearest")
-            axis.set_title(f"{row} / {architecture}", fontsize=9)
-            axis.set_xticks(range(10), labels=range(10), fontsize=6)
-            axis.set_yticks(range(10), labels=range(10), fontsize=6)
+            axis.set_title(f"{row} / {architecture}", fontsize=FONT_BODY)
+            axis.set_xticks(range(10), labels=range(10), fontsize=FONT_NOTE)
+            axis.set_yticks(range(10), labels=range(10), fontsize=FONT_NOTE)
             if row_index == len(rows) - 1:
-                axis.set_xlabel("预测类别", fontsize=8)
+                axis.set_xlabel("预测类别", fontsize=FONT_NOTE)
             if column_index == 0:
-                axis.set_ylabel("真实类别", fontsize=8)
+                axis.set_ylabel("真实类别", fontsize=FONT_NOTE)
             axis.tick_params(length=1.5, pad=1)
-    figure.suptitle("MNIST 训练集同一外折划分：十个模型变体的混淆矩阵", fontsize=13)
+    figure.suptitle("MNIST 训练集同一外折划分：十个模型变体的混淆矩阵", fontsize=FONT_TITLE)
     figure.subplots_adjust(left=0.08, right=0.87, top=0.96, bottom=0.035, hspace=0.38, wspace=0.24)
     if image is not None:
         color_axis = figure.add_axes((0.90, 0.18, 0.025, 0.62))
         bar = figure.colorbar(image, cax=color_axis)
-        bar.set_label("该真实类别内的比例（%）", fontsize=8)
+        bar.set_label("该真实类别内的比例（%）", fontsize=FONT_NOTE)
         bar.ax.tick_params(labelsize=7)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output_path, dpi=170, bbox_inches="tight")
@@ -839,6 +1115,51 @@ def _load_diagnostic_aggregates(
     return payload
 
 
+def geometry_availability_details(path: Path, feature_info: dict[str, Any]) -> str:
+    """Explain state-zero coverage from saved, mutually exclusive train reasons."""
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    n = int(feature_info["n"])
+    if payload.get("n") != n or n <= 0:
+        raise ValueError("geometry reason sample count differs from the feature cache")
+    g = payload["G_zero"]
+    q = payload["Q_zero_primary_reason"]
+    g_path = payload["G_short_or_empty_breakdown"]
+    if any(not isinstance(value, int) or isinstance(value, bool) or value < 0
+           for group in (g, q, g_path) for value in group.values()):
+        raise ValueError("geometry reason counts must be nonnegative integers")
+    if (sum(g.values()) != feature_info["counts"]["G"][0]
+            or sum(q.values()) != feature_info["counts"]["Q"][0]
+            or sum(g_path.values()) != g["short_or_empty_path"]):
+        raise ValueError("geometry reason counts differ from saved state-zero frequencies")
+    rows = (
+        ("G", "主骨架少于两个端点", g_path.get("fewer_than_two_main_endpoints", 0)),
+        ("G", "已有端点，但路径长度小于 8 像素", g_path.get("path_shorter_than_8_with_endpoints", 0)),
+        ("G", "帽段或主体缺少明确主轴", g.get("unreliable_cap_or_body_pca", 0)),
+        ("Q", "存在多个骨架连通块", q.get("multiple_components", 0)),
+        ("Q", "主骨架含环", q.get("cycle_in_main_component", 0)),
+        ("Q", "主骨架含分支", q.get("branch_in_main_component", 0)),
+        ("Q", "通过拓扑条件后，局部切线方向仍不明确", q.get("unreliable_local_tangent", 0)),
+    )
+    if sum(value for name, _, value in rows if name == "G") != feature_info["counts"]["G"][0] or sum(
+        value for name, _, value in rows if name == "Q"
+    ) != feature_info["counts"]["Q"][0]:
+        raise ValueError("the report contains an unrecognized geometry reason")
+    lines = [
+        "### 几何适用条件与覆盖范围", "",
+        "以下计数来自训练集保存的骨架诊断记录。G 按路径与主轴条件归类；Q 按多连通块、环、分支、局部切线的顺序归类。同一图像在每个特征中归入一个主要原因，保证计数互斥。", "",
+        "| 特征 | 状态 0 的主要原因 | 样本数 | 占全部训练图像 |",
+        "|---|---|---:|---:|",
+    ]
+    lines.extend(f"| {name} | {label} | {value:,} | {value / n:.2%} |" for name, label, value in rows)
+    lines.extend([
+        "",
+        "闭环数字和带交汇的写法在二维图像中保留完整形状，但其骨架超出简单开放路径的适用范围。G 的主要限制来自端点主路径的构造；Q 的主要限制来自环和分支的拓扑筛选。28×28 图像的骨架化也会将局部粘连或像素化交汇编码为分支。",
+        "",
+        "局部主轴以像素坐标的协方差估计。当帽段或主体近似圆弧、各方向分散程度相近时，两个特征值较接近，主轴方向归入测量保留状态。新候选的凹口与梯度方向直接在归一化图像上测量，覆盖闭环和多分支形态，补充主路径特征的覆盖范围。", "",
+    ])
+    return "\n".join(lines)
+
+
 def render_course_report(
     repository_root: str | Path,
     *,
@@ -846,15 +1167,12 @@ def render_course_report(
     final_run: str | Path,
     output_path: str | Path,
     diagnostics_json: str | Path | None = None,
+    geometry_diagnostics_json: str | Path | None = None,
+    repair_summary_json: str | Path | None = None,
     source_root: str | Path | None = None,
     require_full_splits: bool = True,
 ) -> str:
-    """Render the one Chinese course report from verified saved aggregates.
-
-    All result inputs are explicit. This function never fits, loads official
-    test images, or chooses a feature row. Its only image reads are the saved
-    teacher outer-error illustration at its recorded train indices.
-    """
+    """Render the Chinese reader-focused report from saved aggregate predictions."""
     root = Path(repository_root).resolve(strict=True)
     destination = Path(output_path).resolve()
     try:
@@ -875,395 +1193,238 @@ def render_course_report(
     diagnostics = _load_diagnostic_aggregates(diagnostics_json, repository_root=root)
     figures_dir = root / "assignment2/research_v2/figures"
     figures_dir.mkdir(parents=True, exist_ok=True)
-    cache_path = dev["run_dir"] / "data" / "features.npz"
-    if not cache_path.is_file():
-        raise FileNotFoundError(cache_path)
 
+    pipeline_path = figures_dir / "method_pipeline.png"
+    build_method_pipeline_figure(output_path=pipeline_path)
     dag_path = figures_dir / "v2_dag.png"
     dag_info = build_fixed_bn_dag_figure(output_path=dag_path, source_root=package_dir)
-    confusion_path = figures_dir / "locked_official_confusion.png"
-    final_cm = build_locked_confusion_figure(final, output_path=confusion_path)
-    distribution_path = figures_dir / "teacher_feature_distributions.png"
-    feature_info = build_teacher_feature_distribution_figure(
-        dev, output_path=distribution_path, require_full_splits=require_full_splits
-    )
-    error_path = figures_dir / "teacher_outer_errors.png"
-    error_examples = build_teacher_error_figure(
-        dev, run_dir=dev["run_dir"], output_path=error_path
-    )
     ablation_path = figures_dir / "teacher_ablation.png"
     ablation_info = build_teacher_ablation_figure(dev, output_path=ablation_path)
-    teacher_cm_path = figures_dir / "teacher_variant_confusions.png"
-    teacher_cm_info = build_teacher_confusion_overview(dev, output_path=teacher_cm_path)
-
-    rows = analysis.EXPECTED_ROWS
-    architectures = analysis.EXPECTED_ARCHITECTURES
-    pooled: dict[tuple[str, str], tuple[np.ndarray, np.ndarray, dict[str, Any]]] = {
-        (row, architecture): _pooled_saved_predictions(dev, row, architecture)
-        for row in rows for architecture in architectures
-    }
-    final_pooled = {
-        (row, architecture): _pooled_saved_predictions(final, row, architecture)
-        for row in rows for architecture in architectures
-    }
-    metrics_table = [
-        "| 固定特征输入 | NB 准确率 / 宏 F1 | BN 准确率 / 宏 F1 |",
-        "|---|---:|---:|",
-    ]
-    for row in rows:
-        nb = pooled[(row, "NB")][2]
-        bn = pooled[(row, "BN")][2]
-        metrics_table.append(
-            f"| {row} | {_format_percent(nb['accuracy'])} / {_format_percent(nb['macro_f1'])} "
-            f"| {_format_percent(bn['accuracy'])} / {_format_percent(bn['macro_f1'])} |"
-        )
-    f1_table = [
-        "| 模型变体 | " + " | ".join(str(label) for label in range(10)) + " |",
-        "|---|" + "---:|" * 10,
-    ]
-    for row in rows:
-        for architecture in architectures:
-            class_metrics = pooled[(row, architecture)][2]["per_class"]
-            values = {int(item["label"]): item["f1"] for item in class_metrics}
-            f1_table.append(
-                f"| {row} / {architecture} | "
-                + " | ".join(_format_percent(values[label], digits=1) for label in range(10))
-                + " |"
-            )
-    nb_bn_table = [
-        "| 输入行 | NB 错误被 BN 改正 | NB 正确被 BN 改错 | 净改正 |",
-        "|---|---:|---:|---:|",
-    ]
-    for row in rows:
-        truth, nb_pred, _ = pooled[(row, "NB")]
-        bn_truth, bn_pred, _ = pooled[(row, "BN")]
-        if not np.array_equal(truth, bn_truth):
-            raise ValueError("same-feature NB/BN predictions do not share saved outer labels")
-        transition = _prediction_transition(truth, nb_pred, bn_pred)
-        nb_bn_table.append(
-            f"| {row} | {transition['corrected']:,} | {transition['regressed']:,} | {transition['net']:+,} |"
-        )
-
-    module_edges = (("N1", "N1+G", "加入 G"), ("N1", "N1+Q", "加入 Q"),
-                    ("N1+G", "N1+G+Q", "在 G 上加入 Q"),
-                    ("N1+Q", "N1+G+Q", "在 Q 上加入 G"),
-                    ("N1", "N1+G+Q", "加入 G 与 Q"))
-    module_table = ["| 配对比较（BN） | 错误改正 | 正确变错 | 净改正 |", "|---|---:|---:|---:|"]
-    for before_row, after_row, label in module_edges:
-        truth, before, _ = pooled[(before_row, "BN")]
-        after_truth, after, _ = pooled[(after_row, "BN")]
-        if not np.array_equal(truth, after_truth):
-            raise ValueError("module ablations do not share the same outer labels")
-        transition = _prediction_transition(truth, before, after)
-        module_table.append(
-            f"| {label}（{before_row}→{after_row}） | {transition['corrected']:,} | "
-            f"{transition['regressed']:,} | {transition['net']:+,} |"
-        )
-
-    directions = [
-        ("1→7 / 7→1", (1, 7), (7, 1)),
-        ("3→5 / 5→3", (3, 5), (5, 3)),
-        ("2→5 / 5→2", (2, 5), (5, 2)),
-        ("7→4", (7, 4), None),
-    ]
-    directional_table = [
-        "| 真实→预测错误对（BN） | N0/N1 | N1+G | N1+Q | N1+G+Q |",
-        "|---|---:|---:|---:|---:|",
-    ]
-    for label, first, second in directions:
-        counts = []
-        for row in ("N0", "N1+G", "N1+Q", "N1+G+Q"):
-            _, _, summary = pooled[(row, "BN")]
-            matrix = summary["confusion_matrix"]
-            first_count = int(matrix[first[0]][first[1]])
-            counts.append(
-                str(first_count) if second is None
-                else f"{first_count} / {int(matrix[second[0]][second[1]])}"
-            )
-        directional_table.append(f"| {label} | " + " | ".join(counts) + " |")
-
-    conditional_g = _conditional_geometry_transitions(dev, cache_path, feature="G")
-    conditional_q = _conditional_geometry_transitions(dev, cache_path, feature="Q")
-    conditional_table = [
-        "| 新增特征（相對 N1，BN） | 狀態組 | 樣本数 | 改正 | 改错 | 净变化 |",
-        "|---|---|---:|---:|---:|---:|",
-    ]
-    for feature, values in (("G", conditional_g), ("Q", conditional_q)):
-        for group, label in (("state0", "状态 0（不可测）"), ("measurable", "状态 1–4（可测）")):
-            item = values[group]
-            conditional_table.append(
-                f"| 加入 {feature} | {label} | {item['n']:,} | {item['corrected']:,} | "
-                f"{item['regressed']:,} | {item['net']:+,} |"
-            )
-
-    final_bn = final_pooled[("N1+G+Q", "BN")][2]
-    final_n0_bn = final_pooled[("N0", "BN")][2]
-    final_n1_bn = final_pooled[("N1", "BN")][2]
-    final_class_table = [
-        "| 类别 | 样本数 | 精确率 | 召回率 | F1 |",
-        "|---:|---:|---:|---:|---:|",
-    ]
-    for item in final_bn["per_class"]:
-        final_class_table.append(
-            f"| {item['label']} | {item['support']} | {_format_percent(item['precision'])} | "
-            f"{_format_percent(item['recall'])} | {_format_percent(item['f1'])} |"
-        )
-    final_lock_path = final["run_dir"] / "final_lock.json"
-    lock_hash = _sha256_file(final_lock_path)
-    dev_cache_hash = _sha256_file(cache_path)
-    diagnostic_hash = _sha256_file(diagnostics_json) if diagnostics_json is not None else None
-    teacher_cm_hash = _sha256_file(teacher_cm_path)
-    source_map = dev["config"]["source_sha256"]
-    source_lines = "\n".join(f"- `{name}`: `{digest}`" for name, digest in sorted(source_map.items()))
-    report_command = (
-        f"Set-Location -LiteralPath '{root}'\n"
-        f"& 'C:\\Users\\21895\\miniconda3\\python.exe' -B -m assignment2.research_v2.reporting.report "
-        f"--root '{root}' --source-root '{package_dir}' --development-run '{dev_results_path}' "
-        f"--final-run '{final_results_path}'"
+    error_pair_path = figures_dir / "teacher_error_pairs.png"
+    error_pair_info = build_teacher_error_pair_figure(dev, output_path=error_pair_path)
+    feature_path = figures_dir / "teacher_feature_distributions.png"
+    feature_info = build_teacher_feature_distribution_figure(
+        dev, output_path=feature_path, require_full_splits=require_full_splits,
     )
-    if diagnostics_json is not None:
-        report_command += f" --diagnostics-json '{Path(diagnostics_json).resolve()}'"
-    report_command += f" --output '{destination}'"
+    geometry_details = ""
+    if geometry_diagnostics_json is not None:
+        geometry_path = Path(geometry_diagnostics_json)
+        if not geometry_path.is_absolute():
+            geometry_path = root / geometry_path
+        geometry_path.resolve().relative_to(root)
+        geometry_details = geometry_availability_details(geometry_path, feature_info)
+    repair_details = ""
+    if repair_summary_json is not None:
+        from assignment2.research_v3.repair_report import read_summary, compact_summary
+        repair_path = Path(repair_summary_json)
+        if not repair_path.is_absolute():
+            repair_path = root / repair_path
+        repair_path.resolve().relative_to(root / "assignment2/runs")
+        repair_details = compact_summary(read_summary(repair_path))
+    final_cm_path = figures_dir / "locked_official_confusion.png"
+    final_cm = build_locked_confusion_figure(final, output_path=final_cm_path)
+    error_path = figures_dir / "teacher_outer_errors.png"
+    error_examples = build_teacher_error_figure(
+        dev, run_dir=dev["run_dir"], output_path=error_path,
+    )
+
+    dev_nb = _pooled_saved_predictions(dev, "N1+G+Q", "NB")[2]
+    dev_bn = _pooled_saved_predictions(dev, "N1+G+Q", "BN")[2]
+    final_nb = _pooled_saved_predictions(final, "N1+G+Q", "NB")[2]
+    final_bn = _pooled_saved_predictions(final, "N1+G+Q", "BN")[2]
+    history = _load_historical_final_accuracy(root)
+    accuracy_path = figures_dir / "official_accuracy_comparison.png"
+    build_official_accuracy_figure(
+        history,
+        full_nb_accuracy=float(final_nb["accuracy"]),
+        full_bn_accuracy=float(final_bn["accuracy"]),
+        output_path=accuracy_path,
+    )
+
+    selected_cuts = {
+        int(item["fold"]): float(item["chosen"])
+        for item in dev["payload"]["selections"]
+    }
+    if set(selected_cuts) != set(analysis.EXPECTED_FOLDS):
+        raise ValueError("development report requires one saved geometry-cut choice per fold")
+    selections = dev["payload"]["selections"]
+    outer_entries = dev["payload"]["results"]
+    development_n = len(_pooled_saved_predictions(dev, "N1+G+Q", "BN")[0])
+    fit_sizes = sorted({int(item["fit_n"]) for item in outer_entries})
+    validation_sizes = sorted({int(item["validation_n"]) for item in outer_entries})
+    inner_fit_sizes = sorted({int(item["fit_n"]) for item in selections})
+    inner_validation_sizes = sorted({int(item["validation_n"]) for item in selections})
+    if any(len(sizes) != 1 for sizes in (
+        fit_sizes, validation_sizes, inner_fit_sizes, inner_validation_sizes,
+    )):
+        raise ValueError("report requires consistent saved inner and outer split sizes")
+    final_cut = float(final["payload"]["config"]["cut"])
+    structure_delta = 100.0 * (float(final_bn["accuracy"]) - float(final_nb["accuracy"]))
+    legacy_delta = 100.0 * (float(final_bn["accuracy"]) - history["BN-STSk"])
+    if len(error_examples) < 3:
+        raise ValueError("the report needs at least three saved outer-fold error examples")
 
     lines = [
-        "# MNIST 手写数字识别：朴素贝叶斯与特征融合贝叶斯网络",
+        "# MNIST 手写数字识别：从像素到概率分类",
         "",
-        "## 摘要",
+        "## 任务与方法概览",
         "",
-        "本项目的课程入口采用一个全局模型：对每张 28×28 MNIST 图像确定性提取 12 个离散特征，再由固定结构的生成式贝叶斯网络对 0–9 十个类别统一计算后验分数。特征包括既有十个形状/拓扑量，以及几何帽身状态 G 和骨架曲率状态 Q；图中只有 C→E、H→J 两条特征间边，G→Q 不启用。该网络是全局分类器，不按类别拼接不同子模型。",
+        "输入为 28×28 灰度手写数字图像，输出为 0 到 9 共十类数字。本研究比较像素朴素贝叶斯与语义特征贝叶斯网络，通过特征消融和固定结构建模优化整体准确率。研究包括 V2 锁定评估、训练集特征优化，以及 Bonus 条件门控扩展三个部分。",
         "",
-        f"MNIST 训练集六折外折中，N1+G+Q BN 合并 60,000 个保存预测，准确率 {_format_percent(pooled[('N1+G+Q', 'BN')][2]['accuracy'])}、十类宏 F1 {_format_percent(pooled[('N1+G+Q', 'BN')][2]['macro_f1'])}，是本轮摘要特征模型中最高值。历史像素 Categorical NB 的官方测试准确率为 84.64%，高于 V2 最终锁定模型 {_format_percent(final_bn['accuracy'])}；测试数据历史上已用于 V1，因此这里只分别陈述既有结果，不把它们当作同一外折协议下的配对比较，也不宣称 V2 是全项目准确率最佳方法。",
+        f"![像素到类别概率的流程](research_v2/figures/method_pipeline.png)",
         "",
-        "## 1. 问题与最终方法",
+        "图 1. 前景提取与归一化作为各特征模型固定使用的基础操作：用像素 >64 的前景掩模定位外框，清理面积 <3 的孤立连通块；灰度裁切区域按比例缩放，最长边为 20 像素，再按灰度质心放到 28×28 画布中心。测量掩模与灰度输入分开处理，保留有效灰度和原有孔洞拓扑。特征测量基于归一化后的静态图像。",
         "",
-        "研究问题是：在保持类别先验、输入样本和评估划分一致的条件下，确定性摘要特征、显式的 G/Q 几何状态以及两条预先固定的条件依赖边，如何改变小型概率分类器的整体与类别错误。课程默认入口为 `assignment2.bayes_net.BayesNetClassifier(alpha=1.0)`；它接收原始 uint8 的 `(n,784)` 像素数组，并委托给 `assignment2.final_model.IntegratedBayesNetClassifier`。12 状态接口为 `transform_features(raw, return_diagnostics=False)`；N1 使用 white-ink `TransformConfig`，最终几何切点为 0.20。旧的公开十特征提取器继续供兼容旧基线使用，不将其描述为 12 特征接口。",
+        "像素朴素贝叶斯假设：给定类别后，各像素彼此独立，",
         "",
-        "从像素到预测的步骤是：N1 规范化 → 计算并离散化 12 个特征 → 以 α=1 估计固定因子 → 对每类求稳定的对数联合分数并归一化为后验。令 Z={A,V,L,K,Ru,Rl,H,C,G,Q}，联合分布为 `P(Y) × ∏_{Z} P(Z|Y) × P(E|C,Y) × P(J|H,Y)`；因此只有 C→E、H→J 两个条件依赖，其余十个特征各自有给定类别的因子。对有 r 个状态的特征因子，平滑概率为 `(N(parent,state)+1)/(N(parent)+r)`；类别先验为 `(N_y+1)/(N+10)`。预测分数为 `log P(Y=y)+Σ log P(factor|parents)`，再在十类间 softmax 归一化。G/Q 状态 0 与其他码一样进入对应因子。模型没有隐藏节点，不使用自动结构学习、第三方 NB/BN 分类器或逐类别规则。",
+        "$$P(Y, X_1,\\ldots,X_{784}) = P(Y)\\prod_{i=1}^{784}P(X_i\\mid Y).$$",
         "",
-        "| 特征 | 含义 | 状态数 |",
-        "|---|---|---:|",
-        "| A | 前景外接框宽高比 | 4 |",
-        "| V、L、K | 垂直质量偏差、左右质量偏差、中心带质量比例 | 各 4 |",
-        "| Ru、Rl | 外接框上部和下部的横向笔画段数 | 各 4 |",
-        "| H | 孔洞数及单孔垂直位置；0 表示有效的无孔状态 | 5 |",
-        "| C | 清理后前景连通域数 | 4 |",
-        "| E、J | Zhang 骨架端点数、分支候选连通区数 | 5、4 |",
-        "| G | 几何帽/身方向关系；0 表示测量证据不足 | 5 |",
-        "| Q | 主骨架路径的曲率方向状态；0 表示几何不可靠 | 5 |",
+        "Bernoulli 版本用像素 >128 编码前景/背景；Categorical 版本把灰度分成 0、1–63、64–159、160–255 四档。两者保留整幅图的像素位置，以类条件独立分解估计各像素的概率。",
         "",
-        "A–J 的旧定义和离散边界沿用固定实现。G/Q 的前景掩模为原图像素 >64，先删面积小于 3 的连通域，再以 Zhang 骨架与确定性的主路径规则计算。Q 只接受一个连通分量、两个端点、无分支/环且弧长至少 8 的路径；沿路径三个位置比较局部切线，把弱转角、单向正转、单向负转、双向强转和不可测分别编码。G 在帽段与身段上检查路径方向和宽高比；弧形证据优先，其余状态按固定角度条件区分方向。两个 G 切点 0.20/0.35 仅由每折 MNIST 训练内层验证选择，其他几何常数冻结；最终模型使用已锁定的 0.20。这里的方向码表达提取器的几何定义，不是真实运笔顺序，也不是人工标注的书写笔画类别。",
+        "摘要特征网络则显式保留少量形状线索。给定数字类别后，默认认为不同特征大体条件独立，只为两组可能相关的形状量加入依赖：",
         "",
-        f"![最终固定网络的结构图](research_v2/figures/v2_dag.png)\n\n图 1. 最终 12 特征网络。元数据校验得到 {dag_info['nodes']} 个节点、{dag_info['edges']} 条边、{dag_info['cells']} 个 CPT 概率格和 {dag_info['free_parameters']} 个自由参数；G→Q 被关闭。",
+        "$$P(Y,\\mathbf X)=P(Y)\\prod_{Z\\in\\{A,V,L,K,R_u,R_l,H,C,G,Q\\}}P(Z\\mid Y)P(E\\mid C,Y)P(J\\mid H,Y).$$",
         "",
-        "Y 是十类根节点，并指向全部 12 个特征；除此之外仅有 C→E、H→J。C→E 表示在给定类别后连通域数可能与端点数相关，H→J 表示给定类别后孔洞状态可能与分支状态相关。这些是条件分布的建模假设，不是因果声明。各因子按所有定义的父状态组合分别估计并做 Laplace 平滑，未见组合仍有有限概率。",
+        "每个条件概率使用拉普拉斯平滑：观察次数加 1，避免未见组合得到零概率；分类时把各因子的对数概率相加并归一化为十类后验。和同一组特征上的朴素贝叶斯比较，可以观察增加这两条依赖是否带来收益。",
         "",
-        "## 2. 数据与公平评估",
+        "对 r 个状态、父状态为 p 的变量，CPT 估计为 $P(F=s\\mid p)=(N_{p,s}+1)/(N_p+r)$；类别先验为 $(N_y+1)/(N+10)$。所有因子按同一个全局网络对十类统一评分。",
         "",
-        "数据来自课程 MNIST 的 60,000 张训练图像和 10,000 张官方测试图像。开发评估以 60,000 张训练图像构成六个分层、互斥的外折；每折以 50,000 张拟合并在 10,000 张外折上预测。G 切点在每个外折训练部分内再以 40,000/10,000 选择，依据同折 G+Q 的 NB 与固定 BN 平均准确率，平局取 0.20；该切点由同折五种特征行及两种分类器共享。这里的内层只负责每折 G 切点，不负责对五行/两种架构作第二次独立确认：行与架构仍通过同一组六折预测比较，因此这些 OOF 汇总属于开发内模型比较，不是未参与选择的独立验收。六折也没有 writer-disjoint 保证。",
+        "![十二特征网络结构](research_v2/figures/v2_dag.png)",
         "",
-        "| 外折 | 0.20/0.35 内层选择 | 外折验证数 |",
-        "|---:|---:|---:|",
+        f"图 2. 类别节点 Y 指向全部 12 个特征；另外两条边是 C→E 和 H→J。网络共有 {dag_info['nodes']} 个节点、{dag_info['edges']} 条边。",
+        "",
+        "## 特征表示与网络设计",
+        "",
+        "下表逐一给出 V2 的十二个特征。空间分区均相对于清理后的前景外框；连续量按切点从小到大编码，等于切点时进入后一档。",
+        "",
+        "| 特征 | 含义与测量方式 | 离散化/状态含义 | 设计目的 |",
+        "|---|---|---|---|",
+        "| A | 外框宽度/高度 | 切点 0.45、0.65、0.85，4 档 | 区分窄长与宽扁形状 |",
+        "| V | （上 1/3 灰度墨量 − 下 1/3 墨量）/总墨量 | 切点 −0.15、0、0.15，4 档 | 记录墨迹偏上或偏下 |",
+        "| L | （左半墨量 − 右半墨量）/总墨量 | 切点 −0.15、0、0.15，4 档 | 记录墨迹偏左或偏右 |",
+        "| K | 中间 1/3 高度范围的墨量/总墨量 | 切点 0.25、0.40、0.55，4 档 | 记录中部的笔画密度 |",
+        "| Ru | 外框高度 30% 处及相邻两行的前景连续段数中位数 | 0、1、2、≥3 | 描述上部横向截面穿过几段墨迹 |",
+        "| Rl | 外框高度 70% 处及相邻两行的同类计数 | 0、1、2、≥3 | 描述下部横向截面 |",
+        "| H | 背景中的封闭区域，忽略面积 <2 的小孔 | 0 无孔；1 单孔偏上；2 单孔居中；3 单孔偏下；4 至少两孔 | 记录孔洞数量与位置 |",
+        "| C | 面积 ≥3 的八连通前景块数量 | 0、1、2、≥3 | 描述断开的墨迹 |",
+        "| E | Zhang 骨架上八邻域中仅有一个邻居的端点数量 | 0、1、2、3、≥4 | 描述线条末端 |",
+        "| J | 骨架邻域交叉数 ≥3 的候选像素，合并相邻候选后计区域数 | 0、1、2、≥3 | 描述线条交汇，避免邻近分支重复计数 |",
+        "| G | 确定性主路径前 1/4 与余下 3/4 的方向关系 | 0 不可测；1 短斜帽接近竖直主体；2 横帽接斜主体；3 弧形顶端；4 其他可测形态 | 补充整体姿态 |",
+        "| Q | 主骨架路径上三处局部切线的转角符号 | 0 不可测；1 近直线；2 偏顺时针；3 偏逆时针；4 双向强转 | 补充弯曲方向 |",
+        "",
+        "G/Q 补充主路径姿态与曲率信息。G/Q 状态 0 表示按当前几何规则保留的不可测状态，并作为离散类别参与 CPT 学习；H=0 表示有效的无孔状态。路径方向由端点坐标确定，测量含义为静态几何方向。",
+        "",
+        "G 将主路径划分为前 1/4 的“帽段”与后 3/4 的“主体”。主路径采用骨架端点间最长的最短路径，端点坐标约定保证测量可复现。G 优先编码顶端弧形，其余形态由帽段水平跨度/外框高度、帽段与水平的角度、主体与竖直的角度共同确定。帽宽切点在训练内从 0.20/0.35 选择，其余角度规则固定。",
+        "",
+        "Q 的适用对象为单连通块、两端点、简单开放且长度至少 8 像素的骨架路径。在弧长 20%、50%、80% 处估计局部切线，15° 以内的转角视为弱转，其余按符号编码。闭环、分支和方向不明确的形状归入状态 0。局部主轴的可靠性要求最大/最小特征值之比至少为 2，使方向估计具有明确的主轴。",
+        "",
+        f"![训练集中的 G/Q 状态分布](research_v2/figures/teacher_feature_distributions.png)",
+        "",
+        f"图 3. 固定切点 0.20 下的训练集形态状态分布。G/Q 各柱数量均合计 {feature_info['n']:,} 张；状态 0 的 G 有 {feature_info['counts']['G'][0]:,} 张（{feature_info['counts']['G'][0] / feature_info['n']:.1%}），Q 有 {feature_info['counts']['Q'][0]:,} 张（{feature_info['counts']['Q'][0] / feature_info['n']:.1%}）。覆盖率衡量几何定义的适用范围，删除重训的消融衡量特征对整体分类的作用。",
+        "",
+        *geometry_details.splitlines(),
+        "",
+        "C 与 E 分别描述连通块与端点，H 与 J 分别描述孔洞和分支。固定边 C→E、H→J 对这些类条件关系进行建模。所有数字共享同一个 DAG，并通过各类别的 CPT 参数体现形状分布差异。",
+        "",
+        "## 实验设计与结果",
+        "",
+        f"开发比较使用 MNIST 训练集的 {development_n:,} 张图像，按类别分层分成 {len(selections)} 个互斥外折，随机种子为 2026。每折用 {fit_sizes[0]:,} 张训练、在 {validation_sizes[0]:,} 张外折样本上预测，再合并各折结果。选切点时，将该折训练部分再分为 {inner_fit_sizes[0]:,} 张内层训练与 {inner_validation_sizes[0]:,} 张内层验证，比较 G 的 0.20/0.35 两个切点；选择标准是 G+Q 的 NB 与 BN 平均准确率，平局选 0.20。选定后用全部外折训练样本重新拟合，该折切点供所有特征组合和分类器共用。",
+        "",
+        f"六折结果用于开发阶段的候选比较，划分单位为图像样本。锁定阶段在全部训练集上选定切点 {final_cut:.2f} 后，评估 {final_cm['n']:,} 张官方测试图像。该测试集也用于早期 V1 评估；V2 的特征与切点选择使用训练集内部划分。本文分别列示开发外折结果与锁定测试结果。",
+        "",
+        f"![六折外折中的特征与模型对比](research_v2/figures/teacher_ablation.png)",
+        "",
+        f"图 4. 四种特征输入的六折合并准确率与宏 F1。蓝色为同特征朴素贝叶斯，红色为固定网络，纵轴下界为 {ablation_info['ylimits'][0]:g}%。完整 BN 的准确率为 {_format_percent(dev_bn['accuracy'])}、宏 F1 为 {_format_percent(dev_bn['macro_f1'])}；同输入 NB 分别为 {_format_percent(dev_nb['accuracy'])}、{_format_percent(dev_nb['macro_f1'])}。",
+        "",
+        f"相同十二特征和相同锁定测试样本上的 BN/NB 准确率差为 {structure_delta:+.2f} 个百分点，衡量固定依赖结构的作用。旧十特征 BN 与十二特征 BN 的准确率分别为 {_format_percent(history['BN-STSk'])} 和 {_format_percent(final_bn['accuracy'])}，差值为 {legacy_delta:+.2f} 个百分点，反映输入组合与模型版本的整体变化。",
+        "",
+        f"![官方测试准确率比较](research_v2/figures/official_accuracy_comparison.png)",
+        "",
+        f"图 5. 五种方法的官方测试准确率：Bernoulli 像素 NB {_format_percent(history['P-B'])}、四档灰度像素 NB {_format_percent(history['P-C'])}、旧十特征 BN {_format_percent(history['BN-STSk'])}、完整十二特征 NB {_format_percent(final_nb['accuracy'])}、最终 BN {_format_percent(final_bn['accuracy'])}。历史四档灰度像素 NB 的准确率仍高于本次锁定模型。",
+        "",
+        f"![锁定十二特征 BN 的官方测试混淆矩阵](research_v2/figures/locked_official_confusion.png)",
+        "",
+        f"图 6. 锁定 V2 在 {final_cm['n']:,} 张官方测试图像上的混淆矩阵。行是真实类别，列是预测类别，格内数字与颜色条均以样本数计。准确率为 {_format_percent(final_cm['accuracy'])}，误分类主要集中于外形相近的数字对。",
+        "",
+        f"![同一六折外折中的方向性错误变化](research_v2/figures/teacher_error_pairs.png)",
+        "",
+        f"图 7. 加入 G、Q 和 G+Q 相对基础十特征 BN 的方向性混淆变化。计数来自相同的 {error_pair_info['n']:,} 个训练集外折样本；负值表示错误减少，正值表示错误增加。",
+        "",
+        "几何特征产生整体收益，也改变局部错误分布。G 单独加入时减少 7→4；G+Q 组合中该混淆回升。Q 减少 3→5，同时增加反向 5→3。2→5 在几何版本中增加。后续特征优化结合完整混淆矩阵和整体指标选择统一配置。",
+        "",
+        "以下三个外折误分类样本的真实数字为 " + "、".join(str(item["truth"]) for item in error_examples) + "，预测为 " + "、".join(str(item["prediction"]) for item in error_examples) + "。样本展示了离散摘要中较难区分的局部轮廓与整体姿态。",
+        "",
+        "![三个 MNIST 外折错误示例](research_v2/figures/teacher_outer_errors.png)",
+        "",
+        "同特征 NB/BN 对照用于评价概率结构，不同特征组合用于评价输入表示。结果分析结合准确率、宏 F1 和方向性混淆，以描述性比较呈现整体表现及类别差异。",
+        "",
+        "## 特征取舍与新模块探索",
+        "",
+        "在固定基础预处理下，逐项删除特征并重训 CPT，再比较背景凹口、局部方向与二阶矩等替换模块。候选保持十二个语义特征和两条固定依赖边，使用训练集六折比较准确率、宏 F1 和完整混淆结构。各特征的状态、消融结果、网络结构及相关研究基准见[特征消融与设计说明](feature_review.md)。该阶段结果用于开发选型，后续评估采用冻结候选。",
+        "",
+        "## Bonus：基于形状的条件门控",
+        "",
+        "门控扩展根据可观察的孔洞状态分配端点与分支信息：H=0 时编码端点 GE，H>0 时编码分支 GJ。关闭状态设为独立编码 0，固定依赖为 H→GE、H→GJ，两个变量各有五个状态。训练与预测采用相同编码，并由平滑 CPT 统一计算十类后验。",
+        "",
+        "该扩展关联[上下文特定独立性](https://arxiv.org/abs/1302.3562)与[门控贝叶斯网络](https://www.ida.liu.se/department/news/2017.en.shtml)研究。本项目采用固定网络中的条件特征编码，作为 Bonus 展示其设计与训练集对照；课程采用方式待与助教确认。文献依据和完整实验见[Bonus 设计说明](feature_review.md)。",
+        "",
     ]
-    selected_cuts = {int(item["fold"]): float(item["chosen"]) for item in dev["payload"]["selections"]}
-    for fold in analysis.EXPECTED_FOLDS:
-        lines.append(f"| {fold} | {selected_cuts[fold]:.2f} | 10,000 |")
-    lines.extend([
-        "",
-        "最终阶段在全部 60,000 张 MNIST 训练图像上完成一次内层切点选择，冻结配置后进行了一次 10,000 张官方测试预测。官方测试标签此前已随冻结 V1 流程使用；本次 V2 结果只作锁定后的验收描述，不用于选模型、改阈值或调特征，也没有重复运行。保存的 y_true/y_pred、NPZ 哈希、索引、配置与 final_lock 均通过现有验证器复算。",
-        "",
-        "## 3. MNIST 训练集外折结果",
-        "",
-        "下表将六个互斥外折的保存预测合并后重算；每行使用同一批 60,000 个标签与索引，百分比为合并指标，而不是挑选最佳外折。所有外折样本均来自 MNIST 训练集。N0/N1 都保留为研究对照；他们的十维输入在 60,000 个训练样本中有 59,992 行完全相同，且本轮指标没有观察到 N1 的增益。",
-        "",
-        *metrics_table,
-        "",
-        f"![固定特征行的外折准确率和宏 F1](research_v2/figures/teacher_ablation.png)\n\n图 2. 五种固定特征输入的 NB/BN 合并外折指标。图用于比较整体结果，不表示某一类别可单独切换分类器。",
-        "",
-        f"![同一训练集外折划分的十个变体混淆矩阵](research_v2/figures/teacher_variant_confusions.png)\n\n图 3. 十个模型变体使用完全相同的 MNIST 训练集外折样本与真实标签（每个变体 {teacher_cm_info['n']:,} 个样本）；行是真实类别，列是预测类别，颜色表示该真实类别内的比例。",
-        "",
-        "下表给出十个变体在每类上的 F1，便于比较类别差异；它不能用于按数字类别切换模型。",
-        "",
-        *f1_table,
-        "",
-        "在同一特征行上比较 BN 与 NB，可把结构差异与特征输入分开。以下配对计数在同一保存样本上统计；“净改正”不是显著性或因果估计。",
-        "",
-        *nb_bn_table,
-        "",
-        "全局 BN 的收益来自改正与回退同时发生：N1+G+Q 上 BN 改正 NB 错误 709 个，同时把 NB 原本正确的 492 个样本改错，净增加 217 个正确预测。N0 的净差为 +268，说明更复杂的特征行并不保证 BN 与 NB 的差距扩大。",
-        "",
-        "## 4. 模块消融与错误结构",
-        "",
-        "以下配对比较固定 BN、固定外折和切点；它们说明输入增量与预测变化的关联，不把相关性解释成模块的因果效果。",
-        "",
-        *module_table,
-        "",
-        "G 与 Q 的状态 0 均是明确编码的不可测状态，模型把它作为一个离散类别学习。它不等于实测角度或零曲率，也不意味着整张图像缺失。基于已保存状态对 N1→N1+G/Q 的配对变化进一步分层如下：",
-        "",
-        *conditional_table,
-        "",
-        f"![训练集外折 G/Q 状态分布](research_v2/figures/teacher_feature_distributions.png)\n\n图 4. 固定切点 0.20 下，MNIST 训练集缓存中的状态分布；G=0 与 Q=0 都计入样本总数。",
-        "",
-        "状态分层还受类别组成影响，不能解读为对某类样本的独立因果效应。特别是 Q 在 Q=0 组的净变化为负，在 Q>0 组净变化为正；因此，Q 的总体外折收益不能全部归因为成功测得曲率，其不可测状态本身也进入了类别条件分布。我们没有声称 Q=0 组具有正向净贡献。H=0 则不同：它是有效的“无孔”代理状态，不是不可测码，也不是人工标注的开口/闭合真值。",
-        "",
-        "固定 G/Q 输入后，几个重点真实类别错误对的 BN 数量如下。行表示真实类别、列表示预测类别；同一对中的两项按表头次序排列。",
-        "",
-        *directional_table,
-        "",
-        "G 单独把 7→4 从 475 降到 415，但加入 Q 的完整输入为 511；因此它不能被叙述成完整模型普遍解决 7/4。Q 将 3→5 从 201 降到 166，却把反向 5→3 从 680 增至 822；GQ 将两向分别带到 204 和 746，仍有明显反向代价。2→5 在 N0/N1 为 408，加入几何特征的三行分别为 494、623、587，整体上没有改善。1↔7 的 GQ 合计错误 103，低于基线 115，但 G 单独合计 119；帽方向或许能为 1/7 提供辅助线索只是设计假设，现有混淆数不能证明该机制。",
-        "",
-        "对真实数字 0，H=0 是合法的无孔代理状态：在 5,923 个外折真 0 中有 439 个 H=0。真 0 的 H=0 子组召回率在 N0、N1+G、N1+Q、N1+G+Q 分别约为 49.9%、29.2%、61.7%、36.9%；这只是按特征代理值分组后的已保存结果，不代表人工开口标注。Q 行对该子组表现较好，但整体指标和其他类别同时变化，不据此为数字 0 另设规则。",
-        "",
-        f"![锁定后的最终混淆矩阵](research_v2/figures/locked_official_confusion.png)\n\n图 5. 已保存的一次性官方测试 GQ BN 预测。矩阵来自 NPZ 标签与预测重算，不读取官方测试图像，不进行第二次推断。",
-        "",
-        "训练集外折错误示例的标签对为：" + "，".join(str(item["truth"]) + "→" + str(item["prediction"]) for item in error_examples) + "。",
-        "",
-        f"![训练集外折错误示例](research_v2/figures/teacher_outer_errors.png)\n\n图 6. MNIST 外折验证错误的训练集原图与 N1 规范化视图；仅示例说明，不能据此作因果解释。",
-        "",
-        "## 5. 课程基线与锁定结果",
-        "",
-        "下列六个课程基线来自此前固定的 V1 实验，保留为历史结果，不与本研究六折 OOF 当作同一数据协议进行配对检验。特别是官方测试曾被 V1 使用，故这些数值不是历史上未见的盲测。",
-        "",
-        "| 历史配置 | 验证集准确率 | 官方测试准确率 |",
-        "|---|---:|---:|",
-        "| Bernoulli 像素 NB（P-B） | 82.94% | 84.33% |",
-        "| 四档灰度像素 NB（P-C） | 83.14% | 84.64% |",
-        "| 六个空间特征 NB（F-S） | 72.93% | 74.20% |",
-        "| 加 H、C 的 NB（F-ST） | 79.76% | 80.29% |",
-        "| 十特征 NB（F-STSk） | 81.25% | 81.93% |",
-        "| 十特征两边 BN（BN-STSk） | 81.58% | 82.32% |",
-        "",
-        "此次锁定结果只用于描述课程默认全局 GQ BN 的最终验收指标：",
-        "",
-        "| 保存的锁定模型 | 准确率 | 十类宏 F1 | 样本数 |",
-        "|---|---:|---:|---:|",
-        f"| N1+G+Q 全局 BN | {_format_percent(final_bn['accuracy'])} | {_format_percent(final_bn['macro_f1'])} | {final_cm['n']:,} |",
-        f"| N0 同特征集成的研究参照 BN | {_format_percent(final_n0_bn['accuracy'])} | {_format_percent(final_n0_bn['macro_f1'])} | {final_cm['n']:,} |",
-        f"| N1 规范化研究参照 BN | {_format_percent(final_n1_bn['accuracy'])} | {_format_percent(final_n1_bn['macro_f1'])} | {final_cm['n']:,} |",
-        "",
-        "锁定后课程默认 GQ BN 的逐类指标如下；十个类别均有测试样本。",
-        "",
-        *final_class_table,
-        "",
-        f"N1 相对 N0 的锁定准确率变化为 {100*(final_n1_bn['accuracy']-final_n0_bn['accuracy']):+.2f} 个百分点；这是描述性差值，不能作为 N1 的受控因果效果。像素 P-C 的既有准确率仍高于本次 GQ BN，最终分类入口的采用理由是课程指定的小型概率网络与全局特征建模，而不是声称得到最高项目准确率。",
-        "",
-    ])
+
+    from assignment2.research_v3.gating_visualization import report_section as gating_report_section
+    lines.extend(gating_report_section(root))
+    from assignment2.research_v3.core_gating_report import report_section as core_gating_report_section
+    lines.extend(core_gating_report_section(root))
+    if repair_details:
+        lines.extend(["## 额外实验：保留孔洞的端点连接", "", repair_details, ""])
 
     if diagnostics is not None:
         manual = diagnostics["manual"]
-        b0_count = int(manual["b0"]["count"])
+        sample_count = int(manual["b0"]["count"])
         teacher_only = manual["protocols"]["teacher-only"]["B0_score"]["metrics"]
-        teacher_history = manual["protocols"]["teacher+history"]["B0_score"]["metrics"]
-        legacy_b0 = teacher_only["legacy_BN"]
-        gq_b0 = teacher_only["N1+G+Q__BN"]
-        manual_rows = [
-            "| 协议/模型 | 正确数 / 样本数 | 准确率 / 十类宏 F1 |",
-            "|---|---:|---:|",
-        ]
-        for protocol_name, summary in (("teacher-only", teacher_only), ("teacher+history", teacher_history)):
-            for key in ("legacy_BN", "N1+G+Q__BN"):
-                item = summary[key]
-                correct = sum(int(item["confusion_matrix"][i][i]) for i in range(10))
-                manual_rows.append(
-                    f"| {protocol_name} / {key} | {correct} / {item['n']} | "
-                    f"{_format_percent(item['accuracy'])} / {_format_percent(item['macro_f1'])} |"
-                )
-        focus_rows = ["| 类别 | 样本数 | 旧 BN F1 | GQ BN F1 |", "|---:|---:|---:|---:|"]
-        for label in (0, 1, 3, 5, 7):
-            old = legacy_b0["per_class"][label]
-            new = gq_b0["per_class"][label]
-            focus_rows.append(
-                f"| {label} | {old['support']} | {_format_percent(old['f1'], digits=1)} | {_format_percent(new['f1'], digits=1)} |"
-            )
-        manual_output = manual["unassigned"].get("count", 0)
-        class3_predictions = int(sum(row[3] for row in gq_b0["confusion_matrix"]))
-        state_data = teacher_only["N1+G+Q__BN"].get("feature_states", {})
-        g_zero = state_data.get("G", {}).get("unmeasurable_state_0", "未在摘要中记录")
-        q_zero = state_data.get("Q", {}).get("unmeasurable_state_0", "未在摘要中记录")
+        old_manual = teacher_only["legacy_BN"]
+        full_manual = teacher_only["N1+G+Q__BN"]
+        old_correct = int(sum(int(old_manual["confusion_matrix"][i][i]) for i in range(10)))
+        full_correct = int(sum(int(full_manual["confusion_matrix"][i][i]) for i in range(10)))
         lines.extend([
-            "## 6. 人工数据边界与本机运行成本",
+            "## 人工输入诊断",
             "",
-            f"保存的人工诊断快照包含 B0 历史训练池 {b0_count} 个已标注样本，角色 sidecar 校验为 `{manual['b0'].get('sidecar_valid')}`；当时未发现可用于前向探索的 unassigned 样本数为 {manual_output}。这些数据已在本机按角色规则筛选，报告只保留聚合结果，不含图片、逐行标签、样本哈希或样本级预测。",
+            f"一份历史人工标注池共有 {sample_count} 张图像。只用 MNIST 训练的旧十特征 BN 在这批样本上答对 {old_correct}/{sample_count}（{_format_percent(old_manual['accuracy'])}），十二特征 BN 答对 {full_correct}/{sample_count}（{_format_percent(full_manual['accuracy'])}）。",
             "",
-            "| 诊断模型 | B0 的 G/Q 状态 0 数量 |",
-            "|---|---:|",
-            f"| G | {g_zero} / {b0_count} |",
-            f"| Q | {q_zero} / {b0_count} |",
-            "",
-            *manual_rows,
-            "",
-            "`teacher-only`（仅使用 MNIST 训练集）没有用 B0 拟合；`teacher+history`（MNIST 训练集加角色许可的 B0）只将许可样本加入训练，而本表仍在同一 55 张图上打分，因此后者是训练重代入结果。两协议的 B0 汇总恰好相同，只能说明这一次保存的聚合相同，不能推出历史样本无效或对未来用户无益。旧 BN 在该池为 40/55（72.73%），GQ BN 为 35/55（63.64%）；这个小样本、已见训练域的结果不支持按 B0 调权或替换主模型。",
-            "",
-            *focus_rows,
-            "",
-            f"在该快照中，两个 BN 的 1↔7 混淆均为 0；真 3 只有 1 例，GQ BN 预测数字 3 共 {class3_predictions} 次。小样本没有复现可作一般结论的 1/7 交换模式。此诊断快照没有 B1–B4 的真实预测/评分证据，未来用户泛化仍待真实批次验证；B4 维持锁定最终角色。",
-            "",
-            "下面的本机时间来自实际 UI 计算路径的保存诊断，不是 MNIST 精度证据，也没有课程延迟阈值。冷启动的 60,000 样本 teacher-only bundle 包括 train IDX 读取、三个旧模型拟合、V2 数值模型恢复与哈希/缓存核验；teacher+history 为一次包含角色安全 B0 解码与 55 条历史样本拟合的测量。",
-            "",
-            "| 本机计时阶段 | 样本与轮数 | p50 | p95 | 口径 |",
-            "|---|---:|---:|---:|---|",
-            f"| teacher-only 全 bundle 初始化 | 60,000，冷启动 3 轮 | {diagnostics['runtime']['cold_load_and_fit']['total']['p50_ms']/1000:.3f} s | {diagnostics['runtime']['cold_load_and_fit']['total']['p95_ms']/1000:.3f} s | 读训练集、拟合旧模型、恢复 V2 数值模型；不含 Tk 窗口创建 |",
-            f"| teacher+history 初始化 | 60,000 + B0 {diagnostics['runtime']['history_fit']['B0_fit_count']}，1 轮 | {diagnostics['runtime']['history_fit']['total']['p50_ms']/1000:.3f} s | {diagnostics['runtime']['history_fit']['total']['p95_ms']/1000:.3f} s | 包含安全读取 B0 与历史拟合；单轮，不作稳定分位数解释 |",
-            f"| 完整 13 模型直接评分 | 80 个 MNIST 训练样本 × {diagnostics['runtime']['warm_inference']['repeats']}，每类 8 个 | {diagnostics['runtime']['warm_inference']['single_sample_stages']['all13_score_path']['p50_ms']:.2f} ms | {diagnostics['runtime']['warm_inference']['single_sample_stages']['all13_score_path']['p95_ms']:.2f} ms | warm；不含模型加载、拟合、画布、Tk 绘制 |",
-            f"| 隐藏 Tk 完整识别/更新 | 80 个 MNIST 训练样本，1 次/样本 | {diagnostics['runtime']['hidden_tk_recognize']['single_sample_total']['p50_ms']:.2f} ms | {diagnostics['runtime']['hidden_tk_recognize']['single_sample_total']['p95_ms']:.2f} ms | 280×280 画布到共享 28×28 输入，旧 3 个 + V2 10 个预测、后验/因子与控件更新；窗口未显示 |",
-            "",
-            "计时来自仅使用官方训练集图像的本机隐藏窗口或直接调用；不读取官方测试图像或人工图片作速度样本。诊断 JSON 所记录的 UI 源哈希用于限定其适用代码快照；这些数字不是当前运行设备或未来批次延迟保证。",
+            "该历史反馈池用于检查模型对人工输入形态的响应。部分样本也参与过其他诊断流程的训练，故本文将这些结果列为探索性诊断；用户输入上的泛化评价采用后续独立批次。",
             "",
         ])
     else:
         lines.extend([
-            "## 6. 人工评估与成本数据",
+            "## 人工输入诊断",
             "",
-            "本报告生成时未提供已保存的 aggregate diagnostics JSON，因此不会从人工图像、标签 CSV 或运行时临时推断人工指标/速度。B0/B1–B4 人工结论与本机计时需由显式保存的角色安全汇总补入。",
+            "历史人工反馈池用于探索性诊断；用户输入上的泛化评价采用独立批次。",
             "",
         ])
 
     lines.extend([
-        "## 7. 局限、复现与结论",
+        "## 局限与结论",
         "",
-        "主要限制有三点。第一，六折内部按类别分层但没有可靠 writer ID，且 G 切点在内层数据选择，所以外折摘要仍带选择过程；两模型与五行的差值均为描述性配对计数。第二，12 个离散状态压缩了灰度、细节和运笔先后，G/Q 在大量样本上不可测，形状分箱不等同于人工笔画语义。第三，B0 只有已保存的小型历史池分数，teacher+history 是重代入；没有 B1–B4 真实前向用户分数来支持跨用户结论。",
+        "V2 通过十二个离散状态形成小型、可解释的概率模型。G/Q 的覆盖范围由主路径和拓扑约束决定，状态 0 的类条件分布也参与分类。开发外折显示几何状态对整体识别有补充作用；锁定测试中，四档灰度像素 NB 表现更高。",
         "",
-        "本项目最终课程默认分类器是固定全局 12 状态 BN，NB 与像素方法作为同输入或历史对照保留。结果支持在 MNIST 训练集外折上继续研究几何状态的整体互补性，同时也显示各类错误可能向相反方向变化；不得把 G/Q 当作可靠的类别专用开关。已有结果没有证明摘要特征普遍优于像素 Categorical NB，也没有证明某条边或某个几何码具有因果作用。",
+        "后续特征优化以背景凹口、局部方向和整体斜向分布补充轮廓信息，在相同训练外折上取得更高的全局准确率。核心方案采用固定语义特征与统一 DAG；Bonus 研究条件门控。候选筛选使用开发外折，因此后续独立评估是检验泛化表现的下一阶段。",
         "",
-        "从仓库根目录运行 `python -B -m assignment2.main` 会执行当前集成的 train-only 固定验证入口。那条运行路径不重现本报告的六折 OOF 汇总，也不访问 official-test 图像；本报告中的外折与一次锁定 final 结果来自显式指定并验证过的保存产物。",
+        "## 参考资料",
         "",
-        "可复现报告与图表的生成命令会校验已保存的 MNIST 训练集六折、一次锁定 final、source map、prediction NPZ 和诊断 JSON；它只重算指标并生成图表，不拟合、不调用 official-test 图像加载器，也不再预测。所有 run/cache/诊断文件位于 ignored 本机 runs 目录，不随本报告发布。",
+        "1. LeCun、Cortes 与 Burges：[MNIST 数据库说明](https://yann.lecun.org/exdb/mnist/)。",
+        "2. Liu 等：[手写数字识别技术的基准比较](https://doi.org/10.1016/S0031-3203(03)00085-2)。",
+        "3. Behnke、Pfister 与 Rojas：[骨架与结构图手写数字识别](https://www.inf.fu-berlin.de/inst/ag-ki/rojas_home/documents/1997/Recognition_of_Handwritten_Digits.pdf)。",
+        "4. Tashman：[预测评估设计综述](https://doi.org/10.1016/S0169-2070(00)00065-0)。",
         "",
-        "```powershell",
-        report_command,
-        "```",
-        "",
-        "结果来源摘要：",
-        "",
-        f"- 教师外折结果 SHA-256：`{dev['results_sha256']}`；配置 SHA-256：`{dev['config']['config_sha256']}`。",
-        f"- 最终结果 SHA-256：`{final['results_sha256']}`；final_lock SHA-256：`{lock_hash}`。最终预测 NPZ 仅从已保存文件读取。",
-        f"- 教师特征缓存 SHA-256：`{dev_cache_hash}`；分布图由该缓存聚合。",
-        f"- 同一训练集外折的十变体混淆图 SHA-256：`{teacher_cm_hash}`；{teacher_cm_info['variants']} 个变体使用相同保存标签与索引。",
-        f"- 诊断 JSON SHA-256：`{diagnostic_hash or '未提供'}`。只读已保存的类别/协议/计时聚合。",
-        f"- 锁定研究包的九文件 source map 已由 analysis 验证。`research_v2/models.py` SHA-256：`{dag_info['model_source_sha256']}`；固定 DAG 元数据 SHA-256：`{dag_info['metadata_sha256']}`。",
-        "",
-        *source_lines.splitlines(),
-        "",
-        "## 方法背景",
-        "",
-        "以下文献用于 MNIST 数据、形状特征及评估方法背景，不是对本实现效果的证据：",
-        "",
-        "1. 课程作业说明：[Assignment 2](../assignment_2.md)。",
-        "2. LeCun、Cortes 与 Burges：[MNIST 数据库说明](https://yann.lecun.org/exdb/mnist/)。",
-        "3. Liu 等：[手写数字识别方法综述](https://doi.org/10.1016/S0031-3203(03)00085-2)。",
-        "4. Behnke、Pfister 与 Rojas：[骨架与结构图手写数字识别](https://www.inf.fu-berlin.de/inst/ag-ki/rojas_home/documents/1997/Recognition_of_Handwritten_Digits.pdf)。",
-        "5. Tashman：[预测评估设计综述](https://doi.org/10.1016/S0169-2070(00)00065-0)。",
-        "",
-        "本研究中 DAG、CPT、特征提取、平滑、数值预测与评估均由项目代码实现；文献引用不代表方法新颖性或预期精度提升。",
+        "参考资料支持数据来源、特征设计与评估方法；本项目结果来自保存预测的复算。",
         "",
     ])
-    report = "\n".join(lines)
+
     report = _normalize_local_markdown_links(
-        report, repository_root=root, report_path=destination
+        "\n".join(lines), repository_root=root, report_path=destination,
     )
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(report, encoding="utf-8")
     return report
-
 
 def render_post_evaluation(
     repository_root: str | Path,
@@ -1274,248 +1435,17 @@ def render_post_evaluation(
     source_root: str | Path | None = None,
     require_full_splits: bool = True,
 ) -> str:
-    """Verify saved teacher/final artifacts and render corrected aggregate sections."""
-    root = Path(repository_root).resolve()
-    destination = Path(output_path).resolve()
-    try:
-        destination.relative_to(root)
-    except ValueError as exc:
-        raise ValueError("report output must stay inside repository_root") from exc
-    package_dir = Path(source_root).resolve() if source_root is not None else root / "assignment2/research_v2"
-    dev_results_path = _resolve_path(root, development_run, "teacher_development")
-    dev = analysis.load_run(
-        dev_results_path,
-        stage="teacher_development",
-        source_root=package_dir,
+    """Compatibility entry that writes the same single course report."""
+    if final_run is None:
+        raise ValueError("the reader-focused course report requires a locked final aggregate")
+    return render_course_report(
+        repository_root,
+        development_run=development_run,
+        final_run=final_run,
+        output_path=output_path,
+        source_root=source_root,
         require_full_splits=require_full_splits,
     )
-    final_results_path = None
-    final = None
-    if final_run is not None:
-        final_results_path = _resolve_path(root, final_run, "official_final")
-        final = analysis.load_run(
-            final_results_path,
-            stage="official_final",
-            source_root=package_dir,
-            require_full_splits=require_full_splits,
-        )
-
-    report = analysis.render_report(
-        root,
-        source_root=package_dir,
-        require_full_splits=require_full_splits,
-        development_run=dev_results_path,
-        final_run=final_results_path,
-    )
-    dev_extraction_path = dev["run_dir"] / "extraction.json"
-    extraction_n = 60_000 if require_full_splits else None
-    dev_extraction = _read_extraction(dev_extraction_path, expected_n=extraction_n)
-    dev_availability = _availability_table(
-        dev_extraction,
-        source_path=dev_extraction_path,
-        repository_root=root,
-    )
-    report = _replace_section(
-        report,
-        "### G/Q feature availability",
-        "### Per-fold results and prediction/CM source artifacts",
-        "### G/Q feature availability\n\n" + dev_availability,
-    )
-    agreement_section = feature_agreement_section(
-        dev["run_dir"], repository_root=root, require_full_splits=require_full_splits
-    )
-    agreement_block = "### N0/N1 same-sample feature agreement\n\n" + agreement_section
-    report = _insert_after(
-        report,
-        "### G/Q feature availability\n\n" + dev_availability,
-        agreement_block,
-    )
-
-    figure_path = root / "assignment2/research_v2/figures/teacher_outer_errors.png"
-    error_examples = build_teacher_error_figure(dev, run_dir=dev["run_dir"], output_path=figure_path)
-    figure_relative = figure_path.relative_to(root / "assignment2").as_posix()
-    figure_section = (
-        "### Saved outer-fold error examples\n\n"
-        f"![Three saved teacher validation errors]({figure_relative})\n\n"
-        "The examples are the earliest fold-0 N1+G+Q SmallBN errors by saved training index, "
-        "with actual 1→7 and 3→5 examples preferred when present. Raw images were recovered "
-        "from the official train IDX files at the saved validation indices; N1 views use the "
-        "frozen deterministic normalizer. G/Q codes are the saved feature states, with 0 meaning "
-        "unmeasurable. These examples illustrate outer-validation errors and do not establish causes. "
-        "教师外折错误示例的标签对为：" + "，".join(str(item["truth"]) + "→" + str(item["prediction"]) for item in error_examples) + "。"
-    )
-    report = _insert_after(report, agreement_block, figure_section)
-
-    figures_dir = root / "assignment2/research_v2/figures"
-    dag_path = figures_dir / "v2_dag.png"
-    dag_info = build_fixed_bn_dag_figure(output_path=dag_path, source_root=package_dir)
-    feature_distribution_path = figures_dir / "teacher_feature_distributions.png"
-    feature_distribution_info = build_teacher_feature_distribution_figure(
-        dev,
-        output_path=feature_distribution_path,
-        require_full_splits=require_full_splits,
-    )
-    cm_path = None
-    cm_info = None
-    if final is not None:
-        cm_path = figures_dir / "locked_official_confusion.png"
-        cm_info = build_locked_confusion_figure(final, output_path=cm_path)
-
-    if final is not None and final_results_path is not None:
-        final_extraction_path = final["run_dir"] / "official_test" / "extraction.json"
-        final_extraction = _read_extraction(
-            final_extraction_path,
-            expected_n=10_000 if require_full_splits else None,
-        )
-        final_availability = _availability_table(
-            final_extraction,
-            source_path=final_extraction_path,
-            repository_root=root,
-        )
-        report = _insert_before(
-            report,
-            "### Final results and NPZ source artifacts",
-            "### Official-final G/Q feature availability\n\n" + final_availability,
-        )
-
-    reporter_path = Path(__file__).resolve()
-    reporter_hash = _sha256_file(reporter_path)
-    analysis_hash = analysis.sha256_file(package_dir / "analysis.py")
-    provenance_lines = [
-        "## Post-evaluation verification and report provenance",
-        "",
-        "The saved prediction artifacts, hashes, recomputed metrics, split indices, and source maps were validated by the frozen analysis loader. "
-        "This post-evaluation renderer reads saved JSON/NPZ/extraction metadata; it does not fit models or call the official-test loader. "
-        "The error illustration reads only official train IDX images at saved outer-validation indices.",
-        "",
-        f"- Frozen `analysis.py` SHA256: `{analysis_hash}`; the nine-module package source map in each run matches its locked value.",
-        f"- Post-evaluation reporter SHA256 (separate report stage): `{reporter_hash}`.",
-        f"- Teacher `results.json` SHA256: `{dev['results_sha256']}`; config SHA256: `{dev['config']['config_sha256']}`.",
-        f"- Teacher extraction SHA256: `{_sha256_file(dev_extraction_path)}`.",
-    ]
-    if final is not None and final_results_path is not None:
-        final_payload = final["payload"]
-        final_extraction_path = final["run_dir"] / "official_test" / "extraction.json"
-        provenance_lines.extend(
-            [
-                f"- Locked-final `results.json` SHA256: `{final['results_sha256']}`; config SHA256: `{final['config']['config_sha256']}`.",
-                f"- `final_lock.json` SHA256: `{final_payload['lock_sha256']}`; final extraction SHA256: `{_sha256_file(final_extraction_path)}`.",
-                "- The official-test set is reported as a locked acceptance evaluation. Frozen V1 had already used this set, so it is not historically unseen and was not used for feature or cut selection.",
-            ]
-        )
-    provenance_lines.extend(
-        [
-            "- The paired six-fold summaries are development results, not nested or untouched final estimates. Paired differences are descriptive; no significance or causal claim follows.",
-            "- The N0/N1 cache comparison shows their actual same-sample feature agreement; it is not a controlled explanation for their observed metric differences.",
-            "- Manual B0 is the fixed snapshot of 55 training examples and has no held-out score. B1–B4 scoring remains pending real collection; B4 stays locked-final. No synthetic fixture is counted as manual data.",
-            "- On locked-final BN accuracy, N1 − N0 = −0.03 percentage points (82.29% vs 82.32%). This is no observed gain for N1 and is descriptive, not evidence of a controlled effect.",
-            "- No claim is made that V2 is the best project recognizer: frozen V1 pixel baselines P-B and P-C have previously reported 84.33% and 84.64% accuracy, above the V2 full BN result. Those historical results were not rerun here.",
-            "- Q=0 is the defined unmeasurable state. A measurable Q value and any performance association do not establish that the classifier has learned curvature causally.",
-        ]
-    )
-    report_parent = destination.parent
-    local_artifact_notice = (
-        "Run JSON, NPZ, split, cache, and extraction links in this report refer to ignored local reproduction artifacts. "
-        "They were checked in this workspace and are not guaranteed to resolve on GitHub. The PNGs in "
-        "`research_v2/figures/` are separate aggregate figures intended for the public whitelist."
-    )
-    dag_link = dag_path.relative_to(root).as_posix()
-    feature_distribution_link = feature_distribution_path.relative_to(root).as_posix()
-    models_source_link = (package_dir / "models.py").resolve().relative_to(root).as_posix()
-    feature_cache_link = feature_distribution_info["cache_path"].resolve().relative_to(root).as_posix()
-    public_figures_lines = [
-        "### Public aggregate figures",
-        "",
-        local_artifact_notice,
-        "",
-        "#### Fixed SmallBN structure",
-        "",
-        f"![Fixed V2 base SmallBN DAG]({dag_link})",
-        "",
-        f"Computed from declarative `SmallBN().metadata` without fitting: {dag_info['nodes']} nodes, {dag_info['edges']} edges, "
-        f"{dag_info['cells']} CPT probability cells, {dag_info['free_parameters']} free parameters; G→Q is disabled. "
-        f"`models.py` SHA256 `{dag_info['model_source_sha256']}`, metadata SHA256 `{dag_info['metadata_sha256']}`, "
-        f"figure SHA256 `{_sha256_file(dag_path)}`. Source: [`models.py`]({models_source_link}).",
-        "",
-        "#### Locked-final confusion matrix",
-        "",
-    ]
-    if cm_info is not None and cm_path is not None:
-        cm_link = cm_path.relative_to(root).as_posix()
-        saved_final_npz_link = cm_info["artifact"].resolve().relative_to(root).as_posix()
-        public_figures_lines.extend(
-            [
-                f"![Locked official-final GQ-BN confusion matrix]({cm_link})",
-                "",
-                f"True labels are rows and predicted labels are columns. This is the saved once-final N1+G+Q SmallBN prediction artifact "
-                f"({cm_info['n']:,} cases; accuracy {cm_info['accuracy']:.4%}), already validated by the frozen analysis loader; "
-                f"no official images were opened and evaluation was not rerun. Source NPZ SHA256 `{cm_info['artifact_sha256']}`, "
-                f"figure SHA256 `{_sha256_file(cm_path)}`: [`N1+G+Q__BN.npz`]({saved_final_npz_link}).",
-                "",
-            ]
-        )
-    else:
-        public_figures_lines.extend(["Final confusion figure is pending a verified saved official-final run.", ""])
-    public_figures_lines.extend(
-        [
-            "#### Teacher G/Q feature states",
-            "",
-            f"![Teacher G and Q feature-state distributions]({feature_distribution_link})",
-            "",
-            f"Marginal state counts use only the saved teacher feature cache at fixed cut {feature_distribution_info['cut']} "
-            f"({feature_distribution_info['n']:,} samples). State 0 means unmeasurable. G counts `{feature_distribution_info['counts']['G']}`; "
-            f"Q counts `{feature_distribution_info['counts']['Q']}`. Cache SHA256 `{feature_distribution_info['cache_sha256']}`, "
-            f"extraction SHA256 `{feature_distribution_info['extraction_sha256']}`, figure SHA256 `{_sha256_file(feature_distribution_path)}`: "
-            f"[`features.npz`]({feature_cache_link}). These are teacher-data aggregates, not manual-data results.",
-            "",
-        ]
-    )
-    provenance_lines.extend(["", "\n".join(public_figures_lines)])
-    python_path = Path(sys.executable).resolve()
-    reproduction_script = "\n".join(
-        [
-            "from pathlib import Path",
-            "import sys",
-            f"repository = Path({str(root)!r})",
-            "sys.path.insert(0, str(repository))",
-            "from assignment2.research_v2.reporting.report import render_post_evaluation",
-            f"teacher_run = Path({str(dev['run_dir'])!r})",
-            *([f"final_run = Path({str(final['run_dir'])!r})"] if final is not None else ["final_run = None"]),
-            "render_post_evaluation(",
-            "    repository,",
-            "    development_run=teacher_run,",
-            "    final_run=final_run,",
-            f"    output_path=Path({str(destination)!r}),",
-            f"    source_root=Path({str(package_dir)!r}),",
-            ")",
-        ]
-    )
-    reproduction_block = "\n".join(
-        [
-            "### Regenerate this report",
-            "",
-            "This command reads saved run JSON/NPZ, extraction metadata, the teacher feature cache, and frozen model metadata to regenerate this report and all four aggregate figures. It does not fit models or rerun evaluation.",
-            "",
-            "```powershell",
-            "Set-Location -LiteralPath $env:TEMP",
-            "@'",
-            reproduction_script,
-            "'@ | & " + repr(str(python_path)) + " -B -",
-            "```",
-        ]
-    )
-    provenance_lines.extend(["", reproduction_block])
-    report = _insert_after(report, "# Assignment 2 — V2 research report", "\n" + "\n".join(provenance_lines))
-
-    report = _normalize_local_markdown_links(
-        report,
-        repository_root=root,
-        report_path=destination,
-    )
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(report, encoding="utf-8")
-    return report
-
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -1525,14 +1455,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--final-run", type=Path, required=True)
     parser.add_argument("--diagnostics-json", type=Path,
                         help="saved aggregate-only UI/manual diagnostics JSON")
+    parser.add_argument("--geometry-diagnostics-json", type=Path,
+                        help="saved aggregate G/Q availability reasons from train geometry records")
+    parser.add_argument("--repair-summary-json", type=Path,
+                        help="completed train-only endpoint-repair ablation summary")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.output.resolve() == (args.root.resolve() / "assignment2/report.md").resolve():
+        parser.error("the canonical report is generated by assignment2.research_v3.report")
     render_course_report(
         args.root,
         development_run=args.development_run,
         final_run=args.final_run,
         output_path=args.output,
         diagnostics_json=args.diagnostics_json,
+        geometry_diagnostics_json=args.geometry_diagnostics_json,
+        repair_summary_json=args.repair_summary_json,
         source_root=args.source_root,
     )
     return 0

@@ -6,6 +6,12 @@
 __pycache__/
 *.py[cod]
 *.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
 
 # Virtual environments
 .venv/
@@ -24,6 +30,13 @@ env/
 *.temp
 *.log
 ~$*
+.report-test-tmp/
+*.bak
+
+# Local environment settings
+.env
+.env.*
+!.env.example
 
 # System
 Thumbs.db
@@ -34,10 +47,7 @@ desktop.ini
 _local_benchmark/
 
 # Assignment 2 local data and generated outputs
-assignment2-data/mnist/train-images-idx3-ubyte.gz
-assignment2-data/mnist/train-labels-idx1-ubyte.gz
-assignment2-data/mnist/t10k-images-idx3-ubyte.gz
-assignment2-data/mnist/t10k-labels-idx1-ubyte.gz
+assignment2-data/
 cache/
 assignment2/runs/
 tmp/
@@ -45,9 +55,12 @@ temp/
 assignment2-data/__MACOSX/
 ._*
 
-# Keep large generated arrays out of the compact result archive
-assignment2/results/*.npz
-assignment2/results/*.npy
+# Local checks and intermediate result archives
+assignment2/tests/
+assignment2/results/
+assignment2/research_v2/figures/
+assignment2/research_v3/figures/
+assignment2/figures/*.json
 
 # Local manually labeled UI samples
 assignment2/manual/

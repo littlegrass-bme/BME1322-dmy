@@ -1,7 +1,8 @@
-# BME1322 Artificial Intelligence
+# BME1322 人工智能课程作业
 
-Course repository for BME1322 Artificial Intelligence.
+- [作业 0](assignment0/)
+- [作业 1](assignment1/)
+- [作业 2：手写数字识别](assignment2/README.md)
+- [作业 2 原始要求](assignment_2.md)
 
-## Assignments
-
-- [Assignment 0](./assignment0/)
+作业 2 提供贝叶斯分类器、中文手写界面和统一实验报告。运行源码、小型模型、报告与最终图表随仓库同步；MNIST 原始数据、个人手写样本、单元测试、运行缓存和中间结果保存在本地。
