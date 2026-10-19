@@ -174,7 +174,7 @@ MNIST 标准书写与鼠标书写在笔画比例、连续性和连接方式上�
 
 MNIST 数据使用课程 manifest 指定的[数据镜像](https://storage.googleapis.com/cvdf-datasets/mnist/)。
 
-误分类示例来自 MNIST 官方测试集。方法实现见 [research_v3/model.py](research_v3/model.py)、[final_model.py](final_model.py)、[naive_bayes.py](naive_bayes.py) 和 [research_v2/preprocessing.py](research_v2/preprocessing.py)。
+误分类示例来自 MNIST 官方测试集。方法实现见 [research_v3/model.py](research_v3/model.py)、[models/fixed12_bn.py](models/fixed12_bn.py)、[naive_bayes.py](naive_bayes.py) 和 [research_v2/preprocessing.py](research_v2/preprocessing.py)。
 
 ## Bonus：补充探索
 

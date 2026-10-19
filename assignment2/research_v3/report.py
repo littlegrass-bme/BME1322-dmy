@@ -341,7 +341,7 @@ def _plot_test_error_examples(test_data_dir: Path, truth: np.ndarray, pred: np.n
                               destination: Path):
     """Explicitly load test images only for the report's three error examples."""
     from matplotlib import pyplot as plt
-    from assignment2.data_pipeline import load_official_test
+    from assignment2.data.mnist import load_official_test
 
     test = load_official_test(test_data_dir)
     images = np.asarray(test.X_test)
@@ -575,7 +575,7 @@ def _render_markdown(root: Path, initial: dict, refined: dict, controls: dict,
         "",
         "MNIST 数据使用课程 manifest 指定的[数据镜像](https://storage.googleapis.com/cvdf-datasets/mnist/)。",
         "",
-        "误分类示例来自 MNIST 官方测试集。方法实现见 [research_v3/model.py](research_v3/model.py)、[final_model.py](final_model.py)、[naive_bayes.py](naive_bayes.py) 和 [research_v2/preprocessing.py](research_v2/preprocessing.py)。",
+        "误分类示例来自 MNIST 官方测试集。方法实现见 [research_v3/model.py](research_v3/model.py)、[models/fixed12_bn.py](models/fixed12_bn.py)、[naive_bayes.py](naive_bayes.py) 和 [research_v2/preprocessing.py](research_v2/preprocessing.py)。",
         "",
         "## Bonus：补充探索",
         "",

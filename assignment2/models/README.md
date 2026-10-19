@@ -1,4 +1,8 @@
-# Bundled UI model
+# 模型实现与参数
+
+`fixed12_bn.py` 实现课程入口使用的无门控十二特征网络，由根目录的 `bayes_net.py` 调用。
+
+## 界面模型
 
 `latest12-gated-v1/` is the fixed 12-feature CPT model loaded by the drawing UI. The compressed model archive is about 17 KB; `manifest.json` records its SHA-256, feature schema, source hashes, training-cache hashes, and the declared gate rules. The weights are copied unchanged from the local `assignment2/runs/ui/latest12-gated-v1/` archive.
 

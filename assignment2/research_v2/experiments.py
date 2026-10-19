@@ -19,7 +19,8 @@ import secrets
 import time
 from datetime import datetime, timezone
 import numpy as np
-from assignment2 import bayes_net, data_pipeline
+from assignment2 import bayes_net
+from assignment2.data import mnist as data_pipeline
 from assignment2.research_v2 import dataset_roles
 from assignment2.research_v2.models import CategoricalNB,SmallBN
 from assignment2.research_v2.evaluation import metrics,grouped_permutation
@@ -50,7 +51,7 @@ def source_hashes():
             for p in sorted(Path(__file__).parent.glob('*.py'))}
 
 def frozen_source_hashes():
-    paths=(ROOT/'assignment2/bayes_net.py',ROOT/'assignment2/data_pipeline.py')
+    paths=(ROOT/'assignment2/bayes_net.py',ROOT/'assignment2/data/mnist.py')
     return {p.relative_to(ROOT).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 
 def transform_config_hash():

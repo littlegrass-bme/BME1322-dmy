@@ -13,7 +13,7 @@ from typing import Any, Callable, Mapping
 import numpy as np
 from PIL import Image, ImageDraw
 
-from assignment2 import manual_data
+from assignment2.ui import sample_store as manual_data
 from . import input as ui_backend
 from . import model as ui_model
 from . import samples as ui_samples

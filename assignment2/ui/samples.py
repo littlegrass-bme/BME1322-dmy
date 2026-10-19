@@ -14,7 +14,7 @@ from typing import Any, Mapping
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 
-from assignment2 import manual_data
+from assignment2.ui import sample_store as manual_data
 
 
 class CaptureConflictError(manual_data.ManualDataError):

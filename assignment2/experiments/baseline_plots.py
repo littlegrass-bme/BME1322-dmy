@@ -24,35 +24,19 @@ import numpy as np
 from scipy import ndimage
 from skimage.morphology import skeletonize
 
-if __package__:
-    from . import data_pipeline
-    from .bayes_net import (
-        BN_DAG_EDGES,
-        BN_NODE_NAMES,
-        FEATURE_CARDINALITIES,
-        FEATURE_NAMES,
-        _clean_foreground,
-        _foreground_bbox,
-        extract_legacy_features as extract_features,
-    )
-    from .evaluation import compute_classification_metrics
-else:
+if not __package__:
     import sys
 
-    _parent = str(Path(__file__).resolve().parent.parent)
+    _parent = str(Path(__file__).resolve().parents[2])
     if _parent not in sys.path:
         sys.path.insert(0, _parent)
-    from assignment2 import data_pipeline
-    from assignment2.bayes_net import (
-        BN_DAG_EDGES,
-        BN_NODE_NAMES,
-        FEATURE_CARDINALITIES,
-        FEATURE_NAMES,
-        _clean_foreground,
-        _foreground_bbox,
-        extract_legacy_features as extract_features,
-    )
-    from assignment2.evaluation import compute_classification_metrics
+
+from assignment2.data import mnist as data_pipeline
+from assignment2.bayes_net import (
+    BN_DAG_EDGES, BN_NODE_NAMES, FEATURE_CARDINALITIES, FEATURE_NAMES,
+    _clean_foreground, _foreground_bbox, extract_legacy_features as extract_features,
+)
+from assignment2.evaluation.metrics import compute_classification_metrics
 
 
 EXPERIMENT_IDS = ("P-B", "P-C", "F-S", "F-ST", "F-STSk", "BN-STSk")
@@ -67,8 +51,8 @@ FIGURE_FILENAMES = {
     "bernoulli_likelihood": "bernoulli_likelihood.png",
     "errors": "bn_error_cases.png",
 }
-_PROJECT_ROOT = Path(__file__).resolve().parent.parent
-_ASSIGNMENT_DIR = Path(__file__).resolve().parent
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+_ASSIGNMENT_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_RUNS_DIR = _ASSIGNMENT_DIR / "runs"
 DEFAULT_FIGURES_DIR = _ASSIGNMENT_DIR / "figures"
 _SOURCE_FILES = (
@@ -104,7 +88,12 @@ def _canonical_json_sha256(value: Any) -> str:
 
 def _source_path(root: Path, name: str) -> Path:
     if name.endswith(".py"):
-        return root / "assignment2" / name
+        relative = {
+            "data_pipeline.py": "data/mnist.py",
+            "evaluation.py": "evaluation/metrics.py",
+            "experiments.py": "experiments/baseline_suite.py",
+        }.get(name, name)
+        return root / "assignment2" / relative
     return root / name
 
 

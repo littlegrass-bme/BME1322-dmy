@@ -16,10 +16,10 @@ from typing import Any
 
 import numpy as np
 
-from assignment2 import data_pipeline
+from assignment2.data import mnist as data_pipeline
 from assignment2.bayes_net import BayesNetClassifier
-from assignment2.evaluation import compute_classification_metrics
-from assignment2.final_model import (
+from assignment2.evaluation.metrics import compute_classification_metrics
+from assignment2.models.fixed12_bn import (
     ALPHA, FEATURE_CARDINALITIES, FEATURE_EDGES, FEATURE_NAMES,
 )
 from assignment2.naive_bayes import NaiveBayesClassifier
@@ -27,12 +27,12 @@ from assignment2.naive_bayes import NaiveBayesClassifier
 
 SOURCE_FILES = (
     "assignment2/main.py",
-    "assignment2/final_evaluation.py",
+    "assignment2/evaluation/official_test.py",
     "assignment2/bayes_net.py",
-    "assignment2/final_model.py",
+    "assignment2/models/fixed12_bn.py",
     "assignment2/naive_bayes.py",
-    "assignment2/evaluation.py",
-    "assignment2/data_pipeline.py",
+    "assignment2/evaluation/metrics.py",
+    "assignment2/data/mnist.py",
     "assignment2/research_v3/model.py",
     "assignment2/research_v3/explore.py",
     "assignment2/research_v2/features.py",
@@ -116,7 +116,7 @@ def run_final_evaluation(
     output_dir: str | Path | None = None,
 ) -> dict[str, Any]:
     """Fit on all 60,000 training rows and evaluate the official 10,000 test rows."""
-    project_root = Path(__file__).resolve().parent.parent
+    project_root = Path(__file__).resolve().parents[2]
     if output_dir is None:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         destination = project_root / "assignment2" / "runs" / f"final-test-{stamp}"

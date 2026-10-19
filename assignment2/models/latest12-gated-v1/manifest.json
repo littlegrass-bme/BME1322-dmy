@@ -66,7 +66,7 @@
     "candidate_model_source": "508c363b39b517f8abd9dae64d6ff546f9b5538fdedd05bc7a6f4a68181a17f4",
     "candidate_feature_source": "e70f323cf3eb67d27fe4b18b395209bda4de565df5453933748ec70364a017c6",
     "preprocessing_source": "80310dd4894f030c8bd09d9a97cbe3501eac2868164f0f6f0e312b94f7cc799a",
-    "legacy_feature_source": "1bd05d4916c57d9706c0a9aebf96af689f9042cfb9d1335b900801b7d3e64d82",
+    "legacy_feature_source": "76620a944ee8a2ab176603802c72f8164d4e047ff6ed1a96839344869e5dc2e4",
     "gating_source": "5436c55c4403096dd967a19f6b698786fcfe65373b38382bf2ec3101688834ae"
   },
   "cache_sha256": {
@@ -153,6 +153,95 @@
       },
       "training_equivalence_evidence_sha256": "de8e560bf3bd68bd083962fd2c661159d923d1bab939c8ae706f419a8dfcda0b",
       "scope": "Source compatibility only. Model arrays, model version, gate rules, UI input and saving behavior are unchanged; 91.1833% remains exploratory six-fold development accuracy."
+    },
+    {
+      "verified_utc": "2026-10-19T06:15:11.847809+00:00",
+      "reason": "Supporting modules moved into data, evaluation, models, experiments and ui packages; only import paths and file-relative roots changed.",
+      "previous_source_sha256": {
+        "legacy_feature_source": "1bd05d4916c57d9706c0a9aebf96af689f9042cfb9d1335b900801b7d3e64d82"
+      },
+      "updated_source_sha256": {
+        "legacy_feature_source": "76620a944ee8a2ab176603802c72f8164d4e047ff6ed1a96839344869e5dc2e4"
+      },
+      "model_sha256_unchanged": "a48880565eb6af371d7b9496be8b39f3767585bb89424e32d73210896e8c39be",
+      "fixed_synthetic_inputs": {
+        "rows": 36,
+        "normalization_features_cpts_scores_probabilities_array_equal": true,
+        "baseline_sha256": "1c47902bc6a4783e91d61c074e2c83a113c8c6f88bbc606a562642fbf51c2c25"
+      },
+      "training_feature_equivalence": {
+        "shape": [
+          60000,
+          12
+        ],
+        "array_equal": true,
+        "sha256": "c7cb6cc881af2bc9684a4d5db7c37ef0805088a5de140fcf28b350d9c912b202"
+      },
+      "official_test_prediction_equivalence": {
+        "samples_per_model": 10000,
+        "BN_array_equal": true,
+        "NB_array_equal": true
+      },
+      "gated_cpt_reconstruction": {
+        "class_prior_and_all_12_log_and_probability_tables_array_equal": true
+      },
+      "course_source_path_mapping": {
+        "assignment2/bayes_net.py": {
+          "previous_sha256": "1bd05d4916c57d9706c0a9aebf96af689f9042cfb9d1335b900801b7d3e64d82",
+          "current_path": "assignment2/bayes_net.py",
+          "current_sha256": "76620a944ee8a2ab176603802c72f8164d4e047ff6ed1a96839344869e5dc2e4"
+        },
+        "assignment2/data_pipeline.py": {
+          "previous_sha256": "f5eab13fee997505d1d7d30d26f222979013d217b9a8caa0f92af6d5c4903ef9",
+          "current_path": "assignment2/data/mnist.py",
+          "current_sha256": "641ed5ebb7568dea551ac7e5f3165e05e546f6e3acccf80cb618a1bd326cc156"
+        },
+        "assignment2/evaluation.py": {
+          "previous_sha256": "ae4fcd225063ea933b6ef68eaa1f530a7ff3ea07af7d926cbe1c0656d25f251e",
+          "current_path": "assignment2/evaluation/metrics.py",
+          "current_sha256": "ae4fcd225063ea933b6ef68eaa1f530a7ff3ea07af7d926cbe1c0656d25f251e"
+        },
+        "assignment2/final_evaluation.py": {
+          "previous_sha256": "48bcca408db4d01af4c3378b728a5116f327377a1fbeeab03f97af599d68710a",
+          "current_path": "assignment2/evaluation/official_test.py",
+          "current_sha256": "c3cc5abf0e941ec8f980079b59f8c2c6f7052b366098c8d764036c6ae047267e"
+        },
+        "assignment2/final_model.py": {
+          "previous_sha256": "7370f6d6b9549589a0ff4a1b598d11f88e3dd22ce7589a1df32f4ed3961d580e",
+          "current_path": "assignment2/models/fixed12_bn.py",
+          "current_sha256": "778754829a6a9a097cf0d0da88accc8d599789bf9d2e45658f633d7f2a9d9e5e"
+        },
+        "assignment2/main.py": {
+          "previous_sha256": "bb158ef84933d95a3aa2bd1b27a0af5e88f0da89dc6775905b84a8be432e30e7",
+          "current_path": "assignment2/main.py",
+          "current_sha256": "08fa11ee393af48db0afc624b50326408e39d7dbbce0be38d2cc6f9c1dde3584"
+        },
+        "assignment2/naive_bayes.py": {
+          "previous_sha256": "b06ee0906ed87d22de7405fc1164a8b7170e1dd7639e8aef02f9540d60ea3849",
+          "current_path": "assignment2/naive_bayes.py",
+          "current_sha256": "b06ee0906ed87d22de7405fc1164a8b7170e1dd7639e8aef02f9540d60ea3849"
+        },
+        "assignment2/research_v2/features.py": {
+          "previous_sha256": "3b27000c0256aaf847b2036ded8130061474868aec0000ec341c93d178629160",
+          "current_path": "assignment2/research_v2/features.py",
+          "current_sha256": "3b27000c0256aaf847b2036ded8130061474868aec0000ec341c93d178629160"
+        },
+        "assignment2/research_v2/preprocessing.py": {
+          "previous_sha256": "80310dd4894f030c8bd09d9a97cbe3501eac2868164f0f6f0e312b94f7cc799a",
+          "current_path": "assignment2/research_v2/preprocessing.py",
+          "current_sha256": "80310dd4894f030c8bd09d9a97cbe3501eac2868164f0f6f0e312b94f7cc799a"
+        },
+        "assignment2/research_v3/explore.py": {
+          "previous_sha256": "e70f323cf3eb67d27fe4b18b395209bda4de565df5453933748ec70364a017c6",
+          "current_path": "assignment2/research_v3/explore.py",
+          "current_sha256": "e70f323cf3eb67d27fe4b18b395209bda4de565df5453933748ec70364a017c6"
+        },
+        "assignment2/research_v3/model.py": {
+          "previous_sha256": "508c363b39b517f8abd9dae64d6ff546f9b5538fdedd05bc7a6f4a68181a17f4",
+          "current_path": "assignment2/research_v3/model.py",
+          "current_sha256": "508c363b39b517f8abd9dae64d6ff546f9b5538fdedd05bc7a6f4a68181a17f4"
+        }
+      }
     }
   ]
 }

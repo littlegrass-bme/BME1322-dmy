@@ -10,10 +10,15 @@ from __future__ import annotations
 
 import numpy as np
 
-if __package__:
-    from .bayes_net import FEATURE_CARDINALITIES, FEATURE_NAMES, FEATURE_PARENT_MAP
-else:
-    from bayes_net import FEATURE_CARDINALITIES, FEATURE_NAMES, FEATURE_PARENT_MAP
+if not __package__:
+    from pathlib import Path
+    import sys
+
+    _project_root = str(Path(__file__).resolve().parents[2])
+    if _project_root not in sys.path:
+        sys.path.insert(0, _project_root)
+
+from assignment2.bayes_net import FEATURE_CARDINALITIES, FEATURE_NAMES, FEATURE_PARENT_MAP
 
 
 _N_CLASSES = 10

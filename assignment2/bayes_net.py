@@ -572,7 +572,7 @@ def _load_integrated_classifier():
     from pathlib import Path
 
     module_name = "_assignment2_final_model_for_course"
-    model_path = Path(__file__).resolve().with_name("final_model.py")
+    model_path = Path(__file__).resolve().parent / "models" / "fixed12_bn.py"
     cached = sys.modules.get(module_name)
     if cached is not None and Path(cached.__file__).resolve() == model_path:
         return cached.IntegratedBayesNetClassifier

@@ -19,34 +19,14 @@ import numpy as np
 import scipy
 import skimage
 
-if __package__:
-    from . import data_pipeline
-    from .bayes_net import (
-        BN_DAG_EDGES,
-        BN_NODE_NAMES,
-        FEATURE_CARDINALITIES,
-        FEATURE_NAMES,
-        FEATURE_PARENT_MAP,
-        LegacyBayesNetClassifier,
-        _DiscreteCPTModel,
-        extract_legacy_features as extract_features,
-    )
-    from .evaluation import compute_classification_metrics
-    from .naive_bayes import CategoricalNaiveBayesClassifier, NaiveBayesClassifier
-else:
-    import data_pipeline
-    from bayes_net import (
-        BN_DAG_EDGES,
-        BN_NODE_NAMES,
-        FEATURE_CARDINALITIES,
-        FEATURE_NAMES,
-        FEATURE_PARENT_MAP,
-        LegacyBayesNetClassifier,
-        _DiscreteCPTModel,
-        extract_legacy_features as extract_features,
-    )
-    from evaluation import compute_classification_metrics
-    from naive_bayes import CategoricalNaiveBayesClassifier, NaiveBayesClassifier
+from assignment2.data import mnist as data_pipeline
+from assignment2.bayes_net import (
+    BN_DAG_EDGES, BN_NODE_NAMES, FEATURE_CARDINALITIES, FEATURE_NAMES,
+    FEATURE_PARENT_MAP, LegacyBayesNetClassifier, _DiscreteCPTModel,
+    extract_legacy_features as extract_features,
+)
+from assignment2.evaluation.metrics import compute_classification_metrics
+from assignment2.naive_bayes import CategoricalNaiveBayesClassifier, NaiveBayesClassifier
 
 
 SEED = 2026
@@ -94,15 +74,15 @@ PER_CLASS_FIELDS = (
     "predicted_support",
 )
 _SCHEMA_VERSION = 1
-_PROJECT_ROOT = Path(__file__).resolve().parent.parent
-_ASSIGNMENT_DIR = Path(__file__).resolve().parent
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+_ASSIGNMENT_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_RUNS_DIR = _ASSIGNMENT_DIR / "runs"
 _SOURCE_PATHS = {
-    "data_pipeline.py": _ASSIGNMENT_DIR / "data_pipeline.py",
+    "data_pipeline.py": _ASSIGNMENT_DIR / "data" / "mnist.py",
     "naive_bayes.py": _ASSIGNMENT_DIR / "naive_bayes.py",
     "bayes_net.py": _ASSIGNMENT_DIR / "bayes_net.py",
-    "evaluation.py": _ASSIGNMENT_DIR / "evaluation.py",
-    "experiments.py": _ASSIGNMENT_DIR / "experiments.py",
+    "evaluation.py": _ASSIGNMENT_DIR / "evaluation" / "metrics.py",
+    "experiments.py": Path(__file__).resolve(),
     "main.py": _ASSIGNMENT_DIR / "main.py",
     "assignment2_plan.md": _PROJECT_ROOT / "assignment2_plan.md",
     "assignment_2.md": _PROJECT_ROOT / "assignment_2.md",

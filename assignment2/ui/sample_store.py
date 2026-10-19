@@ -19,7 +19,7 @@ import numpy as np
 from PIL import Image, UnidentifiedImageError
 
 
-DEFAULT_MANUAL_DIR = Path(__file__).resolve().parent / "manual"
+DEFAULT_MANUAL_DIR = Path(__file__).resolve().parents[1] / "manual"
 CSV_FIELDS = ("sample_id", "image_path", "label", "created_utc")
 _SAMPLE_ID_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 _EMPTY_X = np.empty((0, 784), dtype=np.uint8)

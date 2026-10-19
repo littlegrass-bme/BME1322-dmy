@@ -28,7 +28,7 @@ IMAGE_HEIGHT = 28
 IMAGE_WIDTH = 28
 IMAGE_PIXELS = IMAGE_HEIGHT * IMAGE_WIDTH
 
-_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATA_DIR = _PROJECT_ROOT / "assignment2-data" / "mnist"
 
 _EXPECTED_FILES = {

@@ -22,7 +22,7 @@ ALPHA = 1.0
 
 
 def _load_candidate():
-    project_root = Path(__file__).resolve().parent.parent
+    project_root = Path(__file__).resolve().parents[2]
     root_text = str(project_root)
     if root_text not in sys.path:
         sys.path.insert(0, root_text)

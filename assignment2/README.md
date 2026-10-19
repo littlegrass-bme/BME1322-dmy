@@ -11,13 +11,36 @@ python assignment2/ui/main.py
 | 位置 | 内容 |
 |---|---|
 | [report.md](report.md) | 唯一报告：固定十二特征主方案与最后的门控 Bonus |
+| [data/](data/) | MNIST 数据读取与校验：`mnist.py` |
+| [evaluation/](evaluation/) | `metrics.py` 计算指标，`official_test.py` 执行完整测试集评估 |
+| [experiments/](experiments/) | `baseline_suite.py` 运行历史对照，`baseline_plots.py` 绘图，`legacy_explanation.py` 解释旧特征网络 |
 | [ui/](ui/) | 独立的中文界面代码、入口和实际运行截图 |
-| [models/](models/) | 界面使用的小型模型与来源清单 |
+| [models/](models/) | `fixed12_bn.py` 实现课程十二特征网络，另含界面模型参数与来源清单 |
 | [figures/](figures/) | 报告最终使用的流程、结构、指标与误分类图 |
 | [research_v2/](research_v2/) | 共享归一化、离散模型和研究实现 |
 | [research_v3/](research_v3/) | 十二特征、门控方法及报告生成器 |
 
 `bayes_net.py`、`naive_bayes.py` 与 `main.py` 提供课程统一协议和训练评估入口。贝叶斯网络使用正文中的无门控十二特征及 H→Ru、BU→BL；手写界面从 `ui/main.py` 或 `python -m assignment2.ui` 启动。
+
+根目录按课程提交协议保留以下文件，辅助实现按职责放入子目录：
+
+```text
+assignment2/
+├── README.md
+├── bayes_net.py
+├── naive_bayes.py
+├── main.py
+├── requirements.txt
+├── report.md
+├── data/               # 数据读取
+├── evaluation/         # 指标与正式评估
+├── models/             # 十二特征网络与模型参数
+├── experiments/        # 历史对照与分析脚本
+├── research_v2/        # 共享特征和归一化研究实现
+├── research_v3/        # 十二特征消融及报告生成
+├── ui/                 # 界面、图像转换和样本保存
+└── figures/            # 报告最终图表
+```
 
 ## 界面与样本保存
 
@@ -26,6 +49,8 @@ python assignment2/ui/main.py
 点击真实数字 0–9 中的一个按钮，再点击“保存样本”。标签由人工选择，继续书写或清空画板后会重置；保存也可在识别前进行。样本默认保存到本地 `assignment2/manual/`，包含原图、二十八像素输入、归一化图、标签及已有的预测记录。重复图像与相同标签会去重，标签冲突会提示。保存的样本不会自动参与训练。
 
 启动时可以通过 `--manual-dir` 指定保存目录。界面加载仓库自带的小型模型，使用界面无需准备 MNIST 数据或重新训练。
+
+人工标签与样本文件的读写由 `ui/sample_store.py` 负责，`ui/samples.py` 组合保存原图、模型输入与预测记录。
 
 ## 本地数据
 

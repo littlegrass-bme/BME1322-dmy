@@ -9,21 +9,16 @@ import sys
 from time import perf_counter
 from typing import Sequence
 
-if __package__:
-    from . import data_pipeline
-    from . import final_evaluation
-    from .experiments import run_all_stages, run_stage
-    from .bayes_net import BayesNetClassifier
-    from .evaluation import compute_classification_metrics
-else:
+if not __package__:
     _project_root = str(Path(__file__).resolve().parent.parent)
     if _project_root not in sys.path:
         sys.path.insert(0, _project_root)
-    import data_pipeline
-    import final_evaluation
-    from experiments import run_all_stages, run_stage
-    from bayes_net import BayesNetClassifier
-    from evaluation import compute_classification_metrics
+
+from assignment2.data import mnist as data_pipeline
+from assignment2.evaluation import official_test as final_evaluation
+from assignment2.evaluation.metrics import compute_classification_metrics
+from assignment2.experiments.baseline_suite import run_all_stages, run_stage
+from assignment2.bayes_net import BayesNetClassifier
 
 
 def run_integrated_validation(data_dir: str | Path | None = None) -> dict:
