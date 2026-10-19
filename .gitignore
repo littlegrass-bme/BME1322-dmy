@@ -64,3 +64,10 @@ assignment2/figures/*.json
 
 # Local manually labeled UI samples
 assignment2/manual/
+
+# Local course handouts, planning notes and supplementary documents
+/Handwritten Digits Classification (Assignment - 2).pdf
+/assignment2_plan.md
+/assignment_2.md
+/assignment2/docs/UI_USAGE.md
+/assignment2/research_v2/protocol.md
