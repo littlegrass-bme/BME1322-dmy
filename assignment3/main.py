@@ -126,19 +126,21 @@ def main():
             rewards_abs.append(abs(models[n].get_reward(s, a) - base.get_reward(s, a)))
         tv[n] = p_dist
         r_mae[n] = float(np.mean(rewards_abs))
-    fig, axes = plt.subplots(1, 3, figsize=(16, 5))
-    for n in (500, 1000, 2000):
-        ordered_counts = sorted(counts[n][pair] for pair in pairs)
-        axes[0].plot(np.arange(1, 37), ordered_counts, marker=".", label=f"{n}回合")
-    axes[0].set(title="36项访问次数分布", xlabel="组合（按访问数排序）", ylabel="访问次数")
-    axes[0].legend(title="数据前缀")
-    axes[1].plot([500, 1000, 2000], [np.mean(tv[n]) for n in (500, 1000, 2000)], marker="o")
-    axes[1].set(title="36项平均转移总变差距离", xlabel="数据前缀回合数",
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+    means = [np.mean(tv[n]) for n in (500, 1000, 2000)]
+    axes[0].plot([500, 1000, 2000], means, marker="o")
+    for n, value in zip((500, 1000, 2000), means):
+        axes[0].annotate(f"{value:.4f}", (n, value), xytext=(0, 7), textcoords="offset points", ha="center")
+    axes[0].set(title="36项平均转移总变差距离", xlabel="数据前缀回合数",
                 ylabel="平均 TV（对比2000回合）", xticks=[500, 1000, 2000])
-    axes[2].plot([500, 1000, 2000], [r_mae[n] for n in (500, 1000, 2000)],
+    axes[0].margins(y=0.18)
+    axes[1].plot([500, 1000, 2000], [r_mae[n] for n in (500, 1000, 2000)],
                  marker="o", color="tab:orange")
-    axes[2].set(title="36项平均奖励绝对差", xlabel="数据前缀回合数",
+    for n in (500, 1000, 2000):
+        axes[1].annotate(f"{r_mae[n]:.4f}", (n, r_mae[n]), xytext=(0, 7), textcoords="offset points", ha="center")
+    axes[1].set(title="36项平均奖励绝对差", xlabel="数据前缀回合数",
                 ylabel="平均绝对差（对比2000回合）", xticks=[500, 1000, 2000])
+    axes[1].margins(y=0.18)
     fig.suptitle("数据量消融：2000回合经验模型为参照（非真实环境模型）")
     fig.tight_layout(); fig.savefig(FIG / "ablation.png", dpi=180); plt.close(fig)
 
@@ -154,6 +156,12 @@ def main():
     ax.legend(title="探索率设置；阴影为±1标准差")
     fig.tight_layout(); fig.savefig(FIG / "online.png", dpi=180); plt.close(fig)
 
+    extra_data = collect_random_episodes(n_episodes=2000, seed=2027)
+    extra_model = ModelBasedAgent(STATES, ACTIONS)
+    extra_model.learn_model(extra_data)
+    extra_model.run_value_iteration()
+    extra_q = QLearningAgent(STATES, ACTIONS)
+    extra_q.learn(extra_data)
     same = sum(models[2000].get_policy(s) == q.get_policy(s) for s in STATES[1:])
     result = {"数据种子": 2026, "训练回合数": 2000, "评估回合数": 500,
               "评估指标": metrics,
@@ -169,6 +177,8 @@ def main():
                                               for s,a in pairs} for n in (500,1000)},
               "奖励MAE_相对2000经验模型": {str(n): r_mae[n] for n in r_mae},
               "策略一致率_B2至B9": f"{same}/8",
+              "补充实验_种子2027_策略": {"模型": {s: extra_model.get_policy(s) for s in STATES},
+                                      "Q学习": {s: extra_q.get_policy(s) for s in STATES}},
               "在线末窗回报_五种子": {k: {"各种子": v[:, -1].tolist(), "均值": float(v[:, -1].mean()),
                                           "标准差": float(v[:, -1].std())} for k, v in curves.items()}}
     print(json.dumps(result, indent=2, ensure_ascii=False))
