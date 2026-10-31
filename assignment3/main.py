@@ -166,6 +166,8 @@ def main():
     result = {"数据种子": 2026, "训练回合数": 2000, "评估回合数": 500,
               "评估指标": metrics,
               "2000回合模型策略": {s: base.get_policy(s) for s in STATES},
+              "模型策略_按数据量": {str(n): {s: models[n].get_policy(s) for s in STATES}
+                                for n in (500, 1000, 2000)},
               "2000回合模型价值": {s: base.get_value(s) for s in STATES},
               "Q策略": {s: q.get_policy(s) for s in STATES},
               "Q表": {s: {a: q.get_q_value(s, a) for a in ACTIONS} for s in STATES},
