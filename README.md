@@ -88,7 +88,7 @@ python -m assignment2.main --stage final-test --data-dir "<MNIST数据目录>" -
 ### Assignment 3：血糖调控与强化学习
 
 - 依赖：见 [assignment3/requirements.txt](assignment3/requirements.txt)。
-- 运行需要课程提供的环境模块 `glucose_env.py)。该课程环境文件未复制进个人仓库；执行前需按课程要求将其放在仓库根目录，或确保其所在目录已加入 `PYTHONPATH`。
+- 运行需要课程提供的环境模块 `glucose_env.py`。该课程环境文件未复制进个人仓库；执行前需按课程要求将其放在仓库根目录，或确保其所在目录已加入 `PYTHONPATH`。
 - 离线实验数据由课程环境中的采集函数生成，不需要下载额外数据集。
 
 安装依赖：
