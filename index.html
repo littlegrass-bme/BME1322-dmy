@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BME1322 · 血糖调控智能体交互探索器</title>
+<style>
+:root{--bg:#f4f6f8;--panel:#fff;--ink:#182230;--muted:#667085;--line:#e5e9ef;--blue:#3767c8;--blue-soft:#edf3ff;--green:#16866a;--green-soft:#eaf7f2;--amber:#a66b13;--amber-soft:#fff5df;--red:#b54745;--shadow:0 8px 28px rgba(25,40,65,.06)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:1180px;margin:auto;padding:30px 22px 56px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:22px}
+.eyebrow{font-size:12px;letter-spacing:.1em;color:var(--blue);font-weight:800;text-transform:uppercase}
+h1{font-size:clamp(25px,4vw,36px);line-height:1.2;margin:8px 0}
+.sub{color:var(--muted);max-width:720px}
+.pill{display:inline-flex;align-items:center;gap:7px;border-radius:99px;background:var(--green-soft);color:var(--green);padding:7px 11px;font-size:12px;font-weight:700;white-space:nowrap}
+.dot{width:7px;height:7px;background:currentColor;border-radius:50%}
+.grid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:20px;box-shadow:var(--shadow)}
+.card h2{font-size:17px;margin:0 0 5px}.muted{color:var(--muted)}.small{font-size:12px;color:var(--muted)}
+.states{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:17px 0}
+.state{border:1px solid var(--line);background:#fafbfc;border-radius:12px;padding:12px 8px;text-align:left;cursor:pointer;transition:.15s;color:var(--ink)}
+.state:hover{border-color:#9bb5ed;transform:translateY(-1px)}
+.state.active{background:var(--blue-soft);border:1.5px solid var(--blue);color:#244d9f}
+.state strong{display:block;font-size:18px}.state span{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.state.active span{color:#4166a8}
+.tabs{display:flex;gap:8px;margin:16px 0}
+.tab{border:1px solid var(--line);border-radius:10px;padding:9px 13px;background:white;color:var(--muted);cursor:pointer;font-weight:700}
+.tab.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.result{background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:17px;margin-top:10px}
+.action{font-size:32px;line-height:1.1;font-weight:800;color:var(--green);margin:7px 0}
+.statrow{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.statrow strong{font-size:21px;font-variant-numeric:tabular-nums}
+.bars{display:grid;gap:12px;margin-top:16px}
+.barhead{display:flex;justify-content:space-between;gap:10px;font-size:13px}
+.track{height:9px;border-radius:99px;background:#e9edf2;overflow:hidden;margin-top:6px}
+.fill{height:100%;border-radius:99px;background:#8b9db9}
+.fill.best{background:var(--green)}
+.callout{padding:13px 14px;border-radius:12px;background:var(--blue-soft);color:#294b83;font-size:13px;margin-top:15px}
+.section{margin-top:18px}
+.section-head{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:10px}
+.section-head h2{margin:0;font-size:19px}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}
+th,td{padding:10px 11px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:700;background:#fafbfc}
+tr.selected-row td{background:#f1f5ff}
+.action-tag{display:inline-block;border-radius:7px;padding:3px 8px;background:var(--green-soft);color:var(--green);font-weight:800}
+.metricgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.metric{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:13px}
+.metric .label{font-size:11px;color:var(--muted)}.metric strong{display:block;font-size:22px;margin-top:5px;font-variant-numeric:tabular-nums}
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.note{border-left:3px solid #e0a33b;background:var(--amber-soft);padding:12px 14px;border-radius:0 10px 10px 0;font-size:13px;color:#765117}
+footer{margin-top:25px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+@media(max-width:800px){.grid{grid-template-columns:1fr}.metricgrid{grid-template-columns:repeat(2,1fr)}header{display:block}.pill{margin-top:12px}}
+@media(max-width:450px){.wrap{padding:20px 12px 40px}.card{padding:15px}.twocol{grid-template-columns:1fr}.metric strong{font-size:19px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <div class="eyebrow">BME1322 · Assignment 3</div>
+    <h1>血糖调控智能体<br>交互探索器</h1>
+    <div class="sub">用本次作业的真实实验输出，观察 Model-Based 与 Q-Learning 如何为不同状态选择动作，以及两种方法学到的价值有什么区别。</div>
+  </div>
+  <div class="pill"><i class="dot"></i> 基于 GitHub 主实验结果</div>
+</header>
+
+<div class="grid">
+  <section class="card">
+    <h2>01 · 选择当前状态</h2>
+    <div class="muted small">点击 B1–B9，查看智能体在该状态下学到的决策。</div>
+    <div class="states" id="states"></div>
+    <div class="small">课程报告明确指出：B3 是目标区间，B1 是失败终止状态。其余区间的精确生理定义应以课程环境文件 glucose_env.py 为准，此处不自行猜测。</div>
+  </section>
+
+  <section class="card">
+    <h2>02 · 查看算法的决策</h2>
+    <div class="muted small">同一个状态，两种算法用不同方式估计长期价值。</div>
+    <div class="tabs">
+      <button class="tab active" data-method="model">Model-Based</button>
+      <button class="tab" data-method="q">Q-Learning</button>
+    </div>
+    <div id="decision"></div>
+  </section>
+</div>
+
+<section class="card section">
+  <div class="section-head"><div><h2>03 · 九个状态的策略总览</h2><div class="small">当前主实验中，两种算法在 B2–B9 的策略一致；B1 的动作也均为 g。</div></div></div>
+  <div class="tablewrap"><table id="policyTable"></table></div>
+</section>
+
+<section class="card section">
+  <div class="section-head"><div><h2>04 · 评估结果</h2><div class="small">离线策略使用相同的 500 个评估环境种子。</div></div></div>
+  <div class="metricgrid">
+    <div class="metric"><div class="label">平均无折扣回报</div><strong>89.71</strong></div>
+    <div class="metric"><div class="label">B3 时间比例</div><strong>63.47%</strong></div>
+    <div class="metric"><div class="label">B1 终止率</div><strong>0.00%</strong></div>
+    <div class="metric"><div class="label">非终止状态策略一致率</div><strong>8 / 8</strong></div>
+  </div>
+  <div class="tablewrap" style="margin-top:15px">
+    <table>
+      <thead><tr><th>方法</th><th>平均回报</th><th>B3 时间比例</th><th>B1 终止率</th></tr></thead>
+      <tbody>
+        <tr><td>Model 500</td><td>89.71</td><td>63.47%</td><td>0.00%</td></tr>
+        <tr><td>Model 1000</td><td>89.71</td><td>63.47%</td><td>0.00%</td></tr>
+        <tr><td>Model 2000</td><td>89.71</td><td>63.47%</td><td>0.00%</td></tr>
+        <tr><td>Q-Learning 2000</td><td>89.71</td><td>63.47%</td><td>0.00%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout"><strong>为什么四行指标完全相同？</strong>因为主实验中四种设置最终得到相同策略，评估环境和随机种子也相同。策略相同会导致这些汇总指标相同；这不意味着两种算法的内部价值估计相同。</div>
+</section>
+
+<section class="card section">
+  <div class="section-head"><div><h2>05 · 在线探索实验</h2><div class="small">五个随机种子、每种设置 1000 个 Episode；以下为最后一个 50-episode 窗口的平均回报。</div></div></div>
+  <div class="twocol">
+    <div class="metric"><div class="label">固定 ε = 0.3</div><strong style="color:#a66b13">−11.72</strong><div class="small">保持固定探索率</div></div>
+    <div class="metric"><div class="label">衰减 ε（最低 0.05）</div><strong style="color:#16866a">34.22</strong><div class="small">每个 Episode 后乘以 0.995</div></div>
+  </div>
+  <p class="small">这是末窗口的平均轨迹回报，不是严格定义的累计 regret，也不能单凭这一组实验断言衰减探索在所有环境中都更好。</p>
+</section>
+
+<section class="card section">
+  <h2>06 · 这次作业到底学到了什么？</h2>
+  <div class="twocol" style="margin-top:12px">
+    <div class="result">
+      <strong>Model-Based：先学环境，再做规划</strong>
+      <p class="small">从经验统计转移概率 P(s′|s,a) 和奖励 R(s,a)，再用价值迭代计算各状态的最优价值 V(s)，最后提取策略。</p>
+    </div>
+    <div class="result">
+      <strong>Q-Learning：直接学动作价值</strong>
+      <p class="small">不显式建立完整的转移模型，而是从经验更新 Q(s,a)，最后选择 Q 值最大的动作。</p>
+    </div>
+  </div>
+  <div class="note" style="margin-top:14px"><strong>数据边界：</strong>GitHub 当前交付的 report.md 保存了状态价值、策略、Q 表和汇总指标，但没有保存完整转移概率矩阵。因此本页面展示真实已保存结果，不伪造转移概率，也不模拟未经数据支持的下一状态。</div>
+</section>
+
+<footer>
+  <span>数据源：<a href="https://github.com/littlegrass-bme/BME1322-dmy/tree/assignment3/assignment3" target="_blank" rel="noopener">BME1322-dmy · assignment3</a></span>
+  <span>仅用于课程学习与算法理解，不是临床决策工具。</span>
+</footer>
+</div>
+<script>
+const states=["B1","B2","B3","B4","B5","B6","B7","B8","B9"];
+const actions=["w","g","i1","i2"];
+const policy={B1:"g",B2:"g",B3:"w",B4:"i1",B5:"i2",B6:"i2",B7:"i2",B8:"i2",B9:"i2"};
+const values={B1:1.674,B2:3.967,B3:4.768,B4:4.388,B5:3.712,B6:2.225,B7:0.064,B8:-3.601,B9:-9.961};
+const qvals={
+B1:[-1.803,3.079,-10.185,-10.400],
+B2:[2.847,6.317,-8.404,-10.329],
+B3:[7.513,5.178,7.098,1.443],
+B4:[5.597,3.803,6.624,6.029],
+B5:[2.194,1.917,4.800,6.738],
+B6:[0.576,-2.488,2.806,3.099],
+B7:[-10.120,-3.993,-4.823,0.138],
+B8:[-5.983,-18.690,-4.666,-3.299],
+B9:[-10.491,-18.230,-13.604,-8.217]
+};
+let selected="B4",method="q";
+const $=id=>document.getElementById(id);
+function renderStates(){
+ $("states").innerHTML=states.map(s=>{
+   let label=s==="B3"?"目标区间":s==="B1"?"失败终止状态":"状态编号";
+   return '<button class="state '+(s===selected?'active':'')+'" data-state="'+s+'"><strong>'+s+'</strong><span>'+label+'</span></button>';
+ }).join("");
+ document.querySelectorAll("[data-state]").forEach(b=>b.addEventListener("click",()=>{selected=b.dataset.state;renderStates();renderDecision();renderPolicy();}));
+}
+function renderDecision(){
+ const p=policy[selected], q=qvals[selected], max=Math.max(...q), sorted=actions.map((a,i)=>({a,v:q[i]})).sort((x,y)=>y.v-x.v);
+ if(method==="model"){
+   $("decision").innerHTML='<div class="result"><div class="small">Model-Based · 2000 条经验 · Value Iteration</div><div class="action">'+p+'</div><strong>学到的动作：'+p+'</strong><div class="statrow"><span class="muted">状态价值 V*('+selected+')</span><strong>'+values[selected].toFixed(3)+'</strong></div><p class="small">V(s) 表示从该状态出发、之后遵循最优策略时的预期折扣累计奖励。它不是当前一步直接得到的奖励。</p></div><div class="callout">Model-Based 先用经验估计 P 和 R，再通过价值迭代求出状态价值。当前 GitHub 报告没有保存 Model-Based 的逐动作 Q 值，因此这里不生成该数值。</div>';
+ }else{
+   const rows=sorted.map(x=>{
+     let width=Math.max(0,Math.min(100,(x.v+20)/40*100));
+     return '<div><div class="barhead"><span><strong>'+x.a+'</strong></span><strong>'+x.v.toFixed(3)+'</strong></div><div class="track"><div class="fill '+(x.v===max?'best':'')+'" style="width:'+width+'%"></div></div></div>';
+   }).join("");
+   $("decision").innerHTML='<div class="result"><div class="small">Q-Learning · 2000 条经验 · α=0.5 · γ=0.9</div><div class="action">'+actions[q.indexOf(max)]+'</div><strong>贪心策略选择：'+actions[q.indexOf(max)]+'</strong><div class="bars">'+rows+'</div><p class="small">Q(s,a) 表示在状态 s 先执行动作 a，之后采取最优决策的长期价值估计。条形长度仅作视觉映射。</p></div>';
+ }
+}
+function renderPolicy(){
+ $("policyTable").innerHTML='<thead><tr><th>状态</th><th>Model-Based</th><th>Q-Learning</th><th>Model-Based V(s)</th></tr></thead><tbody>'+states.map(s=>'<tr class="'+(s===selected?'selected-row':'')+'"><td><strong>'+s+'</strong></td><td><span class="action-tag">'+policy[s]+'</span></td><td><span class="action-tag">'+actions[qvals[s].indexOf(Math.max(...qvals[s]))]+'</span></td><td>'+values[s].toFixed(3)+'</td></tr>').join("")+'</tbody>';
+}
+document.querySelectorAll("[data-method]").forEach(b=>b.addEventListener("click",()=>{
+ method=b.dataset.method;
+ document.querySelectorAll("[data-method]").forEach(x=>x.classList.toggle("active",x===b));
+ renderDecision();
+}));
+renderStates();renderDecision();renderPolicy();
+</script>
+</body>
+</html>
