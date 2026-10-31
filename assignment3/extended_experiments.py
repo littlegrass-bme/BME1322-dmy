@@ -96,36 +96,6 @@ def train_online(mode, beta=None):
     return np.asarray(curves), {key: float(np.mean([m[key] for m in metrics])) for key in metrics[0]}, metrics
 
 
-def draw_metrics(axs, labels, sets):
-    x = np.asarray([int(label) for label in labels])
-    for ax, metric in zip(axs, ('平均回报', 'B3比例', 'B1终止率')):
-        series = [[row[metric] for row in values] for values in sets.values()]
-        overlap = all(np.array_equal(series[0], other) for other in series[1:])
-        for j, ((name, _), y) in enumerate(zip(sets.items(), series)):
-            ax.plot(x, y, marker=('o', 'x')[j], linestyle=('-', '--')[j],
-                    markersize=7, linewidth=2, label=name)
-            if not overlap or j == 0:
-                for xi, yi in zip(x, y):
-                    offset = 9 if overlap or j == 0 else -15
-                    ax.annotate(f'{yi:.2f}' if metric == '平均回报' else f'{yi:.2%}',
-                                (xi, yi), xytext=(0, offset), textcoords='offset points',
-                                ha='center', fontsize=8)
-        if overlap:
-            ax.text(.5, .83, '结果完全重合', transform=ax.transAxes, ha='center', fontsize=10)
-        if metric == 'B1终止率':
-            ax.axhline(0, color='gray', linewidth=1, zorder=0)
-            if all(all(value == 0 for value in y) for y in series):
-                ax.text(.5, .69, '全部为 0', transform=ax.transAxes, ha='center', fontsize=10)
-        ax.set_xticks(x)
-        ax.set_xlabel('训练回合数')
-        ax.set_ylabel(metric)
-        if metric != '平均回报':
-            ax.set_ylim(-0.06, 1.08)
-        else:
-            ax.margins(y=.4)
-        ax.legend(loc='upper center', bbox_to_anchor=(.5, -0.23), fontsize=8)
-
-
 def draw_online(curves, name):
     fig, ax = plt.subplots(figsize=(10, 5))
     for label, values in curves.items():
@@ -149,15 +119,6 @@ def main():
         model_metrics.append(evaluate(model.get_policy))
         fixed = ExtendedQ(); fixed.learn(data[:n]); q_metrics.append(evaluate(fixed.policy))
         dyn = ExtendedQ(dynamic=True); dyn.learn(data[:n]); dynamic_metrics.append(evaluate(dyn.policy))
-    fig, axes = plt.subplots(1, 3, figsize=(13, 4.8))
-    draw_metrics(axes, ['500', '1000', '2000'], {'Model-Based': model_metrics, 'Q-Learning': q_metrics})
-    fig.suptitle('数据量消融：统一评估种子')
-    fig.tight_layout(); fig.savefig(OUT / 'data_ablation.png', dpi=160); plt.close(fig)
-    fig, axes = plt.subplots(1, 3, figsize=(13, 4.8))
-    draw_metrics(axes, ['500', '1000', '2000'], {'固定学习率 0.5': q_metrics, '递减学习率 1/N(s,a)': dynamic_metrics})
-    fig.suptitle('离线学习率比较：固定0.5与1/N(s,a)')
-    fig.tight_layout(); fig.savefig(OUT / 'learning_rate.png', dpi=160); plt.close(fig)
-
     exploration_curves, exploration_metrics, exploration_seeds = {}, {}, {}
     for label, mode in [('固定探索率', 'fixed'), ('指数衰减', 'exponential'), ('线性衰减', 'linear')]:
         curve, metric, seed_metrics = train_online(mode)
