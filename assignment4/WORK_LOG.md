@@ -2233,7 +2233,7 @@ subprocess.run([py, str(script), "--verify", str(mine_path)],
 | 修订前基点 | `a02261f7a04a17a41ce8606aec87aeaf2f9331fd` |
 | 主要修订提交 | `ee28a6f03c7d6634a2e7b78a09f037f30ae2a3e1` |
 | 提交信息 | `fix(assignment4): 修复泄漏与口径缺陷，重跑全部实验与图表` |
-| 文档补充提交 | 见本节末尾（WORK_LOG 导航、图表索引、数字复核）|
+| 文档补充提交 | `20baea7`（回填哈希）、`0f1701e`（阅读导航、图表索引、JSON 取数路径）|
 | 远程 | `origin/assignment4` |
 | 主要提交规模 | 27 个文件，+5235 / -1079 |
 | 新增文件 | `WORK_LOG.md`、`viz.py`、`explore.py`、4 张新图 |
