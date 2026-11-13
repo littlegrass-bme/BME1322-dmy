@@ -5,7 +5,7 @@
 (c) 绘制 ROC 曲线与阈值敏感性曲线。
 
 所有回归分数都是**折外**预测（每折只用训练折拟合），与 SVM 的折外分数口径一致。
-概览行（AUC）用五折袋外拼接；阈值行同样基于袋外预测，因此是可比的。
+概览行（AUC）用五折折外拼接；阈值行同样基于折外预测，因此是可比的。
 """
 
 import argparse
@@ -123,7 +123,7 @@ def run_regression_as_classifier(
     print(f"Reg Tree (d={tree_depth}) 连续分        : OOF AUC={auc_tree:.4f}")
 
     for name, stats in [("Ridge", ridge_stats), ("Regression Tree", tree_stats)]:
-        print(f"\n{name} 连续输出在不同二值化阈值下的分类表现（袋外预测）:")
+        print(f"\n{name} 连续输出在不同二值化阈值下的分类表现（折外预测）:")
         print(f"{'阈值':<8}{'Accuracy':>10}{'Precision':>11}{'Recall':>9}{'F1':>8}{'预测阳性数':>12}")
         for r in stats:
             print(f"{r['threshold']:<8.1f}{r['accuracy']:>10.4f}{r['precision']:>11.4f}"
@@ -143,9 +143,9 @@ def run_regression_as_classifier(
     ax.plot(fpr_lin, tpr_lin, color=viz.COLOR_BASELINE, linewidth=2.0,
             label=f"Linear SVM (C={svm_linear_C:g})（OOF AUC={svm_lin['oof']['auc_pooled_scores']:.3f}）")
     ax.plot(fpr_ridge, tpr_ridge, color=viz.COLOR_TUNED, linestyle="--", linewidth=2.0,
-            label=f"Ridge α={ridge_alpha:g} 连续分（OOF AUC={auc_ridge:.3f}）")
+            label=f"Ridge α={ridge_alpha:g} 连续预测值（OOF AUC={auc_ridge:.3f}）")
     ax.plot(fpr_tree, tpr_tree, color=viz.COLOR_NEUTRAL, linestyle="-.", linewidth=1.6,
-            label=f"回归树 d={tree_depth} 连续分（OOF AUC={auc_tree:.3f}）")
+            label=f"回归树 d={tree_depth} 连续预测值（OOF AUC={auc_tree:.3f}）")
     ax.set_xlabel("假阳性率 1 − Specificity")
     ax.set_ylabel("真阳性率 Sensitivity")
     ax.set_aspect("equal")
@@ -166,12 +166,12 @@ def run_regression_as_classifier(
             marker="v", linestyle=":", label="Precision")
     ax.set_xlabel("二值化截断阈值（对 num 的预测值取 ≥ 阈值判为阳性）")
     ax.set_ylabel("指标得分（↑ 越高越好）")
-    ax.set_ylim(0.48, 1.02)
+    ax.set_ylim(0.55, 1.02)
     ax.set_xticks(ths)
-    ax.set_title(f"Ridge α={ridge_alpha:g}：阈值升高则查全降、查准升")
+    ax.set_title(f"Ridge α={ridge_alpha:g}：阈值升高时查全率下降、查准率上升\n纵轴范围 0.55–1.02")
     ax.legend(loc="lower left", fontsize=8)
 
-    fig.suptitle("回归模型改造为分类器（五折袋外预测）",
+    fig.suptitle("回归模型作为分类器（五折折外预测）",
                  fontsize=viz.TITLE_FONT_SIZE)
     viz.panel_label(axes[0], "(a)")
     viz.panel_label(axes[1], "(b)")

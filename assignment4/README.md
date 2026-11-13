@@ -92,7 +92,7 @@ python assignment4/verify_baseline.py --data-dir /path/to/assignment4-data
 
 * **五折折均值**（`*_fold_mean`）：每折算一次指标，再对 5 个值取平均。
   与官方 `baselines.py` 一致，也是本作业各扫描表的默认口径。
-* **全样本 OOF 汇总**（`*_oof`）：把 5 折的袋外预测拼成全表后重算一次指标。
+* **全样本 OOF 汇总**（`*_oof`）：把 5 折的折外预测拼成全表后重算一次指标。
   用于混淆矩阵、逐类指标与敏感性/特异性。
 
 此外，`regress.py` 中的"解释性全数据树"由全样本拟合，其训练 R² **不是**泛化性能，

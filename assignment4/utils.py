@@ -273,7 +273,7 @@ def evaluate_classifier_detailed(
     返回结构：
     - ``fold_mean``：五折折均值（口径与 baselines.py 相同）
     - ``per_fold``：每折指标与收敛信息
-    - ``oof``：把 5 折袋外预测拼成全表后重算的汇总指标（含混淆矩阵、逐类指标）
+    - ``oof``：把 5 折折外预测拼成全表后重算的汇总指标（含混淆矩阵、逐类指标）
     - ``all_converged``：是否存在未收敛折
     """
     per_fold: List[Dict[str, object]] = []

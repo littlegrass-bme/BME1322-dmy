@@ -339,156 +339,147 @@ def _save(fig, path: Path, msg: str):
 
 
 def plot_feature_ablation(feat_res: Dict[str, object], save_path: Path):
-    """特征消融：分类 AUC 与回归 R² 分两个面板，避免混用量纲。
+    """特征消融：(a) 分类 AUC；(b) 回归 R²。图例移出绘图区，Δ 标签不压柱顶数值。"""
+    fig, axes = plt.subplots(1, 2, figsize=(viz.FIG_WIDTH_DOUBLE, 4.2))
 
-    分类与回归指标的数值含义不同，放在同一纵轴会误导读者，
-    因此拆成 (a) 分类 AUC 与 (b) 回归 R² 两个独立面板。
-    """
-    fig, axes = plt.subplots(1, 2, figsize=(viz.FIG_WIDTH_DOUBLE, 4.0),
-                             sharey=False)
-
-    cls_names = ["Linear SVM\n(C=1)", "RBF SVM\n(C=1)"]
-    cls_keys = ["Linear SVM (C=1)", "RBF SVM (C=1)"]
-    reg_names = ["Ridge\n(α=1)", "回归树\n(d=3)"]
-    reg_keys = ["Ridge (alpha=1)", "Regression Tree (d=3)"]
-
+    # (a) 分类
     ax = axes[0]
-    full = [feat_res["cls"][k]["full_auc"] for k in cls_keys]
-    sub = [feat_res["cls"][k]["sub_auc"] for k in cls_keys]
+    cls = feat_res["cls"]
+    cls_names = list(cls.keys())
+    full = [cls[k]["full_auc"] for k in cls_names]
+    sub = [cls[k]["sub_auc"] for k in cls_names]
     x = np.arange(len(cls_names))
     w = 0.34
-    ax.bar(x - w / 2, full, width=w, color=viz.COLOR_BASELINE, label="全特征（含 ca, thal）")
-    ax.bar(x + w / 2, sub, width=w, color=viz.COLOR_TUNED, label="剔除 ca, thal")
+    ax.bar(x - w / 2, full, width=w, color=viz.COLOR_BASELINE, label="含 13 个特征")
+    ax.bar(x + w / 2, sub, width=w, color=viz.COLOR_TUNED, label="删除 ca 与 thal")
     for i in range(len(cls_names)):
         d = sub[i] - full[i]
-        ax.text(x[i] - w / 2, full[i] + 0.012, f"{full[i]:.3f}", ha="center", fontsize=8)
-        ax.text(x[i] + w / 2, sub[i] + 0.012, f"{sub[i]:.3f}", ha="center", fontsize=8)
-        higher_y = max(full[i], sub[i]) + 0.052
-        ax.text(x[i], higher_y, f"Δ={d:+.3f}",
-                ha="center", fontsize=8.5, color=viz.COLOR_NEGATIVE, fontweight="bold",
-                bbox=dict(boxstyle="round,pad=0.18", facecolor="white", edgecolor="#d0d0d0",
-                          linewidth=0.6, alpha=0.9))
+        ax.text(x[i] - w / 2, full[i] / 2, f"{full[i]:.3f}", ha="center",
+                va="center", fontsize=8, color="white", rotation=90)
+        ax.text(x[i] + w / 2, sub[i] / 2, f"{sub[i]:.3f}", ha="center",
+                va="center", fontsize=8, color="white", rotation=90)
+        ax.text(x[i], max(full[i], sub[i]) + 0.035, f"Δ={d:+.3f}",
+                ha="center", fontsize=8.5, color=viz.COLOR_NEGATIVE, fontweight="bold")
     ax.set_xticks(x)
-    ax.set_xticklabels(cls_names)
+    ax.set_xticklabels(cls_names, fontsize=8.5)
     ax.set_ylabel(viz.axis_label("AUC", "auc"))
-    ax.set_ylim(0, 1.08)
-    n_down = sum(1 for d in (sub[i] - full[i] for i in range(len(cls_names))) if d < 0)
+    ax.set_ylim(0, 1.10)
+    n_down = sum(1 for i in range(len(cls_names)) if sub[i] - full[i] < 0)
     ax.set_title(f"分类：{n_down}/{len(cls_names)} 个模型的 AUC 下降")
-    ax.legend(loc="lower right", fontsize=8)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=2,
+              fontsize=8, frameon=False)
 
+    # (b) 回归
     ax = axes[1]
-    full_r = [feat_res["reg"][k]["full_r2"] for k in reg_keys]
-    sub_r = [feat_res["reg"][k]["sub_r2"] for k in reg_keys]
+    reg = feat_res["reg"]
+    reg_names = list(reg.keys())
+    full_r = [reg[k]["full_r2"] for k in reg_names]
+    sub_r = [reg[k]["sub_r2"] for k in reg_names]
     x = np.arange(len(reg_names))
-    ax.bar(x - w / 2, full_r, width=w, color=viz.COLOR_BASELINE, label="全特征（含 ca, thal）")
-    ax.bar(x + w / 2, sub_r, width=w, color=viz.COLOR_TUNED, label="剔除 ca, thal")
+    ax.bar(x - w / 2, full_r, width=w, color=viz.COLOR_BASELINE, label="含 13 个特征")
+    ax.bar(x + w / 2, sub_r, width=w, color=viz.COLOR_TUNED, label="删除 ca 与 thal")
     for i in range(len(reg_names)):
         d = sub_r[i] - full_r[i]
-        ax.text(x[i] - w / 2, full_r[i] + 0.012, f"{full_r[i]:.3f}", ha="center", fontsize=8)
-        ax.text(x[i] + w / 2, sub_r[i] + 0.012, f"{sub_r[i]:.3f}", ha="center", fontsize=8)
         color = viz.COLOR_POSITIVE if d > 0 else viz.COLOR_NEGATIVE
-        higher_y = max(full_r[i], sub_r[i]) + 0.052
-        ax.text(x[i], higher_y, f"Δ={d:+.3f}",
-                ha="center", fontsize=8.5, color=color, fontweight="bold",
-                bbox=dict(boxstyle="round,pad=0.18", facecolor="white", edgecolor="#d0d0d0",
-                          linewidth=0.6, alpha=0.9))
+        ax.text(x[i] - w / 2, full_r[i] / 2, f"{full_r[i]:.3f}", ha="center",
+                va="center", fontsize=8, color="white", rotation=90)
+        ax.text(x[i] + w / 2, sub_r[i] / 2, f"{sub_r[i]:.3f}", ha="center",
+                va="center", fontsize=8, color="white", rotation=90)
+        ax.text(x[i], max(full_r[i], sub_r[i]) + 0.035, f"Δ={d:+.3f}",
+                ha="center", fontsize=8.5, color=color, fontweight="bold")
     ax.axhline(0, color=viz.COLOR_NEUTRAL, linewidth=0.9)
     ax.set_xticks(x)
-    ax.set_xticklabels(reg_names)
+    ax.set_xticklabels(reg_names, fontsize=8.5)
     ax.set_ylabel(viz.axis_label("R²", "r2"))
-    ax.set_ylim(0, 0.78)
-    ridge_delta = feat_res["reg"]["Ridge (alpha=1)"]["delta_r2"]
-    tree_delta = feat_res["reg"]["Regression Tree (d=3)"]["delta_r2"]
+    ax.set_ylim(0, 0.80)
+    ridge_delta = reg["Ridge (alpha=1)"]["delta_r2"]
+    tree_delta = reg["Regression Tree (d=3)"]["delta_r2"]
     ax.set_title(f"回归：Ridge {ridge_delta:+.3f}，回归树 {tree_delta:+.3f}")
-    ax.legend(loc="upper right", fontsize=8)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=2,
+              fontsize=8, frameon=False)
 
-    fig.suptitle("特征消融：剔除确诊期特征 ca 与 thal 对分类与回归的影响",
-                 fontsize=viz.TITLE_FONT_SIZE)
+    fig.suptitle("删除 ca 与 thal 对分类与回归的影响", fontsize=viz.TITLE_FONT_SIZE)
     viz.panel_label(axes[0], "(a)")
     viz.panel_label(axes[1], "(b)")
-    _save(fig, save_path, "特征消融")
+    viz.save(fig, save_path)
 
 
 def plot_split_stability(split_res: Dict[str, object], save_path: Path):
-    """10 次 80/20 单次划分的 R² 分布 vs 固定五折参考线。
+    """10 次随机 80/20 划分的测试 R²：横轴为随机种子，逐种子一个散点。
 
-    每个点代表一次真实划分（show the dots），不把 10 次划分当成独立实验重复。
+    不再使用单一类别横轴加箱线图：10 个种子彼此独立，横轴应显示种子编号，
+    箱线图在这组数据上没有额外的分组含义。
     """
-    fig, ax = plt.subplots(figsize=(viz.FIG_WIDTH_SINGLE, 3.9))
-    r2s = np.asarray(split_res["split_r2"], dtype=float)
-    seeds = split_res["seeds"]
+    seeds = list(split_res["seeds"])
+    r2 = list(split_res["split_r2"])
+    cv_r2 = float(split_res["cv_r2"])
+    mean_r2 = float(split_res["mean_r2"])
+    i_max = int(np.argmax(r2))
+    i_min = int(np.argmin(r2))
 
-    jitter = (np.arange(len(r2s)) % 5 - 2) * 0.012
-    ax.scatter(np.full(len(r2s), 1.0) + jitter, r2s, s=46, color=viz.COLOR_TUNED,
-               edgecolor="white", linewidth=0.6, zorder=3,
-               label=f"{len(r2s)} 次随机 80/20 划分（seed 0–{len(r2s)-1}）")
+    fig, ax = plt.subplots(figsize=(viz.FIG_WIDTH_SINGLE, 4.0))
+    ax.axhline(cv_r2, color=viz.COLOR_BASELINE, linestyle="--", linewidth=1.5,
+               label=f"固定五折 R²={cv_r2:.4f}")
+    ax.axhline(mean_r2, color=viz.COLOR_REFERENCE, linestyle=":", linewidth=1.4,
+               label=f"10 次划分平均 R²={mean_r2:.4f}")
+    ax.scatter(seeds, r2, s=46, color=viz.COLOR_TUNED, edgecolor=viz.COLOR_NEUTRAL,
+               linewidth=0.6, zorder=3, label="单次划分测试 R²")
 
-    bp = ax.boxplot([r2s], positions=[1.0], widths=0.34, patch_artist=True,
-                    showfliers=False, zorder=2)
-    for patch in bp["boxes"]:
-        patch.set(facecolor=viz.COLOR_TUNED, alpha=0.16, edgecolor=viz.COLOR_TUNED)
-    for key in ("medians",):
-        for line in bp[key]:
-            line.set(color=viz.COLOR_TUNED, linewidth=1.6)
-    for key in ("whiskers", "caps"):
-        for line in bp[key]:
-            line.set(color=viz.COLOR_NEUTRAL, linewidth=1.0)
+    ax.set_xlabel("随机种子")
+    ax.set_ylabel(viz.axis_label("测试集 R²", "r2"))
+    ax.set_xticks(seeds)
+    ax.set_xticklabels([str(s) for s in seeds])
 
-    ax.axhline(split_res["cv_r2"], color=viz.COLOR_VALID, linestyle="--", linewidth=1.8,
-               label=f"固定五折折均值 R² = {split_res['cv_r2']:.3f}")
-    ax.axhline(split_res["mean_r2"], color=viz.COLOR_REFERENCE, linestyle=":", linewidth=1.3,
-               label=f"10 次划分均值 = {split_res['mean_r2']:.3f}")
+    # 标注最高与最低：偏移方向按位置选择，确保文字留在绘图区内
+    span = max(r2) - min(r2)
+    pad = span * 0.16 + 0.035
+    ax.set_ylim(min(r2) - pad, max(r2) + pad)
+    for idx, tag in ((i_max, "最高"), (i_min, "最低")):
+        dy = 16 if idx == i_max else -20
+        va = "bottom" if idx == i_max else "top"
+        ax.annotate(f"seed {seeds[idx]}\nR²={r2[idx]:.4f}",
+                    xy=(seeds[idx], r2[idx]), xytext=(0, dy),
+                    textcoords="offset points", ha="center", va=va,
+                    fontsize=8.5, color=viz.COLOR_NEUTRAL,
+                    arrowprops=dict(arrowstyle="-", lw=0.8, color=viz.COLOR_REFERENCE))
 
-    for i, (r, s) in enumerate(zip(r2s, seeds)):
-        if r == r2s.min() or r == r2s.max():
-            ax.annotate(f"seed {s}\n{r:.3f}", (1.0 + jitter[i], r),
-                        xytext=(16, 0 if r == r2s.max() else -4),
-                        textcoords="offset points", fontsize=8,
-                        color=viz.COLOR_NEGATIVE if r < 0 else viz.COLOR_NEUTRAL,
-                        va="center",
-                        arrowprops=dict(arrowstyle="-", lw=0.7, color=viz.COLOR_REFERENCE))
-
-    ax.set_xticks([1.0])
-    ax.set_xticklabels(["回归树 (max_depth=3)"])
-    ax.set_xlim(0.55, 1.45)
-    ax.set_ylabel(viz.axis_label("单次划分测试集 R²", "r2"))
-    ax.set_title(
-        f"单次划分的不稳定性（每次划分内独立拟合中位数填补）\n"
-        f"R² 极差 {split_res['range_r2']:.3f}，标准差 {split_res['std_r2']:.3f}",
-        fontsize=viz.TITLE_FONT_SIZE)
-    ax.legend(loc="lower right", fontsize=8)
-    _save(fig, save_path, "划分稳定性")
+    ax.set_title("随机划分的 R² 波动")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=3,
+              fontsize=7.8, frameon=False)
+    viz.save(fig, save_path)
 
 
 def plot_capacity_ablation(cap_res: Dict[str, object], save_path: Path):
-    """Ridge 原始 13 维 vs 二次多项式扩增特征。"""
+    """Ridge 在 13 维原始特征与 104 维二次多项式特征下的 R² 对比。"""
+    recs = cap_res["records"]
+    alphas = [r["alpha"] for r in recs]
+    x = np.arange(len(alphas))
+    r2_orig = [r["r2_orig"] for r in recs]
+    r2_poly = [r["r2_poly"] for r in recs]
+
     fig, ax = plt.subplots(figsize=(viz.FIG_WIDTH_SINGLE, 4.0))
-    alphas = cap_res["alphas"]
-
-    ax.plot(alphas, [r["r2_orig"] for r in cap_res["records"]],
-            color=viz.COLOR_BASELINE, marker="o", label="原始 13 维线性特征")
-    ax.plot(alphas, [r["r2_poly"] for r in cap_res["records"]],
-            color=viz.COLOR_TUNED, marker="s", linestyle="--",
-            label=f"二次多项式 {cap_res['n_poly_features']} 维特征")
-
-    ax.set_xscale("log")
+    ax.plot(x, r2_orig, color=viz.COLOR_BASELINE, marker="o", label="13 维原始特征")
+    ax.plot(x, r2_poly, color=viz.COLOR_TUNED, marker="s", linestyle="--",
+            label="104 维二次多项式特征")
+    ax.set_xticks(x)
+    ax.set_xticklabels([f"{a:g}" for a in alphas])
     ax.set_xlabel("正则化强度 α（对数刻度）")
-    ax.set_ylabel(viz.axis_label("五折折均值 R²", "r2"))
-    ax.set_title(
-        "模型容量消融：二次特征需极强正则化才追平线性模型",
-        fontsize=viz.TITLE_FONT_SIZE)
+    ax.set_ylabel(viz.axis_label("R²", "r2"))
+    ax.set_ylim(0, 0.62)
+    ax.set_title("扩大特征空间后的验证 R²")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2,
+              fontsize=8, frameon=False)
 
-    best_poly = cap_res["best_poly"]
-    ax.annotate(
-        f"α={best_poly['alpha']:g}: {best_poly['r2_poly']:.3f}\n（弱正则化下严重过拟合）",
-        xy=(best_poly["alpha"], best_poly["r2_poly"]),
-        xytext=(10, -34), textcoords="offset points", fontsize=8,
-        color=viz.COLOR_TUNED,
-        arrowprops=dict(arrowstyle="->", lw=0.8, color=viz.COLOR_TUNED))
+    # 仅在最高 α 处标出两组的最优值，不写结论性措辞
+    best_poly = max(r2_poly)
+    best_orig = max(r2_orig)
+    ax.text(0.02, 0.96,
+            f"验证 R² 最高值：13 维 {best_orig:.4f}，104 维 {best_poly:.4f}",
+            transform=ax.transAxes, fontsize=8.2, va="top",
+            color=viz.COLOR_NEUTRAL)
+    viz.save(fig, save_path)
 
-    ax.legend(loc="lower right")
-    _save(fig, save_path, "容量消融")
-# --------------------------------------------------------------------------
+
 def run_all_ablations(data_dir: str = None) -> Dict[str, object]:
     """运行四项消融实验并输出汇总。"""
     print("\n" + "=" * 78)

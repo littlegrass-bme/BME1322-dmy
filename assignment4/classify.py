@@ -9,7 +9,7 @@
 6. 硬标签 AUC 与连续分数 AUC 的口径对照；
 7. 同一五折上"选参再报告"的乐观偏差，用嵌套五折给出诚实估计。
 
-口径约定：所有 `*_fold_mean` 为五折折均值，`*_oof` 为全表袋外汇总，
+口径约定：所有 `*_fold_mean` 为五折折均值，`*_oof` 为全表折外汇总，
 两者不可混写（见 utils.py 顶部说明）。
 """
 
@@ -305,10 +305,13 @@ def plot_rbf_heatmap(rbf_results: Dict[str, object], save_path: Path,
     best = rbf_results["best"]
     best_col = col_order.index(gammas.index(best["gamma"]))
     best_row = c_values.index(best["C"])
+    # 最优单元格底色通常明亮，橙色文字对比度不足；改用深色粗框 + 黑字白底衬
     ax.add_patch(plt.Rectangle((best_col - 0.5, best_row - 0.5), 1, 1,
-                               fill=False, edgecolor=viz.COLOR_TUNED, linewidth=2.4))
-    ax.text(best_col, best_row - 0.42, "最优", ha="center", va="bottom",
-            fontsize=7.5, color=viz.COLOR_TUNED, fontweight="bold")
+                               fill=False, edgecolor="#111111", linewidth=2.6))
+    ax.text(best_col, best_row - 0.40, "最优", ha="center", va="bottom",
+            fontsize=8.5, color="#111111", fontweight="bold",
+            bbox=dict(boxstyle="round,pad=0.16", fc="white", ec="#111111",
+                      linewidth=0.7, alpha=0.95))
 
     try:
         b_col = col_order.index(gammas.index(baseline_cfg[1]))
@@ -369,7 +372,7 @@ def plot_gamma_overfit(rbf_results: Dict[str, object], save_path: Path, fixed_c:
 
     ax.set_xscale("log")
     ax.set_xlim(gx.min() * 0.55, gx.max() * 2.6)
-    ax.set_ylim(0.0, 1.10)
+    ax.set_ylim(0.60, 1.06)
     base_ticks = list(gx)
     ax.set_xticks(base_ticks)
     ax.set_xticklabels([f"{g:g}" for g in gx], fontsize=viz.TICK_FONT_SIZE)
@@ -396,7 +399,8 @@ def plot_gamma_overfit(rbf_results: Dict[str, object], save_path: Path, fixed_c:
         offset=(-52, 30), color=viz.COLOR_TRAIN)
 
     ax.set_title(
-        f"RBF SVM（C={fixed_c:g}）：γ 增大使训练 AUC 饱和于 1.000，验证 AUC 下降",
+        f"RBF SVM（C={fixed_c:g}）：γ 增大时训练与验证 AUC 的变化\n"
+        f"纵轴范围 {0.60:.2f}–{1.06:.2f}，未从 0 起",
         fontsize=viz.TITLE_FONT_SIZE)
     viz.save(fig, save_path)
 
@@ -477,7 +481,7 @@ def run_all_classification(data_dir: str = None) -> Dict[str, object]:
         fm, oof = det["fold_mean"], det["oof"]
         print(f"{name:<32} Acc(折均)={fm['accuracy']:.4f} F1={fm['f1_pos']:.4f} "
               f"AUC(折均)={fm['auc']:.4f} 训练AUC={fm['train_auc']:.4f} "
-              f"硬标签AUC={oof['auc_hard_labels']:.4f} 连续分AUC(OOF)={oof['auc_pooled_scores']:.4f}")
+              f"硬标签AUC={oof['auc_hard_labels']:.4f} 连续分数AUC(OOF)={oof['auc_pooled_scores']:.4f}")
 
     # 2. Linear SVM C 扫描
     print("\n--- 2. Linear SVM C 扫描 ---")

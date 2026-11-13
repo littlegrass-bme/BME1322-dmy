@@ -11,7 +11,7 @@
 4. R² 与 MAE 排序逆序的残差证据；
 5. 回归朴素参考线（训练折均值）与官方脚本打印口径的对照。
 
-口径约定：``*_fold_mean`` 为五折折均值，``*_oof`` 为全表袋外汇总。
+口径约定：``*_fold_mean`` 为五折折均值，``*_oof`` 为全表折外汇总。
 """
 
 import argparse
@@ -482,143 +482,249 @@ def run_ridge_alpha_scan(
 # --------------------------------------------------------------------------
 def plot_tree_depth_scan(tree_scan: List[Dict[str, object]], save_path: Path,
                          best_r2_depth: str = "3", best_mae_depth: str = "4"):
-    """回归树深度扫描：拆成两幅协调子图，避免把 R²/MAE/叶节点数混在双轴上。
+    """回归树深度扫描：(a) 训练与验证 R²；(b) 平均叶节点数。
 
-    (a) 训练与验证 R² 随树深变化，标出最优验证 R² 的深度与不限制深度时的位置；
-    (b) 平均叶节点数与验证 MAE，仍是两个量纲，因此分左右两个独立面板而不是共轴。
+    (b) 不再叠加 MAE 双纵轴：MAE 的逐深度结果由报告表格承担，
+    避免同一面板出现两个量纲。
     """
     depth_labels = [r["max_depth"] for r in tree_scan]
     x = np.arange(len(depth_labels))
 
-    fig, axes = plt.subplots(1, 2, figsize=(viz.FIG_WIDTH_DOUBLE, 3.6))
+    fig, axes = plt.subplots(1, 2, figsize=(viz.FIG_WIDTH_DOUBLE, 3.7))
 
     ax = axes[0]
     ax.plot(x, [r["r2_fold_mean"] for r in tree_scan],
-            color=viz.COLOR_VALID, marker="o", label="五折折均值 R²（验证）")
+            color=viz.COLOR_VALID, marker="o", label="验证 R²（五折折均值）")
     ax.plot(x, [r["train_r2_fold_mean"] for r in tree_scan],
-            color=viz.COLOR_TRAIN, linestyle="--", marker="^", label="训练集 R²")
+            color=viz.COLOR_TRAIN, linestyle="--", marker="^", label="训练 R²")
     ax.axhline(0, color=viz.COLOR_REFERENCE, linestyle=":", linewidth=1.2,
-               label="均值参考线 R²=0")
+               label="R²=0（均值预测）")
     ax.set_xlabel("最大树深 max_depth")
     ax.set_ylabel(viz.axis_label("R²", "r2"))
     ax.set_xticks(x)
     ax.set_xticklabels(depth_labels, rotation=45, ha="right")
-    ax.set_title(f"验证 R² 在 d={best_r2_depth} 达峰，之后持续回落")
-    ax.legend(loc="upper right")
+    ax.set_ylim(-0.12, 1.14)
+    ax.set_title(f"验证 R² 在 d={best_r2_depth} 最高，之后下降")
+    ax.legend(loc="center left", fontsize=8, framealpha=0.92)
 
     idx_r2 = depth_labels.index(best_r2_depth)
     viz.annotate_best(ax, x[idx_r2], tree_scan[idx_r2]["r2_fold_mean"],
-                      f"最优 R²\nd={best_r2_depth}", offset=(0, 16))
+                      f"最高验证 R²\nd={best_r2_depth}", offset=(6, -30))
 
     ax = axes[1]
     ax.plot(x, [r["mean_leaves"] for r in tree_scan],
-            color=viz.COLOR_TUNED, marker="s", linestyle="--",
-            label="平均叶节点数（左轴）")
+            color=viz.COLOR_TUNED, marker="s", linestyle="--", label="平均叶节点数")
     ax.set_xlabel("最大树深 max_depth")
-    ax.set_ylabel("平均叶节点数（个，左轴）", color=viz.COLOR_TUNED)
-    ax.tick_params(axis="y", labelcolor=viz.COLOR_TUNED)
+    ax.set_ylabel("平均叶节点数（个）")
     ax.set_xticks(x)
     ax.set_xticklabels(depth_labels, rotation=45, ha="right")
-    ax.set_title("叶节点数近似指数增长（两轴含义不同）")
-    ax.legend(loc="upper left")
+    ax.set_title("叶节点数随树深增加")
+    ax.legend(loc="upper left", fontsize=8, framealpha=0.92)
 
-    # 右轴画 MAE：刻度用中性灰并在图例中显式声明"右轴"，避免读数错轴
-    ax2 = ax.twinx()
-    ax2.spines["right"].set_visible(True)
-    ax2.plot(x, [r["mae_fold_mean"] for r in tree_scan],
-             color=viz.COLOR_NEUTRAL, marker="^", label="五折折均值 MAE（右轴）")
-    ax2.set_ylabel(viz.axis_label("MAE（右轴）", "mae"), color=viz.COLOR_NEUTRAL)
-    ax2.tick_params(axis="y", labelcolor=viz.COLOR_NEUTRAL)
-    ax2.grid(False)
-    h1, l1 = ax.get_legend_handles_labels()
-    h2, l2 = ax2.get_legend_handles_labels()
-    ax.legend(h1 + h2, l1 + l2, loc="upper left", fontsize=8)
-    idx_mae = depth_labels.index(best_mae_depth)
-    viz.annotate_best(ax2, x[idx_mae], tree_scan[idx_mae]["mae_fold_mean"],
-                      f"最优 MAE\nd={best_mae_depth}", offset=(10, 14),
-                      color=viz.COLOR_NEUTRAL)
-
-    fig.suptitle("回归树预剪枝：最大树深扫描与复杂度控制",
-                 fontsize=viz.TITLE_FONT_SIZE)
+    fig.suptitle("回归树预剪枝：最大树深扫描", fontsize=viz.TITLE_FONT_SIZE)
     viz.panel_label(axes[0], "(a)")
     viz.panel_label(axes[1], "(b)")
     viz.save(fig, save_path)
 
 
 def plot_ccp_curve(ccp_res: Dict[str, object], save_path: Path, preprune_r2: float = None):
-    """后剪枝强度 vs 泛化性能。每个点都是折均值；选参在训练折内部完成。"""
+    """后剪枝强度与泛化性能。每个点都是折均值；选参在训练折内部完成。"""
     s = ccp_res["summary"]
     x = np.array(s["curve_quantile"], dtype=float)
     y = np.array(s["curve_mean_test_r2"], dtype=float)
     leaves = np.array(s["curve_mean_leaves"], dtype=float)
 
-    fig, axes = plt.subplots(1, 2, figsize=(viz.FIG_WIDTH_DOUBLE, 3.4))
+    fig, axes = plt.subplots(1, 2, figsize=(viz.FIG_WIDTH_DOUBLE, 3.6))
 
     ax = axes[0]
-    ax.plot(x, y, color=viz.COLOR_VALID, marker="o", label="五折折均值测试 R²")
+    ax.plot(x, y, color=viz.COLOR_VALID, marker="o", label="测试 R²（五折折均值）")
     if preprune_r2 is not None:
         ax.axhline(preprune_r2, color=viz.COLOR_REFERENCE, linestyle=":", linewidth=1.3,
-                   label=f"预剪枝 d=3 折均值 R²={preprune_r2:.3f}")
+                   label=f"预剪枝 d=3：R²={preprune_r2:.3f}")
     peak = float(s["descriptive_curve_peak_quantile"])
     peak_r2 = float(s["descriptive_curve_peak_mean_test_r2"])
     # 该峰值是"跨外层测试折平均"的描述性曲线最高点，含测试折信息，
     # 不是选参结果，也不能当作后剪枝的性能结论。
     viz.annotate_best(ax, peak, peak_r2,
-                      f"描述性曲线峰值\n分位 {peak:.2f}（不作性能结论）", offset=(0, 18))
-    ax.set_xlabel("剪枝强度：训练折剪枝路径 α 的分位位置")
+                      f"曲线最高点\n分位 {peak:.2f}", offset=(-6, 20))
+    ax.set_xlabel("剪枝路径相对位置（由弱到强）")
     ax.set_ylabel(viz.axis_label("测试 R²", "r2"))
-    ax.set_title("后剪枝强度与泛化性能")
-    ax.legend(loc="lower left", fontsize=8)
+    ax.set_ylim(min(y.min(), (preprune_r2 or y.min())) - 0.05, y.max() + 0.075)
+    ax.set_title("剪枝强度与测试 R²")
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.36), ncol=2,
+              fontsize=8, frameon=False)
 
     ax = axes[1]
     ax.plot(x, leaves, color=viz.COLOR_TUNED, marker="s", linestyle="--", label="平均叶节点数")
-    ax.set_xlabel("剪枝强度：训练折剪枝路径 α 的分位位置")
+    ax.set_xlabel("剪枝路径相对位置（由弱到强）")
     ax.set_ylabel("平均叶节点数（个）")
-    ax.set_title("剪枝强度与树规模")
-    ax.legend(loc="upper right", fontsize=8)
+    ax.set_title("剪枝强度与叶节点数")
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.36), ncol=1,
+              fontsize=8, frameon=False)
 
     for ax in axes:
         ax.set_xticks(np.round(np.arange(0, 1.01, 0.2), 1))
 
-    fig.suptitle("代价复杂度后剪枝：候选 α 只在训练折内生成，外层测试折未参与选参",
-                 fontsize=viz.TITLE_FONT_SIZE)
+    fig.suptitle("后剪枝：剪枝强度与泛化表现", fontsize=viz.TITLE_FONT_SIZE)
     viz.panel_label(axes[0], "(a)")
     viz.panel_label(axes[1], "(b)")
     viz.save(fig, save_path)
+
+
+FEATURE_CN = {
+    "age": "年龄",
+    "sex": "性别",
+    "cp": "胸痛类型",
+    "trestbps": "静息血压",
+    "chol": "胆固醇",
+    "fbs": "空腹血糖",
+    "restecg": "静息心电",
+    "thalach": "最大心率",
+    "exang": "运动心绞痛",
+    "oldpeak": "ST 段压低",
+    "slope": "ST 斜率",
+    "ca": "显影血管支数",
+    "thal": "心肌灌注编码",
+}
+
+
+def _fmt_value(v: float) -> str:
+    """阈值统一保留 1 位小数，整数阈值不显示多余零。"""
+    return f"{v:g}" if float(v).is_integer() else f"{v:.1f}"
+
+
+def _draw_tree_cn(tree, feature_names: List[str], ax, max_depth_show=None,
+                  leaf_fontsize=8.0):
+    """手绘中文节点回归树。
+
+    每个节点显示三行：分裂条件（或叶节点标记）、样本数与预测值、均方离差。
+    左分支满足条件，右分支不满足。节点填充色深浅编码预测值大小（越大越深），
+    与置信度无关。
+    """
+    from matplotlib.patches import FancyBboxPatch
+
+    t_ = tree.tree_
+    # sklearn 的 tree_.value 已存节点均值（回归树每节点只有 1 个输出），无需再除以样本数
+    values = t_.value.reshape(len(t_.n_node_samples), -1)[:, 0]
+    impur = t_.impurity
+
+    # 计算每个节点的横向位置（叶节点等距排开）与纵向层级
+    pos = {}
+    order = [0]
+
+    def assign(node, depth, lo, hi):
+        if t_.children_left[node] == -1 or (max_depth_show is not None and depth >= max_depth_show):
+            pos[node] = ((lo + hi) / 2.0, depth)
+            return
+        l, r = t_.children_left[node], t_.children_right[node]
+        # 依据样本数比例分割横向区间
+        nl, nr = t_.n_node_samples[l], t_.n_node_samples[r]
+        mid = lo + (hi - lo) * nl / (nl + nr)
+        pos[node] = ((lo + hi) / 2.0, depth)
+        assign(l, depth + 1, lo, mid)
+        assign(r, depth + 1, mid, hi)
+
+    assign(0, 0, 0.0, 1.0)
+
+    vmin, vmax = float(values.min()), float(values.max())
+    cmap = plt.get_cmap(viz.CMAP_SEQUENTIAL)
+    span = max(vmax - vmin, 1e-9)
+
+    for node, (x, d) in pos.items():
+        y = -d
+        is_leaf = t_.children_left[node] == -1 or (max_depth_show is not None and d >= max_depth_show)
+        val = float(values[node])
+        n = int(t_.n_node_samples[node])
+        frac = (val - vmin) / span
+        face = cmap(0.10 + 0.72 * frac)
+        lum = 0.299 * face[0] + 0.587 * face[1] + 0.114 * face[2]
+        txt_color = "white" if lum < 0.55 else "#1a1a1a"
+
+        if is_leaf:
+            head = "叶节点"
+        else:
+            raw = feature_names[t_.feature[node]]
+            fname = FEATURE_CN.get(raw, raw)
+            thr = t_.threshold[node]
+            head = f"{fname} ≤ {_fmt_value(thr)}"
+
+        body = f"{head}\nn={n}  预测={val:.2f}\n均方离差={impur[node]:.2f}"
+
+        box = FancyBboxPatch(
+            (x - 0.088, y - 0.085), 0.176, 0.17,
+            boxstyle="round,pad=0.006", linewidth=0.9,
+            edgecolor=viz.COLOR_NEUTRAL, facecolor=face, zorder=2)
+        ax.add_patch(box)
+        ax.text(x, y, body, ha="center", va="center", fontsize=leaf_fontsize,
+                color=txt_color, zorder=3, linespacing=1.25)
+
+        # 连线与分支方向标注
+        for child, side in ((t_.children_left[node], "满足"), (t_.children_right[node], "不满足")):
+            if child == -1 or child not in pos:
+                continue
+            cx, cd = pos[child]
+            cy = -cd
+            ax.plot([x, cx], [y - 0.085, cy + 0.085], color=viz.COLOR_NEUTRAL,
+                    linewidth=0.9, zorder=1)
+            mx, my = (x + cx) / 2.0, (y + cy) / 2.0
+            dir_word = "是" if side == "满足" else "否"
+            ax.text(mx, my, dir_word, ha="center", va="center", fontsize=7.2,
+                    color=viz.COLOR_NEUTRAL, zorder=4,
+                    bbox=dict(boxstyle="round,pad=0.10", fc="white",
+                              ec="none", alpha=0.85))
+
+    xs = [p[0] for p in pos.values()]
+    ys = [p[1] for p in pos.values()]
+    ax.set_xlim(min(xs) - 0.13, max(xs) + 0.13)
+    ax.set_ylim(min(ys) - 0.55, max(ys) + 0.42)
+    ax.axis("off")
+
+
+def _add_tree_colorbar(fig, ax, values, label="预测值（num 均值）"):
+    """为树图添加颜色条，说明填充色编码的是预测值大小。"""
+    from matplotlib.cm import ScalarMappable
+    from matplotlib.colors import Normalize
+
+    sm = ScalarMappable(norm=Normalize(vmin=float(values.min()), vmax=float(values.max())),
+                        cmap=plt.get_cmap(viz.CMAP_SEQUENTIAL))
+    sm.set_array([])
+    cbar = fig.colorbar(sm, ax=ax, fraction=0.022, pad=0.015)
+    cbar.set_label(label, fontsize=8.5)
+    cbar.ax.tick_params(labelsize=8)
 
 
 def plot_postpruned_tree(interp: Dict[str, object], feature_names: List[str], save_path: Path):
     """真正的后剪枝树结构图（全数据重拟合，仅用于结构解释）。"""
     tree = interp["tree"]
     n_leaves = int(interp["leaves"])
-    fig_w = min(10.0, max(6.8, 1.4 * n_leaves))
-    fig, ax = plt.subplots(figsize=(fig_w, 6.6))
-    plot_tree(tree, feature_names=feature_names, filled=True, rounded=True,
-              precision=2, fontsize=10, ax=ax,
-              impurity=True, node_ids=False, proportion=False)
+    depth = int(interp["depth"])
+    fig_w = min(12.5, max(9.0, 1.95 * n_leaves))
+    fig_h = max(4.6, 1.95 * (depth + 1))
+    fig, ax = plt.subplots(figsize=(fig_w, fig_h))
+    _draw_tree_cn(tree, feature_names, ax, leaf_fontsize=11.5)
+    _add_tree_colorbar(fig, ax, tree.tree_.value.reshape(len(tree.tree_.n_node_samples), -1)[:, 0])
     ax.set_title(
-        f"后剪枝回归树（ccp_alpha={interp['alpha']:.4f}，叶节点 {n_leaves} 个，树深 {interp['depth']}）\n"
+        f"后剪枝回归树（ccp_alpha={interp['alpha']:.4f}，{n_leaves} 个叶节点，树深 {depth}）\n"
         f"全数据重拟合，仅展示分裂结构；训练 R²={interp['train_r2']:.3f} 不是泛化性能",
-        fontsize=viz.TITLE_FONT_SIZE)
-    ax.grid(False)
+        fontsize=viz.TITLE_FONT_SIZE, pad=12)
     viz.save(fig, save_path, "后剪枝")
 
 
 def plot_prepruned_tree(
     X: np.ndarray, y: np.ndarray, feature_names: List[str], save_path: Path, depth: int = 3
 ):
-    """预剪枝（max_depth=depth）树结构图。与后剪枝图是两个不同模型。"""
+    """预剪枝（max_depth=depth）树结构图，仅展示前两层以避免叶节点拥挤。"""
     imputer = SimpleImputer(strategy="median").fit(X)
     tree = DecisionTreeRegressor(max_depth=depth, random_state=SEED).fit(imputer.transform(X), y)
-    fig, ax = plt.subplots(figsize=(10.0, 6.2))
-    plot_tree(tree, feature_names=feature_names, filled=True, rounded=True,
-              precision=2, fontsize=10, ax=ax,
-              impurity=True, node_ids=False, proportion=False)
+
+    show = 2  # 只画前两层
+    fig, ax = plt.subplots(figsize=(9.2, 5.0))
+    _draw_tree_cn(tree, feature_names, ax, max_depth_show=show, leaf_fontsize=11.5)
+    _add_tree_colorbar(fig, ax, tree.tree_.value.reshape(len(tree.tree_.n_node_samples), -1)[:, 0])
     ax.set_title(
-        f"预剪枝回归树（max_depth={depth}，叶节点 {tree.get_n_leaves()} 个）\n"
-        f"全数据重拟合，仅展示分裂结构；与后剪枝图不是同一个模型",
-        fontsize=viz.TITLE_FONT_SIZE)
-    ax.grid(False)
+        f"预剪枝回归树（max_depth={depth}，全树 {tree.get_n_leaves()} 个叶节点）\n"
+        f"仅展示前两层分裂；与后剪枝图不是同一个模型",
+        fontsize=viz.TITLE_FONT_SIZE, pad=12)
     viz.save(fig, save_path, "预剪枝")
 
 
@@ -643,34 +749,15 @@ def plot_ridge_coefficients(ridge_res: Dict[str, object], feature_names: List[st
     top_n = 5
     highlight = [viz.COLOR_BASELINE, viz.COLOR_TUNED, viz.COLOR_POSITIVE,
                  viz.COLOR_TRAIN, viz.COLOR_NEUTRAL]
-    label_items = []
     for rank, j in enumerate(order):
         if rank < top_n:
             ax.plot(alphas, coef_matrix[:, j], marker="o", markersize=3.0,
                     linewidth=1.8, color=highlight[rank], zorder=3)
-            label_items.append((coef_matrix[-1, j], feature_names[j],
-                                highlight[rank], "bold", "normal"))
         else:
             ax.plot(alphas, coef_matrix[:, j], linewidth=1.0,
                     color="#c2c2c2", zorder=2)
-    label_items.append((0.0, "其余 8 个特征", "#7a7a7a", "normal", "italic"))
-
-    # 按末端真实 y 值从大到小排序，自适应分散纵向坐标，彻底避免标签重叠
-    label_items.sort(key=lambda item: item[0], reverse=True)
-    min_dist = 0.026
-    adj_y = [item[0] for item in label_items]
-    for i in range(1, len(adj_y)):
-        if adj_y[i - 1] - adj_y[i] < min_dist:
-            adj_y[i] = adj_y[i - 1] - min_dist
-
-    for (orig_y, name, color, weight, style), y_pos in zip(label_items, adj_y):
-        has_shift = abs(orig_y - y_pos) > 0.006
-        ax.annotate(name, xy=(alphas[-1], orig_y),
-                    xytext=(alphas[-1] * 1.08, y_pos),
-                    textcoords="data",
-                    fontsize=8, color=color, va="center",
-                    fontweight=weight, fontstyle=style,
-                    arrowprops=dict(arrowstyle="-", color=color, linewidth=0.6, alpha=0.6) if has_shift else None)
+    # 左图不重复标注特征名：右侧条形图已完整给出 13 个特征的名称与系数，
+    # 末端文字在 alpha 较大时相互挤压，反而降低可读性。
 
     ax.axhline(0, color=viz.COLOR_REFERENCE, linestyle="--", linewidth=1.0)
     ax.axvline(best_alpha, color=viz.COLOR_TUNED, linestyle=":", linewidth=1.4)
@@ -678,10 +765,10 @@ def plot_ridge_coefficients(ridge_res: Dict[str, object], feature_names: List[st
                 xytext=(4, 0), textcoords="offset points", fontsize=8,
                 color=viz.COLOR_TUNED, rotation=90, va="top")
     ax.set_xscale("log")
-    ax.set_xlim(alphas[0] * 0.7, alphas[-1] * 3.2)
+    ax.set_xlim(alphas[0] * 0.7, alphas[-1] * 1.9)
     ax.set_xlabel("正则化强度 α（对数刻度）")
     ax.set_ylabel("标准化回归系数 β")
-    ax.set_title("岭迹：系数随 α 平滑收缩，无一归零")
+    ax.set_title("系数随 α 的收缩轨迹")
 
     ax = axes[1]
     ordered = np.argsort(coef_best)
@@ -700,7 +787,7 @@ def plot_ridge_coefficients(ridge_res: Dict[str, object], feature_names: List[st
                 va="center", ha="left" if v >= 0 else "right", fontsize=7.8)
     ax.set_xlim(min(vals) - span * 0.28, max(vals) + span * 0.26)
 
-    fig.suptitle("Ridge 回归：系数收缩轨迹与选定参数权重",
+    fig.suptitle("岭回归：系数收缩轨迹与选定 α 下的权重",
                  fontsize=viz.TITLE_FONT_SIZE)
     viz.panel_label(axes[0], "(a)")
     viz.panel_label(axes[1], "(b)")
@@ -717,6 +804,8 @@ def plot_metric_conflict(
     """R² 与 MAE 排序逆序的误差结构证据。
 
     比较深度由调用方显式传入（旧版写死 3 与 5，与正文讨论的 3 与 4 不符）。
+    图例统一放在绘图区上方外侧，柱顶数值完整可见；最大误差样本只在左图标注，
+    不跨越面板。
     """
     mapping = {r["max_depth"]: r for r in tree_scan}
     if shallow not in mapping or deep not in mapping:
@@ -733,7 +822,7 @@ def plot_metric_conflict(
     p_se = sq_s[large].sum() / sq_s.sum() * 100
     p_mae = err_s[large].sum() / err_s.sum() * 100
 
-    fig, axes = plt.subplots(1, 2, figsize=(viz.FIG_WIDTH_DOUBLE, 3.8))
+    fig, axes = plt.subplots(1, 2, figsize=(viz.FIG_WIDTH_DOUBLE, 4.0))
 
     # (a) 大误差样本对两种误差总量的贡献占比
     ax = axes[0]
@@ -747,12 +836,13 @@ def plot_metric_conflict(
     ax.set_xticks(x)
     ax.set_xticklabels(cats)
     ax.set_ylabel("贡献占比（%）")
-    ax.set_ylim(0, 112)
-    ax.set_title(f"max_depth={shallow}：少数大误差样本主导平方误差")
-    ax.legend(loc="upper left")
+    ax.set_ylim(0, 125)
+    ax.set_title(f"max_depth={shallow}：大误差样本的贡献占比")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.20), ncol=2,
+              fontsize=8, frameon=False)
     for xi, (a, b) in enumerate(zip([100, p_mae], [100, p_se])):
-        ax.text(xi - w / 2, a + 2, f"{a:.0f}%", ha="center", fontsize=8)
-        ax.text(xi + w / 2, b + 2, f"{b:.0f}%", ha="center", fontsize=8)
+        ax.text(xi - w / 2, a + 2.5, f"{a:.0f}%", ha="center", fontsize=8)
+        ax.text(xi + w / 2, b + 2.5, f"{b:.0f}%", ha="center", fontsize=8)
 
     # (b) 深度加深后逐样本平方误差的变化
     ax = axes[1]
@@ -764,30 +854,17 @@ def plot_metric_conflict(
                label="零点：误差无变化")
     ax.set_xlabel(f"逐样本平方误差变化 e²(d={deep}) − e²(d={shallow})")
     ax.set_ylabel("样本数（个）")
-    ax.set_title(f"d={shallow}→{deep}：多数改善，少数急剧恶化")
-    ax.legend(loc="upper left")
+    ax.set_title(f"d={shallow}→{deep}：平方误差变化分布")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.20), ncol=1,
+              fontsize=8, frameon=False)
 
-    idx_max = int(np.argmax(err_s))
-    ax.annotate(
-        f"最大误差样本 #{idx_max}\n真实 num={y_true[idx_max]:.0f}，"
-        f"d={shallow} 预测 {pred_s[idx_max]:.2f}，d={deep} 预测 {pred_d[idx_max]:.2f}",
-        xy=(diff[idx_max], 1.2),
-        xytext=(-4, 34), textcoords="offset points",
-        fontsize=8, ha="right",
-        arrowprops=dict(arrowstyle="->", lw=0.9, color=viz.COLOR_NEUTRAL),
-        bbox=dict(boxstyle="round,pad=0.3", fc="white", ec=viz.COLOR_REFERENCE, lw=0.7),
-    )
-
-    fig.suptitle(
-        f"R² 与 MAE 排序逆序的误差结构证据：R² 分别为 {row_s['r2_fold_mean']:.3f} vs "
-        f"{row_d['r2_fold_mean']:.3f}，MAE 分别为 {row_s['mae_fold_mean']:.3f} vs "
-        f"{row_d['mae_fold_mean']:.3f}",
-        fontsize=viz.TITLE_FONT_SIZE)
+    fig.suptitle("R² 与 MAE 的排序差异：少数大误差样本对平方误差的集中贡献",
+                 fontsize=viz.TITLE_FONT_SIZE)
     viz.panel_label(axes[0], "(a)")
     viz.panel_label(axes[1], "(b)")
     viz.save(fig, save_path)
-# 主流程
-# --------------------------------------------------------------------------
+
+
 def run_all_regression(data_dir: str = None) -> Dict[str, object]:
     """执行回归线全部实验，返回结果字典并生成图表。"""
     data_path = find_data_dir(data_dir)
