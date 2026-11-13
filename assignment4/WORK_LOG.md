@@ -18,7 +18,7 @@
 | 远程 | `https://github.com/littlegrass-bme/BME1322-dmy.git` |
 | 分支 | `assignment4` |
 | 修订前基点 commit | `a02261f7a04a17a41ce8606aec87aeaf2f9331fd`（`feat(assignment4): complete medical data classification and regression study`）|
-| 本轮提交 commit | 见第 9 节（提交后回填）|
+| 本轮提交 commit | `ee28a6f03c7d6634a2e7b78a09f037f30ae2a3e1`（fix(assignment4): 修复泄漏与口径缺陷，重跑全部实验与图表）|
 | 本轮开始前工作区状态 | 干净，仅有一处与本轮无关的未提交删除 `assignment0/1.png`（已 `git checkout` 原样恢复，未纳入本轮改动）|
 
 本轮开始时先执行了 `git fetch origin` 确认本地与 `origin/assignment4` 同步，
@@ -2094,3 +2094,33 @@ subprocess.run([py, str(script), "--verify", str(mine_path)],
 - **Luna Worker 校验**：白名单 29 项 100% 在位，15 张图字节零变化，26 条图引用零死链，
   空间对账完全吻合；编码缺陷独立复现并确认修复后 `[PASS]`。
 - **状态结论**：**双审一致通过**。
+
+
+---
+
+## 11. 提交与推送记录
+
+| 项目 | 值 |
+| :--- | :--- |
+| 分支 | ssignment4 |
+| 修订前基点 | 02261f7a04a17a41ce8606aec87aeaf2f9331fd |
+| 本轮提交 | ee28a6f03c7d6634a2e7b78a09f037f30ae2a3e1 |
+| 提交信息 | ix(assignment4): 修复泄漏与口径缺陷，重跑全部实验与图表 |
+| 远程 | origin/assignment4 |
+| 改动规模 | 27 个文件，+5235 / -1079 |
+| 新增文件 | WORK_LOG.md、iz.py、explore.py、4 张新图 |
+| 未修改 | 
+eport.md、nalysis.md（等 Gemini 按第 5 节更新）|
+
+**Git 操作边界遵守情况**：
+
+| 约束 | 状态 |
+| :--- | :--- |
+| 只在 ssignment4 分支工作 | 是 |
+| 未合并到 main | 是 |
+| 未 force push | 是 |
+| 未 reset | 是 |
+| 未改动其他 Assignment | 是（ssignment0–ssignment3 零改动）|
+| 未使用 git clean -f | 是（该命令会删除 7 个必需交付物，已由双审确认禁用）|
+| 提交前检查 git diff / git status | 是 |
+| 确认无 CSV / splits.json / __pycache__ / 临时 JSON 入库 | 是 |
