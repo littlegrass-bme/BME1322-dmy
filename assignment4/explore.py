@@ -17,6 +17,7 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -90,22 +91,31 @@ def plot_feature_vs_label(X: np.ndarray, y_reg: np.ndarray, feature_names: list,
     fig, ax = plt.subplots(figsize=(viz.FIG_WIDTH_SINGLE, 4.2))
 
     groups = [values[y_reg == v] for v in levels]
+    # 箱体与散点共用同一单色系色阶（蓝色系，与 viz.COLOR_BASELINE 同族）：
+    # num 是有序等级，用由浅到深的同色系同时编码等级与分布，
+    # 不用跨色相的 viridis，避免读者把色相差异误读成类别差异。
+    base = mcolors.to_rgb(viz.COLOR_BASELINE)
+    cmap = mcolors.LinearSegmentedColormap.from_list(
+        "a4_blue_ramp", [(1.0, 1.0, 1.0), base])
+    shades = [cmap(t) for t in np.linspace(0.34, 0.95, len(levels))]
+
     bp = ax.boxplot(groups, positions=levels, widths=0.5, patch_artist=True,
                     showfliers=False, zorder=2)
-    for patch in bp["boxes"]:
-        patch.set(facecolor="white", edgecolor=viz.COLOR_NEUTRAL, alpha=0.85)
-    for key in ("medians",):
-        for line in bp[key]:
-            line.set(color=viz.COLOR_BASELINE, linewidth=1.8)
+    for patch, c in zip(bp["boxes"], shades):
+        patch.set(facecolor=c, edgecolor=viz.COLOR_NEUTRAL, alpha=0.55,
+                  linewidth=0.9)
+    for line, c in zip(bp["medians"], shades):
+        # 中位线用同色系的深色描边，保证在浅色箱体上仍可辨认
+        line.set(color=viz.COLOR_NEUTRAL, linewidth=1.8, zorder=4)
     for key in ("whiskers", "caps"):
         for line in bp[key]:
             line.set(color=viz.COLOR_REFERENCE, linewidth=1.0)
 
-    for v in levels:
+    for v, c in zip(levels, shades):
         g = values[y_reg == v]
         xj = v + rng.uniform(-0.19, 0.19, size=len(g))
-        ax.scatter(xj, g, s=13, alpha=0.55, color=viz.COLOR_TUNED,
-                   edgecolor="none", zorder=3)
+        ax.scatter(xj, g, s=13, alpha=0.68, color=c,
+                   edgecolor=viz.COLOR_NEUTRAL, linewidth=0.25, zorder=3)
         ax.text(v, np.nanmax(values) + 0.35,
                 f"n={len(g)}", ha="center", fontsize=8, color=viz.COLOR_NEUTRAL)
 
