@@ -363,12 +363,15 @@ def plot_feature_ablation(feat_res: Dict[str, object], save_path: Path):
         d = sub[i] - full[i]
         ax.text(x[i] - w / 2, full[i] + 0.012, f"{full[i]:.3f}", ha="center", fontsize=8)
         ax.text(x[i] + w / 2, sub[i] + 0.012, f"{sub[i]:.3f}", ha="center", fontsize=8)
-        ax.text(x[i], min(full[i], sub[i]) - 0.06, f"Δ={d:+.3f}",
-                ha="center", fontsize=8.5, color=viz.COLOR_NEGATIVE, fontweight="bold")
+        higher_y = max(full[i], sub[i]) + 0.052
+        ax.text(x[i], higher_y, f"Δ={d:+.3f}",
+                ha="center", fontsize=8.5, color=viz.COLOR_NEGATIVE, fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.18", facecolor="white", edgecolor="#d0d0d0",
+                          linewidth=0.6, alpha=0.9))
     ax.set_xticks(x)
     ax.set_xticklabels(cls_names)
     ax.set_ylabel(viz.axis_label("AUC", "auc"))
-    ax.set_ylim(0, 1.0)
+    ax.set_ylim(0, 1.08)
     n_down = sum(1 for d in (sub[i] - full[i] for i in range(len(cls_names))) if d < 0)
     ax.set_title(f"分类：{n_down}/{len(cls_names)} 个模型的 AUC 下降")
     ax.legend(loc="lower right", fontsize=8)
@@ -384,19 +387,22 @@ def plot_feature_ablation(feat_res: Dict[str, object], save_path: Path):
         ax.text(x[i] - w / 2, full_r[i] + 0.012, f"{full_r[i]:.3f}", ha="center", fontsize=8)
         ax.text(x[i] + w / 2, sub_r[i] + 0.012, f"{sub_r[i]:.3f}", ha="center", fontsize=8)
         color = viz.COLOR_POSITIVE if d > 0 else viz.COLOR_NEGATIVE
-        ax.text(x[i], min(full_r[i], sub_r[i]) - 0.055, f"Δ={d:+.3f}",
-                ha="center", fontsize=8.5, color=color, fontweight="bold")
+        higher_y = max(full_r[i], sub_r[i]) + 0.052
+        ax.text(x[i], higher_y, f"Δ={d:+.3f}",
+                ha="center", fontsize=8.5, color=color, fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.18", facecolor="white", edgecolor="#d0d0d0",
+                          linewidth=0.6, alpha=0.9))
     ax.axhline(0, color=viz.COLOR_NEUTRAL, linewidth=0.9)
     ax.set_xticks(x)
     ax.set_xticklabels(reg_names)
     ax.set_ylabel(viz.axis_label("R²", "r2"))
-    ax.set_ylim(0, 0.66)
+    ax.set_ylim(0, 0.78)
     ridge_delta = feat_res["reg"]["Ridge (alpha=1)"]["delta_r2"]
     tree_delta = feat_res["reg"]["Regression Tree (d=3)"]["delta_r2"]
     ax.set_title(f"回归：Ridge {ridge_delta:+.3f}，回归树 {tree_delta:+.3f}")
     ax.legend(loc="upper right", fontsize=8)
 
-    fig.suptitle("特征消融：剔除确诊期特征 ca 与 thal（五折折均值，两面板纵轴含义不同）",
+    fig.suptitle("特征消融：剔除确诊期特征 ca 与 thal 对分类与回归的影响",
                  fontsize=viz.TITLE_FONT_SIZE)
     viz.panel_label(axes[0], "(a)")
     viz.panel_label(axes[1], "(b)")

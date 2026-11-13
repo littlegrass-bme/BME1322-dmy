@@ -166,14 +166,13 @@ def run_regression_as_classifier(
             marker="v", linestyle=":", label="Precision")
     ax.set_xlabel("二值化截断阈值（对 num 的预测值取 ≥ 阈值判为阳性）")
     ax.set_ylabel("指标得分（↑ 越高越好）")
-    ax.set_ylim(0.55, 1.0)
+    ax.set_ylim(0.48, 1.02)
     ax.set_xticks(ths)
     ax.set_title(f"Ridge α={ridge_alpha:g}：阈值升高则查全降、查准升")
-    ax.legend(loc="center left", fontsize=8)
+    ax.legend(loc="lower left", fontsize=8)
 
-    fig.suptitle(
-        "回归模型改造为分类器（全部使用五折袋外预测，AUC 与曲线口径一致）",
-        fontsize=viz.TITLE_FONT_SIZE)
+    fig.suptitle("回归模型改造为分类器（五折袋外预测）",
+                 fontsize=viz.TITLE_FONT_SIZE)
     viz.panel_label(axes[0], "(a)")
     viz.panel_label(axes[1], "(b)")
     save_path = FIG_DIR / "reg_as_classifier.png"

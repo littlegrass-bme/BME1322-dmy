@@ -535,10 +535,10 @@ def plot_tree_depth_scan(tree_scan: List[Dict[str, object]], save_path: Path,
     ax.legend(h1 + h2, l1 + l2, loc="upper left", fontsize=8)
     idx_mae = depth_labels.index(best_mae_depth)
     viz.annotate_best(ax2, x[idx_mae], tree_scan[idx_mae]["mae_fold_mean"],
-                      f"最优 MAE\nd={best_mae_depth}", offset=(6, -26),
+                      f"最优 MAE\nd={best_mae_depth}", offset=(10, 14),
                       color=viz.COLOR_NEUTRAL)
 
-    fig.suptitle("回归树预剪枝：深度扫描（(b) 左轴叶节点数、右轴 MAE，两轴数值不可互相比较）",
+    fig.suptitle("回归树预剪枝：最大树深扫描与复杂度控制",
                  fontsize=viz.TITLE_FONT_SIZE)
     viz.panel_label(axes[0], "(a)")
     viz.panel_label(axes[1], "(b)")
@@ -643,21 +643,34 @@ def plot_ridge_coefficients(ridge_res: Dict[str, object], feature_names: List[st
     top_n = 5
     highlight = [viz.COLOR_BASELINE, viz.COLOR_TUNED, viz.COLOR_POSITIVE,
                  viz.COLOR_TRAIN, viz.COLOR_NEUTRAL]
+    label_items = []
     for rank, j in enumerate(order):
         if rank < top_n:
             ax.plot(alphas, coef_matrix[:, j], marker="o", markersize=3.0,
                     linewidth=1.8, color=highlight[rank], zorder=3)
-            ax.annotate(feature_names[j],
-                        xy=(alphas[-1], coef_matrix[-1, j]),
-                        xytext=(3, 0), textcoords="offset points",
-                        fontsize=8, color=highlight[rank], va="center",
-                        fontweight="bold")
+            label_items.append((coef_matrix[-1, j], feature_names[j],
+                                highlight[rank], "bold", "normal"))
         else:
             ax.plot(alphas, coef_matrix[:, j], linewidth=1.0,
                     color="#c2c2c2", zorder=2)
-    ax.annotate("其余 8 个特征", xy=(alphas[-1], 0.0), xytext=(3, 0),
-                textcoords="offset points", fontsize=8, color="#7a7a7a",
-                va="center", style="italic")
+    label_items.append((0.0, "其余 8 个特征", "#7a7a7a", "normal", "italic"))
+
+    # 按末端真实 y 值从大到小排序，自适应分散纵向坐标，彻底避免标签重叠
+    label_items.sort(key=lambda item: item[0], reverse=True)
+    min_dist = 0.026
+    adj_y = [item[0] for item in label_items]
+    for i in range(1, len(adj_y)):
+        if adj_y[i - 1] - adj_y[i] < min_dist:
+            adj_y[i] = adj_y[i - 1] - min_dist
+
+    for (orig_y, name, color, weight, style), y_pos in zip(label_items, adj_y):
+        has_shift = abs(orig_y - y_pos) > 0.006
+        ax.annotate(name, xy=(alphas[-1], orig_y),
+                    xytext=(alphas[-1] * 1.08, y_pos),
+                    textcoords="data",
+                    fontsize=8, color=color, va="center",
+                    fontweight=weight, fontstyle=style,
+                    arrowprops=dict(arrowstyle="-", color=color, linewidth=0.6, alpha=0.6) if has_shift else None)
 
     ax.axhline(0, color=viz.COLOR_REFERENCE, linestyle="--", linewidth=1.0)
     ax.axvline(best_alpha, color=viz.COLOR_TUNED, linestyle=":", linewidth=1.4)
@@ -665,7 +678,7 @@ def plot_ridge_coefficients(ridge_res: Dict[str, object], feature_names: List[st
                 xytext=(4, 0), textcoords="offset points", fontsize=8,
                 color=viz.COLOR_TUNED, rotation=90, va="top")
     ax.set_xscale("log")
-    ax.set_xlim(alphas[0] * 0.7, alphas[-1] * 2.6)
+    ax.set_xlim(alphas[0] * 0.7, alphas[-1] * 3.2)
     ax.set_xlabel("正则化强度 α（对数刻度）")
     ax.set_ylabel("标准化回归系数 β")
     ax.set_title("岭迹：系数随 α 平滑收缩，无一归零")
@@ -687,7 +700,7 @@ def plot_ridge_coefficients(ridge_res: Dict[str, object], feature_names: List[st
                 va="center", ha="left" if v >= 0 else "right", fontsize=7.8)
     ax.set_xlim(min(vals) - span * 0.28, max(vals) + span * 0.26)
 
-    fig.suptitle("Ridge 正则化：系数收缩轨迹与最终取值（系数为标准化空间，不代表因果效应）",
+    fig.suptitle("Ridge 回归：系数收缩轨迹与选定参数权重",
                  fontsize=viz.TITLE_FONT_SIZE)
     viz.panel_label(axes[0], "(a)")
     viz.panel_label(axes[1], "(b)")
