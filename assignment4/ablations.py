@@ -37,7 +37,7 @@ from sklearn.preprocessing import PolynomialFeatures, StandardScaler
 from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeRegressor
 
-from assignment4.utils import (
+from assignment4.support.utils import (
     RANDOM_SEED,
     evaluate_classifier_cv,
     evaluate_classifier_detailed,
@@ -48,8 +48,8 @@ from assignment4.utils import (
     load_splits,
     make_pipeline,
 )
-from assignment4 import viz
-from assignment4.utils import ensure_utf8_stdout
+from assignment4.support import viz
+from assignment4.support.utils import ensure_utf8_stdout
 
 ensure_utf8_stdout()
 
@@ -334,10 +334,6 @@ def run_ablation_capacity(data_dir: str = None) -> Dict[str, object]:
 # --------------------------------------------------------------------------
 # 绘图（统一走 viz.py 的样式与色彩语义）
 # --------------------------------------------------------------------------
-def _save(fig, path: Path, msg: str):
-    viz.save(fig, path, msg)
-
-
 def plot_feature_ablation(feat_res: Dict[str, object], save_path: Path):
     """特征消融：(a) 分类 AUC；(b) 回归 R²。图例移出绘图区，Δ 标签不压柱顶数值。"""
     fig, axes = plt.subplots(1, 2, figsize=(viz.FIG_WIDTH_DOUBLE, 4.2))

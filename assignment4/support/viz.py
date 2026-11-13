@@ -26,7 +26,8 @@ import numpy as np
 # --------------------------------------------------------------------------
 # 全局样式
 # --------------------------------------------------------------------------
-FIG_DIR = Path(__file__).resolve().parent / "figures"
+ASSIGNMENT_DIR = Path(__file__).resolve().parent.parent
+FIG_DIR = ASSIGNMENT_DIR / "figures"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 DPI = 300
@@ -135,15 +136,6 @@ def annotate_best(ax, x, y, text, offset=(0, 12), color=COLOR_TUNED, fontsize=8.
                         shrinkA=0, shrinkB=3),
         bbox=dict(boxstyle="round,pad=0.25", fc="white", ec=color, lw=0.7, alpha=0.9),
     )
-
-
-def reference_line(ax, y, label, horizontal=True):
-    """朴素参考线/基线参考线，统一灰虚线。"""
-    if horizontal:
-        return ax.axhline(y, color=COLOR_REFERENCE, linestyle=":",
-                          linewidth=1.4, label=label, zorder=1)
-    return ax.axvline(y, color=COLOR_REFERENCE, linestyle=":",
-                      linewidth=1.4, label=label, zorder=1)
 
 
 def panel_label(ax, text):

@@ -19,7 +19,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
@@ -35,7 +35,7 @@ from sklearn.metrics import (
 from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeRegressor
 
-from assignment4.utils import (
+from .utils import (
     RANDOM_SEED,
     evaluate_classifier_detailed,
     find_data_dir,
@@ -43,15 +43,16 @@ from assignment4.utils import (
     load_splits,
     make_pipeline,
 )
-from assignment4 import viz
-from assignment4.utils import ensure_utf8_stdout
+from . import viz
+from .utils import ensure_utf8_stdout
 
 ensure_utf8_stdout()
 
 viz.apply_style()
 
 
-FIG_DIR = Path(__file__).resolve().parent / "figures"
+ASSIGNMENT_DIR = Path(__file__).resolve().parent.parent
+FIG_DIR = ASSIGNMENT_DIR / "figures"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 SEED = RANDOM_SEED
 THRESHOLDS = [0.3, 0.5, 0.7, 1.0]

@@ -24,11 +24,11 @@ if str(REPO_ROOT) not in sys.path:
 
 from assignment4.ablations import run_all_ablations
 from assignment4.classify import run_all_classification, summarize_for_console
-from assignment4.explore import run_data_exploration
-from assignment4.reg_classifier_exp import run_regression_as_classifier
+from assignment4.support.explore import run_data_exploration
+from assignment4.support.reg_classifier_exp import run_regression_as_classifier
 from assignment4.regress import run_all_regression
-from assignment4.utils import describe_environment, dump_json, ensure_utf8_stdout, find_data_dir
-from assignment4.verify_baseline import run_verify
+from assignment4.support.utils import describe_environment, dump_json, ensure_utf8_stdout, find_data_dir
+from assignment4.support.verify_baseline import run_verify
 
 ensure_utf8_stdout()
 

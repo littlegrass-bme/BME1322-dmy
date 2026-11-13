@@ -31,7 +31,7 @@ if str(REPO_ROOT) not in sys.path:
 from sklearn.model_selection import StratifiedKFold
 from sklearn.svm import SVC
 
-from assignment4.utils import (
+from assignment4.support.utils import (
     RANDOM_SEED,
     evaluate_classifier_detailed,
     find_data_dir,
@@ -40,8 +40,8 @@ from assignment4.utils import (
     make_pipeline,
     naive_classification_reference,
 )
-from assignment4 import viz
-from assignment4.utils import ensure_utf8_stdout
+from assignment4.support import viz
+from assignment4.support.utils import ensure_utf8_stdout
 
 ensure_utf8_stdout()
 

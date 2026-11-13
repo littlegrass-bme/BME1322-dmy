@@ -33,9 +33,9 @@ from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Lasso, LinearRegression, Ridge
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import KFold
-from sklearn.tree import DecisionTreeRegressor, plot_tree
+from sklearn.tree import DecisionTreeRegressor
 
-from assignment4.utils import (
+from assignment4.support.utils import (
     RANDOM_SEED,
     evaluate_regressor_cv,
     evaluate_regressor_detailed,
@@ -45,8 +45,8 @@ from assignment4.utils import (
     make_pipeline,
     naive_regression_reference,
 )
-from assignment4 import viz
-from assignment4.utils import ensure_utf8_stdout
+from assignment4.support import viz
+from assignment4.support.utils import ensure_utf8_stdout
 
 ensure_utf8_stdout()
 
@@ -571,150 +571,6 @@ def plot_ccp_curve(ccp_res: Dict[str, object], save_path: Path, preprune_r2: flo
     viz.save(fig, save_path)
 
 
-FEATURE_CN = {
-    "age": "年龄",
-    "sex": "性别",
-    "cp": "胸痛类型",
-    "trestbps": "静息血压",
-    "chol": "胆固醇",
-    "fbs": "空腹血糖",
-    "restecg": "静息心电",
-    "thalach": "最大心率",
-    "exang": "运动心绞痛",
-    "oldpeak": "ST 段压低",
-    "slope": "ST 斜率",
-    "ca": "显影血管支数",
-    "thal": "心肌灌注编码",
-}
-
-
-def _fmt_value(v: float) -> str:
-    """阈值统一保留 1 位小数，整数阈值不显示多余零。"""
-    return f"{v:g}" if float(v).is_integer() else f"{v:.1f}"
-
-
-def _draw_tree_cn(tree, feature_names: List[str], ax, max_depth_show=None,
-                  leaf_fontsize=10.0):
-    """用等距叶节点布局画中文回归树；节点框尺寸由文字决定，避免数据坐标裁切。
-
-    每个节点只保留条件、样本数和预测均值。截断展示的节点标记为
-    “后续仍分裂”，不能误标成真正叶节点；左支满足条件，右支不满足。
-    """
-    t_ = tree.tree_
-    values = t_.value.reshape(len(t_.n_node_samples), -1)[:, 0]
-    positions = {}
-    leaf_cursor = [0]
-
-    def layout(node, depth):
-        left, right = int(t_.children_left[node]), int(t_.children_right[node])
-        cut = max_depth_show is not None and depth >= max_depth_show
-        if left < 0 or cut:
-            x = leaf_cursor[0]
-            leaf_cursor[0] += 1
-        else:
-            lx = layout(left, depth + 1)
-            rx = layout(right, depth + 1)
-            x = (lx + rx) / 2
-        positions[node] = (float(x), -float(depth))
-        return x
-
-    layout(0, 0)
-    max_depth_drawn = max(-y for x, y in positions.values())
-    ax.set_xlim(-0.65, max(0.65, leaf_cursor[0] - 0.35))
-    # 纵向坐标实际是 -depth，旧版错误使用正的 depth 作为显示范围，
-    # 导致除根节点外的内容大面积被裁掉。
-    ax.set_ylim(-max_depth_drawn - 0.50, 0.55)
-
-    # 先画连线，后画节点，保证线不会覆盖文字。
-    for node, (x, y) in positions.items():
-        if int(t_.children_left[node]) < 0:
-            continue
-        for child, label in ((int(t_.children_left[node]), "是"),
-                             (int(t_.children_right[node]), "否")):
-            if child not in positions:
-                continue
-            cx, cy = positions[child]
-            ax.plot([x, cx], [y - 0.20, cy + 0.20],
-                    color="#8a99a9", linewidth=1.2, zorder=1)
-            ax.text((x + cx) / 2, (y + cy) / 2, label,
-                    ha="center", va="center", fontsize=8.5,
-                    color="#58697c", zorder=2,
-                    bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none"))
-
-    for node, (x, y) in positions.items():
-        value = float(values[node])
-        n = int(t_.n_node_samples[node])
-        true_leaf = int(t_.children_left[node]) < 0
-        cutoff = max_depth_show is not None and -y >= max_depth_show
-        if true_leaf:
-            head = f"预测 num = {value:.2f}"
-            detail = f"{n} 例"
-        elif cutoff:
-            head = "后续仍分裂"
-            detail = f"{n} 例 · 当前均值 {value:.2f}"
-        else:
-            raw = feature_names[int(t_.feature[node])]
-            fname = FEATURE_CN.get(raw, raw)
-            head = f"{fname} ≤ {_fmt_value(float(t_.threshold[node]))}"
-            detail = f"{n} 例 · 当前均值 {value:.2f}"
-
-        # 中性浅色到暖橙色：仅编码预测值大小，不表示置信度。
-        frac = float(np.clip(value / 3.0, 0.0, 1.0))
-        base = np.array([1.00, 0.98, 0.95])
-        warm = np.array([0.91, 0.70, 0.48])
-        face = tuple(base * (1 - frac) + warm * frac)
-        ax.text(x, y, f"{head}\n{detail}",
-                ha="center", va="center", linespacing=1.5,
-                fontsize=leaf_fontsize, color="#263445", zorder=4,
-                bbox=dict(boxstyle="round,pad=0.55", fc=face,
-                          ec="#8294a6", lw=0.9))
-
-    ax.axis("off")
-
-
-
-def _add_tree_colorbar(fig, ax, values, label="预测值（num 均值）"):
-    """为树图添加颜色条，说明填充色编码的是预测值大小。"""
-    from matplotlib.cm import ScalarMappable
-    from matplotlib.colors import Normalize
-
-    sm = ScalarMappable(norm=Normalize(vmin=float(values.min()), vmax=float(values.max())),
-                        cmap=plt.get_cmap(viz.CMAP_SEQUENTIAL))
-    sm.set_array([])
-    cbar = fig.colorbar(sm, ax=ax, fraction=0.022, pad=0.015)
-    cbar.set_label(label, fontsize=8.5)
-    cbar.ax.tick_params(labelsize=8)
-
-
-def plot_postpruned_tree(interp: Dict[str, object], feature_names: List[str], save_path: Path):
-    """后剪枝全树图：按照实际 sklearn 树生成中文节点与清晰层级。"""
-    tree = interp["tree"]
-    n_leaves = int(interp["leaves"])
-    depth = int(interp["depth"])
-    fig, ax = plt.subplots(figsize=(max(13.5, 2.5 * n_leaves),
-                                    max(6.4, 1.7 * (depth + 1))))
-    _draw_tree_cn(tree, feature_names, ax, leaf_fontsize=10.0)
-    ax.set_title(f"后剪枝回归树（{n_leaves} 个叶节点）",
-                 fontsize=viz.TITLE_FONT_SIZE, pad=12)
-    # 正式报告使用可缩放的矢量图，同时保留 PNG 兼容旧引用。
-    fig.savefig(Path(save_path).with_suffix(".svg"), bbox_inches="tight")
-    viz.save(fig, save_path, "后剪枝")
-
-
-def plot_prepruned_tree(
-    X: np.ndarray, y: np.ndarray, feature_names: List[str], save_path: Path, depth: int = 3
-):
-    """预剪枝树只展示前两轮分裂；截断节点不冒充叶节点。"""
-    imputer = SimpleImputer(strategy="median").fit(X)
-    tree = DecisionTreeRegressor(max_depth=depth, random_state=SEED).fit(imputer.transform(X), y)
-
-    fig, ax = plt.subplots(figsize=(10.5, 5.6))
-    _draw_tree_cn(tree, feature_names, ax, max_depth_show=2, leaf_fontsize=10.2)
-    ax.set_title(f"预剪枝回归树（max_depth={depth}，前两轮分裂）",
-                 fontsize=viz.TITLE_FONT_SIZE, pad=12)
-    viz.save(fig, save_path, "预剪枝")
-
-
 def plot_ridge_coefficients(ridge_res: Dict[str, object], feature_names: List[str], save_path: Path):
     """Ridge 系数：岭迹图 + 选定 α 下的排序条形图。
 
@@ -958,8 +814,8 @@ def run_all_regression(data_dir: str = None) -> Dict[str, object]:
                          best_r2_depth=shallow, best_mae_depth=deep)
     plot_ccp_curve(ccp_res, FIG_DIR / "reg_ccp_curve.png",
                    preprune_r2=best_r2["r2_fold_mean"])
-    plot_postpruned_tree(interp, feature_names, FIG_DIR / "reg_tree_structure.png")
-    plot_prepruned_tree(X, y_reg, feature_names, FIG_DIR / "reg_tree_prepruned_d3.png", depth=3)
+    # 决策树结构图不在此处生成：报告引用的是 figures/reg_tree_structure.svg，
+    # 它是按真实树结构手工排版的静态解释示意图，不参与自动生成。
     plot_ridge_coefficients(ridge_res, feature_names, FIG_DIR / "reg_ridge_coefficients.png")
     plot_metric_conflict(tree_scan, y_reg, FIG_DIR / "reg_metric_conflict.png",
                          shallow=shallow, deep=deep)

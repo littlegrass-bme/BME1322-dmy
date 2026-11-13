@@ -59,8 +59,9 @@ def find_data_dir(data_dir: Optional[str] = None) -> Path:
     各级父目录下的 ``assignment4-data`` / ``hw4/assignment4-data`` →
     仓库内相对位置。因此从仓库根目录、``assignment4/`` 或任意其他目录运行都能解析。
     """
-    here = Path(__file__).resolve().parent
-    repo_root = here.parent
+    here = Path(__file__).resolve().parent          # support/
+    assignment_dir = here.parent                    # assignment4/
+    repo_root = assignment_dir.parent               # 仓库根
     candidates: List[Path] = []
 
     # 显式指定的目录必须是有效数据目录，否则立即报错，避免"静默回退到别处的数据"
@@ -78,7 +79,7 @@ def find_data_dir(data_dir: Optional[str] = None) -> Path:
         candidates.append(Path(env).expanduser())
 
     cwd = Path.cwd()
-    search_roots = [cwd, *cwd.parents, here, repo_root]
+    search_roots = [cwd, *cwd.parents, here, assignment_dir, repo_root]
     for root in search_roots:
         candidates.append(root / "assignment4-data")
         candidates.append(root / "hw4" / "assignment4-data")

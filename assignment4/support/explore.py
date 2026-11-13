@@ -21,19 +21,20 @@ import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
 import numpy as np
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from assignment4.utils import RANDOM_SEED, find_data_dir, load_dataset
-from assignment4 import viz
-from assignment4.utils import ensure_utf8_stdout
+from .utils import RANDOM_SEED, find_data_dir, load_dataset
+from . import viz
+from .utils import ensure_utf8_stdout
 
 ensure_utf8_stdout()
 
 viz.apply_style()
 
-FIG_DIR = Path(__file__).resolve().parent / "figures"
+ASSIGNMENT_DIR = Path(__file__).resolve().parent.parent
+FIG_DIR = ASSIGNMENT_DIR / "figures"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 
