@@ -1,93 +1,99 @@
-# BME1322 人工智能 Assignment 4: 医学数据分类与回归
+# BME1322 人工智能 Assignment 4：医学数据分类与回归
 
-本目录包含 BME1322 人工智能课程 Assignment 4 的完整可复现实验代码、消融实验、分析论证与学术实验报告。
+本目录包含 Assignment 4 的可复现实验代码、四项消融、扩展分析与图表。
+正式报告（`report.md`）与讨论题简答（`analysis.md`）另行维护。
 
 ## 目录结构
 
 ```text
 assignment4/
-├── main.py                 # 一键运行全部实验并生成全套图表与表格
-├── classify.py             # Task A: 分类实验 (Linear SVM 与 RBF SVM 调参及过拟合分析)
-├── regress.py              # Task B: 回归实验 (决策树预剪枝/后剪枝与岭回归正则化扫描)
-├── ablations.py            # 四项必做消融实验 (特征、标准化、划分稳定性、多项式模型容量)
-├── reg_classifier_exp.py   # 扩展实验: 回归模型改造为分类器的连续得分与截断阈值分析
-├── verify_baseline.py      # 基线核对脚本 (与官方 baselines.py 逐位比对，容差 < 0.01)
-├── utils.py                # 公共模块: 路径自动探测、无泄漏预处理管线与评估协议
-├── analysis.md             # 4.6 三道核心讨论题深度解答
-├── report.md               # 完整中文学术实验报告 (包含真实数字、图表引用与分析)
-├── requirements.txt        # Python 依赖清单
-└── figures/                # 报告引用的全部高清图表 (.png)
+├── main.py                 # 统一入口：一键运行全部实验并生成图表与结果 JSON
+├── classify.py             # Task A：Linear/RBF SVM 对比、C 扫描、C-γ 网格、嵌套选参偏差
+├── regress.py              # Task B：回归树深度扫描、无泄漏 ccp 后剪枝、Ridge 系数
+├── ablations.py            # 四项必做消融（特征、标准化、划分稳定性、模型容量）
+├── reg_classifier_exp.py   # 扩展：回归模型改造为分类器（连续分 AUC + 阈值扫描）
+├── verify_baseline.py      # 官方基线复现核对（真正调用 baselines.py --verify）
+├── utils.py                # 数据定位、固定五折、无泄漏管线、评估协议
+├── requirements.txt        # 实测通过的依赖版本
+└── figures/                # 报告引用的全部图表（.png）
 ```
 
-## 环境准备
+## 环境
 
-推荐使用 Python 3.11 或更新版本（本次实验环境为 Python 3.13.5）。
-
-安装核心依赖库：
+实测环境：Python 3.13.5、numpy 2.3.1、pandas 2.3.3、scipy 1.16.3、
+scikit-learn 1.8.0、matplotlib 3.10.8（Windows）。
 
 ```bash
 pip install -r assignment4/requirements.txt
 ```
 
-核心依赖包括：`numpy`, `pandas`, `scipy`, `scikit-learn`, `matplotlib`。本项目所有可视化均基于纯 `matplotlib` 构建，无需额外部署外部渲染服务。
+## 数据
 
-## 数据说明与路径配置
+需要课程提供的 `assignment4-data/`（含 `heart_cleveland.csv`、`splits.json`、
+`baselines.py`）。**原始数据不提交进仓库**，需自行放置。
 
-本作业采用 UCI Cleveland Heart Disease 数据集（303 例，13 个输入特征，标签 `num` 取值 0–4）。
+数据目录按以下顺序解析，任选其一即可（不依赖任何本机绝对路径）：
 
-> **注意**：根据课程提交规范，原始数据文件（`heart_cleveland.csv` 与 `splits.json`）属于课程统一材料，**不得提交至个人 Git 仓库中**。
+1. 命令行 `--data-dir <path>`；
+2. 环境变量 `A4_DATA_DIR`；
+3. 从当前工作目录逐级向上查找 `assignment4-data/` 或 `hw4/assignment4-data/`。
 
-代码内置了智能路径探测机制，会依次在下列位置寻找数据目录：
-1. 命令行参数 `--data-dir <path>`
-2. 当前目录或子目录下的 `assignment4-data/`
-3. 相对路径 `../hw4/assignment4-data/`
+因此从仓库根目录、`assignment4/` 或任意其他目录运行都能定位数据。
 
-如需显式指定数据路径，可直接通过命令行传入参数：
-
-```bash
-python assignment4/main.py --data-dir "F:/path/to/assignment4-data"
-```
-
-## 实验复现运行方法
-
-在仓库根目录下，可通过以下命令一键运行完整实验流：
-
-### 1. 一键运行全套实验（推荐）
+## 运行
 
 ```bash
-python assignment4/main.py
+# 完整实验（分类 + 回归 + 四项消融 + 回归转分类器）
+python assignment4/main.py --data-dir /path/to/assignment4-data
+
+# 官方基线复现核对（只做核对，不跑其余实验）
+python assignment4/main.py --verify-only --data-dir /path/to/assignment4-data
+
+# 先核对基线，再跑完整实验
+python assignment4/main.py --verify --data-dir /path/to/assignment4-data
+
+# 指定结果 JSON 输出目录（默认写系统临时目录，绝不写进课程数据目录）
+python assignment4/main.py --data-dir /path/to/assignment4-data --results-dir ./results
 ```
 
-该命令将依次执行分类基线与参数扫描、回归树复杂度控制与岭回归系数收缩、四项消融实验、回归转分类器实验，并在 `assignment4/figures/` 目录下生成全部 11 张高清科研图表。
+> **Windows 中文环境提示**：程序内部已自动把 stdout/stderr 重配为 UTF-8，
+> 调用官方 `baselines.py` 的子进程也强制使用 UTF-8，因此在默认的 GBK(cp936)
+> 控制台下也能正常打印含 `²`、`γ`、`Δ` 的日志，无需手动设置
+> `PYTHONIOENCODING`。若你把输出重定向到文件后再用其他工具查看，
+> 请按 UTF-8 解码。
 
-### 2. 执行官方基线逐位核对
+分模块单独运行同样接受 `--data-dir`：
 
 ```bash
-python assignment4/main.py --verify
+python assignment4/classify.py --data-dir /path/to/assignment4-data
+python assignment4/regress.py  --data-dir /path/to/assignment4-data
+python assignment4/ablations.py --data-dir /path/to/assignment4-data
+python assignment4/reg_classifier_exp.py --data-dir /path/to/assignment4-data
+
+# verify_baseline.py 也可独立运行，失败时退出码为 1
+python assignment4/verify_baseline.py --data-dir /path/to/assignment4-data
 ```
 
-该命令将运行全套基线模型（KNN、朴素贝叶斯、逻辑回归、SVM、线性回归、岭回归、Lasso、SVR、回归树），输出与官方 `baselines.py` 的指标逐项差值，所有项差值均满足 $\le 0.01$ 官方容差要求。
+## 基线核对说明
 
-### 3. 分模块单独运行
+`--verify-only` 会：
 
-亦可按需单独执行各个实验脚本：
+1. 用与 `baselines.py` 相同的固定超参与固定五折重跑 11 个参考模型，写出 `mine.json`；
+2. 以子进程方式真正执行官方 `baselines.py --verify mine.json` 并捕获其输出；
+3. 自己独立重算 45 个指标项的差值，作为对官方输出的交叉核对；
+4. 任一项 `|Δ| > 0.01`、或官方判定未通过、或子进程非零退出，均判为失败并返回非零退出码。
 
-```bash
-# 仅运行分类实验与图表绘制
-python assignment4/classify.py
+临时文件写在系统临时目录（可用 `--keep-verify-files` 保留以便人工检查），
+不会写入课程数据目录。
 
-# 仅运行回归实验与树结构/岭迹图绘制
-python assignment4/regress.py
+## 评估口径约定
 
-# 仅运行四项消融实验
-python assignment4/ablations.py
+报告与日志中的数字必须标明口径，两种口径不可混用：
 
-# 仅运行回归转分类器深度分析
-python assignment4/reg_classifier_exp.py
-```
+* **五折折均值**（`*_fold_mean`）：每折算一次指标，再对 5 个值取平均。
+  与官方 `baselines.py` 一致，也是本作业各扫描表的默认口径。
+* **全样本 OOF 汇总**（`*_oof`）：把 5 折的袋外预测拼成全表后重算一次指标。
+  用于混淆矩阵、逐类指标与敏感性/特异性。
 
-## 核心技术规范与实验保障
-
-1. **绝对无数据泄漏保证**：缺失值中位数填补（`SimpleImputer`）与特征标准化（`StandardScaler`）均封装在 scikit-learn `Pipeline` 内部，仅在交叉验证训练折内拟合（`fit`）再应用于测试折（`transform`），严防全表泄漏。
-2. **严格使用固定划分**：除消融实验 3 专项研究单次划分稳定性外，所有主实验严格采用课程给定的 `splits.json` 分层 5 折划分，确保结果横向可比。
-3. **真实连续分数计算 AUC**：AUC 严格依据 SVM 决策函数 `decision_function` 输出的连续距离计算，坚决杜绝以硬分类标签计算伪 AUC。
+此外，`regress.py` 中的"解释性全数据树"由全样本拟合，其训练 R² **不是**泛化性能，
+只用于展示分裂结构；其泛化性能以嵌套交叉验证的折均值为准。

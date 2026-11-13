@@ -1,134 +1,199 @@
-"""辅助分析实验：将回归模型 (Ridge, Tree) 用作分类器
-(a) 连续预测值计算 AUC；
-(b) 设定 0.3, 0.5, 0.7, 1.0 等阈值二值化计算 Accuracy, F1, Precision, Recall；
-(c) 绘制 ROC 曲线与阈值指标变化图。
+"""辅助分析：把回归模型（Ridge、回归树）当作分类器用。
+
+(a) 用连续预测值直接算 AUC（分数口径）；
+(b) 按 0.3 / 0.5 / 0.7 / 1.0 等阈值二值化后算 accuracy / precision / recall / F1；
+(c) 绘制 ROC 曲线与阈值敏感性曲线。
+
+所有回归分数都是**折外**预测（每折只用训练折拟合），与 SVM 的折外分数口径一致。
+概览行（AUC）用五折袋外拼接；阈值行同样基于袋外预测，因此是可比的。
 """
 
+import argparse
 import sys
 from pathlib import Path
+from typing import Dict, List
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
 from sklearn.linear_model import Ridge
-from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, roc_auc_score, roc_curve
+from sklearn.metrics import (
+    accuracy_score,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+    roc_curve,
+)
 from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeRegressor
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT))
+from assignment4.utils import (
+    RANDOM_SEED,
+    evaluate_classifier_detailed,
+    find_data_dir,
+    load_dataset,
+    load_splits,
+    make_pipeline,
+)
+from assignment4 import viz
+from assignment4.utils import ensure_utf8_stdout
 
-from assignment4.utils import evaluate_classifier_detailed, find_data_dir, load_dataset, load_splits, make_pipeline
+ensure_utf8_stdout()
 
-plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
-plt.rcParams["axes.unicode_minus"] = False
+viz.apply_style()
+
 
 FIG_DIR = Path(__file__).resolve().parent / "figures"
-SEED = 42
+FIG_DIR.mkdir(parents=True, exist_ok=True)
+SEED = RANDOM_SEED
+THRESHOLDS = [0.3, 0.5, 0.7, 1.0]
 
 
-def run_regression_as_classifier():
-    X, y_cls, y_reg, _ = load_dataset()
-    cv = load_splits()
-
-    # 1. 训练 SVM 基准作为对照
-    svm_lin = evaluate_classifier_detailed(SVC(kernel="linear", C=0.01), X, y_cls, cv, scale=True)
-    svm_rbf = evaluate_classifier_detailed(SVC(kernel="rbf", C=1.0, gamma=0.01), X, y_cls, cv, scale=True)
-
-    # 2. Ridge 回归作为分类器 (alpha=10)
-    pipe_ridge = make_pipeline(Ridge(alpha=10.0), scale=True)
-    oof_ridge = np.zeros(len(y_cls))
+def _regression_oof(X, y_reg, cv, model, scale: bool) -> np.ndarray:
+    oof = np.zeros(len(y_reg), dtype=float)
     for train_idx, test_idx in cv:
-        pipe_ridge.fit(X[train_idx], y_reg[train_idx])
-        oof_ridge[test_idx] = pipe_ridge.predict(X[test_idx])
+        pipe = make_pipeline(model, scale=scale)
+        pipe.fit(X[train_idx], y_reg[train_idx])
+        oof[test_idx] = pipe.predict(X[test_idx])
+    return oof
 
-    auc_ridge = roc_auc_score(y_cls, oof_ridge)
 
-    # 3. 回归树作为分类器 (d=3)
-    pipe_tree = make_pipeline(DecisionTreeRegressor(max_depth=3, random_state=SEED), scale=False)
-    oof_tree = np.zeros(len(y_cls))
-    for train_idx, test_idx in cv:
-        pipe_tree.fit(X[train_idx], y_reg[train_idx])
-        oof_tree[test_idx] = pipe_tree.predict(X[test_idx])
-
-    auc_tree = roc_auc_score(y_cls, oof_tree)
-
-    print("=" * 70)
-    print(">>> 讨论题 3: 回归模型改造为分类器")
-    print("=" * 70)
-    print(f"SVM (Linear, C=0.01)    : AUC = {svm_lin['auc']:.4f}, Acc = {svm_lin['accuracy']:.4f}, F1 = {svm_lin['f1']:.4f}")
-    print(f"SVM (RBF, C=1, γ=0.01)  : AUC = {svm_rbf['auc']:.4f}, Acc = {svm_rbf['accuracy']:.4f}, F1 = {svm_rbf['f1']:.4f}")
-    print(f"Ridge (alpha=10) 连续打分: AUC = {auc_ridge:.4f} (极其强劲，几乎比肩甚至逼近专用分类器!)")
-    print(f"Tree (d=3) 连续打分     : AUC = {auc_tree:.4f}")
-
-    thresholds = [0.3, 0.5, 0.7, 1.0]
-    print("\nRidge 连续输出在不同二值化阈值下的分类表现:")
-    print(f"{'阈值 (th)':<10}{'Accuracy':>10}{'Precision':>11}{'Recall':>9}{'F1':>8}")
-    ridge_stats = []
+def _threshold_table(y_cls: np.ndarray, scores: np.ndarray, thresholds=THRESHOLDS) -> List[Dict[str, float]]:
+    rows = []
     for th in thresholds:
-        b = (oof_ridge >= th).astype(int)
-        acc = accuracy_score(y_cls, b)
-        prec = precision_score(y_cls, b)
-        rec = recall_score(y_cls, b)
-        f1 = f1_score(y_cls, b)
-        ridge_stats.append({"th": th, "acc": acc, "prec": prec, "rec": rec, "f1": f1})
-        print(f"{th:<10.1f}{acc:>10.3f}{prec:>11.3f}{rec:>9.3f}{f1:>8.3f}")
+        b = (scores >= th).astype(int)
+        rows.append({
+            "threshold": float(th),
+            "accuracy": float(accuracy_score(y_cls, b)),
+            "precision": float(precision_score(y_cls, b, zero_division=0)),
+            "recall": float(recall_score(y_cls, b, zero_division=0)),
+            "f1": float(f1_score(y_cls, b, zero_division=0)),
+            "n_pred_positive": int(b.sum()),
+        })
+    return rows
 
-    print("\nRegression Tree 连续输出在不同二值化阈值下的分类表现:")
-    print(f"{'阈值 (th)':<10}{'Accuracy':>10}{'Precision':>11}{'Recall':>9}{'F1':>8}")
-    tree_stats = []
-    for th in thresholds:
-        b = (oof_tree >= th).astype(int)
-        acc = accuracy_score(y_cls, b)
-        prec = precision_score(y_cls, b)
-        rec = recall_score(y_cls, b)
-        f1 = f1_score(y_cls, b)
-        tree_stats.append({"th": th, "acc": acc, "prec": prec, "rec": rec, "f1": f1})
-        print(f"{th:<10.1f}{acc:>10.3f}{prec:>11.3f}{rec:>9.3f}{f1:>8.3f}")
 
-    # 绘图：ROC 曲线对比与阈值敏感性
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.8), dpi=300)
+def run_regression_as_classifier(
+    data_dir: str = None,
+    ridge_alpha: float = 10.0,
+    tree_depth: int = 3,
+    svm_linear_C: float = 0.01,
+    svm_rbf_C: float = 1.0,
+    svm_rbf_gamma: float = 0.01,
+) -> Dict[str, object]:
+    data_path = find_data_dir(data_dir)
+    X, y_cls, y_reg, _ = load_dataset(str(data_path))
+    cv = load_splits(str(data_path))
 
-    # 1. ROC 曲线
+    svm_lin = evaluate_classifier_detailed(
+        SVC(kernel="linear", C=svm_linear_C), X, y_cls, cv, scale=True)
+    svm_rbf = evaluate_classifier_detailed(
+        SVC(kernel="rbf", C=svm_rbf_C, gamma=svm_rbf_gamma), X, y_cls, cv, scale=True)
+
+    oof_ridge = _regression_oof(X, y_reg, cv, Ridge(alpha=ridge_alpha), scale=True)
+    oof_tree = _regression_oof(
+        X, y_reg, cv, DecisionTreeRegressor(max_depth=tree_depth, random_state=SEED), scale=False)
+
+    auc_ridge = float(roc_auc_score(y_cls, oof_ridge))
+    auc_tree = float(roc_auc_score(y_cls, oof_tree))
+
+    ridge_stats = _threshold_table(y_cls, oof_ridge)
+    tree_stats = _threshold_table(y_cls, oof_tree)
+
+    print("=" * 78)
+    print(">>> 讨论题 3：回归模型改造为分类器")
+    print("=" * 78)
+    print(f"Linear SVM (C={svm_linear_C:g})        : 折均值 AUC={svm_lin['fold_mean']['auc']:.4f} "
+          f"Acc={svm_lin['fold_mean']['accuracy']:.4f} F1={svm_lin['fold_mean']['f1_pos']:.4f} "
+          f"| OOF AUC={svm_lin['oof']['auc_pooled_scores']:.4f} "
+          f"| 硬标签 AUC={svm_lin['oof']['auc_hard_labels']:.4f}")
+    print(f"RBF SVM (C={svm_rbf_C:g}, γ={svm_rbf_gamma:g})     : 折均值 AUC={svm_rbf['fold_mean']['auc']:.4f} "
+          f"Acc={svm_rbf['fold_mean']['accuracy']:.4f} F1={svm_rbf['fold_mean']['f1_pos']:.4f} "
+          f"| OOF AUC={svm_rbf['oof']['auc_pooled_scores']:.4f} "
+          f"| 硬标签 AUC={svm_rbf['oof']['auc_hard_labels']:.4f}")
+    print(f"Ridge (α={ridge_alpha:g}) 连续分        : OOF AUC={auc_ridge:.4f}")
+    print(f"Reg Tree (d={tree_depth}) 连续分        : OOF AUC={auc_tree:.4f}")
+
+    for name, stats in [("Ridge", ridge_stats), ("Regression Tree", tree_stats)]:
+        print(f"\n{name} 连续输出在不同二值化阈值下的分类表现（袋外预测）:")
+        print(f"{'阈值':<8}{'Accuracy':>10}{'Precision':>11}{'Recall':>9}{'F1':>8}{'预测阳性数':>12}")
+        for r in stats:
+            print(f"{r['threshold']:<8.1f}{r['accuracy']:>10.4f}{r['precision']:>11.4f}"
+                  f"{r['recall']:>9.4f}{r['f1']:>8.4f}{r['n_pred_positive']:>12d}")
+
+    # 绘图：(a) ROC 曲线比较；(b) Ridge 阈值敏感性
+    # 图例中的 AUC 与实际绘制曲线口径一致：都是全表 OOF 拼接后的汇总 AUC。
+    fig, axes = plt.subplots(1, 2, figsize=(viz.FIG_WIDTH_DOUBLE, 4.2))
+
     fpr_lin, tpr_lin, _ = roc_curve(y_cls, svm_lin["oof_scores"])
     fpr_ridge, tpr_ridge, _ = roc_curve(y_cls, oof_ridge)
     fpr_tree, tpr_tree, _ = roc_curve(y_cls, oof_tree)
 
-    axes[0].plot(fpr_lin, tpr_lin, label=f"Linear SVM (AUC={svm_lin['auc']:.3f})", color="#1f77b4", linewidth=2)
-    axes[0].plot(fpr_ridge, tpr_ridge, label=f"Ridge (连续分, AUC={auc_ridge:.3f})", color="#d62728", linestyle="--", linewidth=2)
-    axes[0].plot(fpr_tree, tpr_tree, label=f"Reg Tree (连续分, AUC={auc_tree:.3f})", color="#2ca02c", linestyle="-.", linewidth=1.8)
-    axes[0].plot([0, 1], [0, 1], "k:", alpha=0.5)
-    axes[0].set_xlabel("假阳性率 (1 - Specificity)", fontsize=11)
-    axes[0].set_ylabel("真阳性率 (Sensitivity)", fontsize=11)
-    axes[0].set_title("ROC 曲线: 回归连续分 vs 专业分类器", fontsize=12)
-    axes[0].grid(True, linestyle="--", alpha=0.5)
-    axes[0].legend(fontsize=9.5, loc="lower right")
+    ax = axes[0]
+    ax.plot([0, 1], [0, 1], color=viz.COLOR_REFERENCE, linestyle=":", linewidth=1.2,
+            label="随机猜测（AUC=0.5）")
+    ax.plot(fpr_lin, tpr_lin, color=viz.COLOR_BASELINE, linewidth=2.0,
+            label=f"Linear SVM (C={svm_linear_C:g})（OOF AUC={svm_lin['oof']['auc_pooled_scores']:.3f}）")
+    ax.plot(fpr_ridge, tpr_ridge, color=viz.COLOR_TUNED, linestyle="--", linewidth=2.0,
+            label=f"Ridge α={ridge_alpha:g} 连续分（OOF AUC={auc_ridge:.3f}）")
+    ax.plot(fpr_tree, tpr_tree, color=viz.COLOR_NEUTRAL, linestyle="-.", linewidth=1.6,
+            label=f"回归树 d={tree_depth} 连续分（OOF AUC={auc_tree:.3f}）")
+    ax.set_xlabel("假阳性率 1 − Specificity")
+    ax.set_ylabel("真阳性率 Sensitivity")
+    ax.set_aspect("equal")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1.01)
+    ax.set_title("回归连续分与专用分类器的 ROC")
+    ax.legend(loc="lower right", fontsize=7.8)
 
-    # 2. 阈值敏感性折线图
-    ths = [s["th"] for s in ridge_stats]
-    accs = [s["acc"] for s in ridge_stats]
-    f1s = [s["f1"] for s in ridge_stats]
-    recs = [s["rec"] for s in ridge_stats]
-    precs = [s["prec"] for s in ridge_stats]
+    ax = axes[1]
+    ths = [s["threshold"] for s in ridge_stats]
+    ax.plot(ths, [s["accuracy"] for s in ridge_stats], color=viz.COLOR_BASELINE,
+            marker="o", label="Accuracy")
+    ax.plot(ths, [s["f1"] for s in ridge_stats], color=viz.COLOR_TUNED,
+            marker="s", linestyle="--", label="F1")
+    ax.plot(ths, [s["recall"] for s in ridge_stats], color=viz.COLOR_TRAIN,
+            marker="^", linestyle="-.", label="Recall（敏感性）")
+    ax.plot(ths, [s["precision"] for s in ridge_stats], color=viz.COLOR_POSITIVE,
+            marker="v", linestyle=":", label="Precision")
+    ax.set_xlabel("二值化截断阈值（对 num 的预测值取 ≥ 阈值判为阳性）")
+    ax.set_ylabel("指标得分（↑ 越高越好）")
+    ax.set_ylim(0.55, 1.0)
+    ax.set_xticks(ths)
+    ax.set_title(f"Ridge α={ridge_alpha:g}：阈值升高则查全降、查准升")
+    ax.legend(loc="center left", fontsize=8)
 
-    axes[1].plot(ths, accs, "o-", label="Accuracy", color="#1f77b4", linewidth=2)
-    axes[1].plot(ths, f1s, "s-", label="F1-score", color="#2ca02c", linewidth=2)
-    axes[1].plot(ths, recs, "^--", label="Recall (敏感度)", color="#d62728", linewidth=1.5)
-    axes[1].plot(ths, precs, "v--", label="Precision", color="#9467bd", linewidth=1.5)
-    axes[1].axvline(0.5, color="gray", linestyle=":", label="常规阈值 0.5")
-    axes[1].set_xlabel("二值化分类截断阈值", fontsize=11)
-    axes[1].set_ylabel("指标得分", fontsize=11)
-    axes[1].set_title("Ridge 回归转分类器: 阈值对各临床指标的调控效应", fontsize=12)
-    axes[1].grid(True, linestyle="--", alpha=0.5)
-    axes[1].legend(fontsize=9, loc="center left")
-
-    plt.tight_layout()
+    fig.suptitle(
+        "回归模型改造为分类器（全部使用五折袋外预测，AUC 与曲线口径一致）",
+        fontsize=viz.TITLE_FONT_SIZE)
+    viz.panel_label(axes[0], "(a)")
+    viz.panel_label(axes[1], "(b)")
     save_path = FIG_DIR / "reg_as_classifier.png"
-    plt.savefig(save_path)
-    plt.close()
-    print(f"[图表生成] 回归转分类器对比图已保存: {save_path}")
+    viz.save(fig, save_path)
+
+    return {
+        "data_dir": str(data_path),
+        "svm_linear": {"C": svm_linear_C, "fold_mean": svm_lin["fold_mean"], "oof": svm_lin["oof"]},
+        "svm_rbf": {"C": svm_rbf_C, "gamma": svm_rbf_gamma,
+                    "fold_mean": svm_rbf["fold_mean"], "oof": svm_rbf["oof"]},
+        "ridge": {"alpha": ridge_alpha, "auc_oof": auc_ridge,
+                  "thresholds": ridge_stats, "oof_scores": oof_ridge},
+        "tree": {"max_depth": tree_depth, "auc_oof": auc_tree,
+                 "thresholds": tree_stats, "oof_scores": oof_tree},
+        "thresholds": THRESHOLDS,
+    }
 
 
 if __name__ == "__main__":
-    run_regression_as_classifier()
+    parser = argparse.ArgumentParser(description="回归模型改造为分类器")
+    parser.add_argument("--data-dir", type=str, default=None, help="assignment4-data 目录")
+    args = parser.parse_args()
+    run_regression_as_classifier(args.data_dir)
