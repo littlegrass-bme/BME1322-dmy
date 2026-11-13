@@ -71,3 +71,17 @@ assignment2/manual/
 /assignment_2.md
 /assignment2/docs/UI_USAGE.md
 /assignment2/research_v2/protocol.md
+
+# Assignment 4 内部工作记录（非作业交付物，本地保留）
+assignment4/WORK_LOG.md
+
+# 每次运行都会重新生成的树图中间产物（正稿使用 reg_tree_structure.svg）
+assignment4/figures/reg_tree_structure.png
+assignment4/figures/reg_tree_prepruned_d3.png
+
+# 实验输出目录与结果文件
+assignment4/results/
+results/
+a4_results.json
+mine.json
+baseline.json

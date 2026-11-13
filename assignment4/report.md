@@ -254,4 +254,4 @@ Ridge 用回归预测值计算的折外 AUC 与线性 SVM 接近，说明严重�
 
 ## 9. AI 使用声明
 
-本次作业的代码、实验检查和文档整理使用了 Antigravity、DeepSeek Harness、GPT、Mirror 子代理及 Gemini。各工具分别参与初版实现、代码修复、结果复核和报告修改；具体过程记录在 [WORK_LOG.md](WORK_LOG.md)。其中最重要的一次修正是发现未标准化 SVM 提前停止迭代，重新运行后推翻了原先对参数影响的解释。
+本次作业的代码、实验检查和文档整理使用了 Antigravity、DeepSeek Harness、GPT、Mirror 子代理及 Gemini。各工具分别参与初版实现、代码修复、结果复核和报告修改。其中最重要的一次修正是发现未标准化 SVM 提前停止迭代，重新运行后推翻了原先对参数影响的解释。
