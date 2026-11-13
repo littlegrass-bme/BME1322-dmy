@@ -594,90 +594,83 @@ def _fmt_value(v: float) -> str:
 
 
 def _draw_tree_cn(tree, feature_names: List[str], ax, max_depth_show=None,
-                  leaf_fontsize=8.0):
-    """手绘中文节点回归树。
+                  leaf_fontsize=10.0):
+    """用等距叶节点布局画中文回归树；节点框尺寸由文字决定，避免数据坐标裁切。
 
-    每个节点显示三行：分裂条件（或叶节点标记）、样本数与预测值、均方离差。
-    左分支满足条件，右分支不满足。节点填充色深浅编码预测值大小（越大越深），
-    与置信度无关。
+    每个节点只保留条件、样本数和预测均值。截断展示的节点标记为
+    “后续仍分裂”，不能误标成真正叶节点；左支满足条件，右支不满足。
     """
-    from matplotlib.patches import FancyBboxPatch
-
     t_ = tree.tree_
-    # sklearn 的 tree_.value 已存节点均值（回归树每节点只有 1 个输出），无需再除以样本数
     values = t_.value.reshape(len(t_.n_node_samples), -1)[:, 0]
-    impur = t_.impurity
+    positions = {}
+    leaf_cursor = [0]
 
-    # 计算每个节点的横向位置（叶节点等距排开）与纵向层级
-    pos = {}
-    order = [0]
-
-    def assign(node, depth, lo, hi):
-        if t_.children_left[node] == -1 or (max_depth_show is not None and depth >= max_depth_show):
-            pos[node] = ((lo + hi) / 2.0, depth)
-            return
-        l, r = t_.children_left[node], t_.children_right[node]
-        # 依据样本数比例分割横向区间
-        nl, nr = t_.n_node_samples[l], t_.n_node_samples[r]
-        mid = lo + (hi - lo) * nl / (nl + nr)
-        pos[node] = ((lo + hi) / 2.0, depth)
-        assign(l, depth + 1, lo, mid)
-        assign(r, depth + 1, mid, hi)
-
-    assign(0, 0, 0.0, 1.0)
-
-    vmin, vmax = float(values.min()), float(values.max())
-    cmap = plt.get_cmap(viz.CMAP_SEQUENTIAL)
-    span = max(vmax - vmin, 1e-9)
-
-    for node, (x, d) in pos.items():
-        y = -d
-        is_leaf = t_.children_left[node] == -1 or (max_depth_show is not None and d >= max_depth_show)
-        val = float(values[node])
-        n = int(t_.n_node_samples[node])
-        frac = (val - vmin) / span
-        face = cmap(0.10 + 0.72 * frac)
-        lum = 0.299 * face[0] + 0.587 * face[1] + 0.114 * face[2]
-        txt_color = "white" if lum < 0.55 else "#1a1a1a"
-
-        if is_leaf:
-            head = "叶节点"
+    def layout(node, depth):
+        left, right = int(t_.children_left[node]), int(t_.children_right[node])
+        cut = max_depth_show is not None and depth >= max_depth_show
+        if left < 0 or cut:
+            x = leaf_cursor[0]
+            leaf_cursor[0] += 1
         else:
-            raw = feature_names[t_.feature[node]]
-            fname = FEATURE_CN.get(raw, raw)
-            thr = t_.threshold[node]
-            head = f"{fname} ≤ {_fmt_value(thr)}"
+            lx = layout(left, depth + 1)
+            rx = layout(right, depth + 1)
+            x = (lx + rx) / 2
+        positions[node] = (float(x), -float(depth))
+        return x
 
-        body = f"{head}\nn={n}  预测={val:.2f}\n均方离差={impur[node]:.2f}"
+    layout(0, 0)
+    max_depth_drawn = max(-y for x, y in positions.values())
+    ax.set_xlim(-0.65, max(0.65, leaf_cursor[0] - 0.35))
+    # 纵向坐标实际是 -depth，旧版错误使用正的 depth 作为显示范围，
+    # 导致除根节点外的内容大面积被裁掉。
+    ax.set_ylim(-max_depth_drawn - 0.50, 0.55)
 
-        box = FancyBboxPatch(
-            (x - 0.088, y - 0.085), 0.176, 0.17,
-            boxstyle="round,pad=0.006", linewidth=0.9,
-            edgecolor=viz.COLOR_NEUTRAL, facecolor=face, zorder=2)
-        ax.add_patch(box)
-        ax.text(x, y, body, ha="center", va="center", fontsize=leaf_fontsize,
-                color=txt_color, zorder=3, linespacing=1.25)
-
-        # 连线与分支方向标注
-        for child, side in ((t_.children_left[node], "满足"), (t_.children_right[node], "不满足")):
-            if child == -1 or child not in pos:
+    # 先画连线，后画节点，保证线不会覆盖文字。
+    for node, (x, y) in positions.items():
+        if int(t_.children_left[node]) < 0:
+            continue
+        for child, label in ((int(t_.children_left[node]), "是"),
+                             (int(t_.children_right[node]), "否")):
+            if child not in positions:
                 continue
-            cx, cd = pos[child]
-            cy = -cd
-            ax.plot([x, cx], [y - 0.085, cy + 0.085], color=viz.COLOR_NEUTRAL,
-                    linewidth=0.9, zorder=1)
-            mx, my = (x + cx) / 2.0, (y + cy) / 2.0
-            dir_word = "是" if side == "满足" else "否"
-            ax.text(mx, my, dir_word, ha="center", va="center", fontsize=7.2,
-                    color=viz.COLOR_NEUTRAL, zorder=4,
-                    bbox=dict(boxstyle="round,pad=0.10", fc="white",
-                              ec="none", alpha=0.85))
+            cx, cy = positions[child]
+            ax.plot([x, cx], [y - 0.20, cy + 0.20],
+                    color="#8a99a9", linewidth=1.2, zorder=1)
+            ax.text((x + cx) / 2, (y + cy) / 2, label,
+                    ha="center", va="center", fontsize=8.5,
+                    color="#58697c", zorder=2,
+                    bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none"))
 
-    xs = [p[0] for p in pos.values()]
-    ys = [p[1] for p in pos.values()]
-    ax.set_xlim(min(xs) - 0.13, max(xs) + 0.13)
-    ax.set_ylim(min(ys) - 0.55, max(ys) + 0.42)
+    for node, (x, y) in positions.items():
+        value = float(values[node])
+        n = int(t_.n_node_samples[node])
+        true_leaf = int(t_.children_left[node]) < 0
+        cutoff = max_depth_show is not None and -y >= max_depth_show
+        if true_leaf:
+            head = f"预测 num = {value:.2f}"
+            detail = f"{n} 例"
+        elif cutoff:
+            head = "后续仍分裂"
+            detail = f"{n} 例 · 当前均值 {value:.2f}"
+        else:
+            raw = feature_names[int(t_.feature[node])]
+            fname = FEATURE_CN.get(raw, raw)
+            head = f"{fname} ≤ {_fmt_value(float(t_.threshold[node]))}"
+            detail = f"{n} 例 · 当前均值 {value:.2f}"
+
+        # 中性浅色到暖橙色：仅编码预测值大小，不表示置信度。
+        frac = float(np.clip(value / 3.0, 0.0, 1.0))
+        base = np.array([1.00, 0.98, 0.95])
+        warm = np.array([0.91, 0.70, 0.48])
+        face = tuple(base * (1 - frac) + warm * frac)
+        ax.text(x, y, f"{head}\n{detail}",
+                ha="center", va="center", linespacing=1.5,
+                fontsize=leaf_fontsize, color="#263445", zorder=4,
+                bbox=dict(boxstyle="round,pad=0.55", fc=face,
+                          ec="#8294a6", lw=0.9))
+
     ax.axis("off")
+
 
 
 def _add_tree_colorbar(fig, ax, values, label="预测值（num 均值）"):
@@ -694,37 +687,31 @@ def _add_tree_colorbar(fig, ax, values, label="预测值（num 均值）"):
 
 
 def plot_postpruned_tree(interp: Dict[str, object], feature_names: List[str], save_path: Path):
-    """真正的后剪枝树结构图（全数据重拟合，仅用于结构解释）。"""
+    """后剪枝全树图：按照实际 sklearn 树生成中文节点与清晰层级。"""
     tree = interp["tree"]
     n_leaves = int(interp["leaves"])
     depth = int(interp["depth"])
-    fig_w = min(12.5, max(9.0, 1.95 * n_leaves))
-    fig_h = max(4.6, 1.95 * (depth + 1))
-    fig, ax = plt.subplots(figsize=(fig_w, fig_h))
-    _draw_tree_cn(tree, feature_names, ax, leaf_fontsize=11.5)
-    _add_tree_colorbar(fig, ax, tree.tree_.value.reshape(len(tree.tree_.n_node_samples), -1)[:, 0])
-    ax.set_title(
-        f"后剪枝回归树（ccp_alpha={interp['alpha']:.4f}，{n_leaves} 个叶节点，树深 {depth}）\n"
-        f"全数据重拟合，仅展示分裂结构；训练 R²={interp['train_r2']:.3f} 不是泛化性能",
-        fontsize=viz.TITLE_FONT_SIZE, pad=12)
+    fig, ax = plt.subplots(figsize=(max(13.5, 2.5 * n_leaves),
+                                    max(6.4, 1.7 * (depth + 1))))
+    _draw_tree_cn(tree, feature_names, ax, leaf_fontsize=10.0)
+    ax.set_title(f"后剪枝回归树（{n_leaves} 个叶节点）",
+                 fontsize=viz.TITLE_FONT_SIZE, pad=12)
+    # 正式报告使用可缩放的矢量图，同时保留 PNG 兼容旧引用。
+    fig.savefig(Path(save_path).with_suffix(".svg"), bbox_inches="tight")
     viz.save(fig, save_path, "后剪枝")
 
 
 def plot_prepruned_tree(
     X: np.ndarray, y: np.ndarray, feature_names: List[str], save_path: Path, depth: int = 3
 ):
-    """预剪枝（max_depth=depth）树结构图，仅展示前两层以避免叶节点拥挤。"""
+    """预剪枝树只展示前两轮分裂；截断节点不冒充叶节点。"""
     imputer = SimpleImputer(strategy="median").fit(X)
     tree = DecisionTreeRegressor(max_depth=depth, random_state=SEED).fit(imputer.transform(X), y)
 
-    show = 2  # 只画前两层
-    fig, ax = plt.subplots(figsize=(9.2, 5.0))
-    _draw_tree_cn(tree, feature_names, ax, max_depth_show=show, leaf_fontsize=11.5)
-    _add_tree_colorbar(fig, ax, tree.tree_.value.reshape(len(tree.tree_.n_node_samples), -1)[:, 0])
-    ax.set_title(
-        f"预剪枝回归树（max_depth={depth}，全树 {tree.get_n_leaves()} 个叶节点）\n"
-        f"仅展示前两层分裂；与后剪枝图不是同一个模型",
-        fontsize=viz.TITLE_FONT_SIZE, pad=12)
+    fig, ax = plt.subplots(figsize=(10.5, 5.6))
+    _draw_tree_cn(tree, feature_names, ax, max_depth_show=2, leaf_fontsize=10.2)
+    ax.set_title(f"预剪枝回归树（max_depth={depth}，前两轮分裂）",
+                 fontsize=viz.TITLE_FONT_SIZE, pad=12)
     viz.save(fig, save_path, "预剪枝")
 
 
