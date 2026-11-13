@@ -37,19 +37,12 @@ from sklearn.preprocessing import PolynomialFeatures, StandardScaler
 from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeRegressor
 
-from assignment4.support.utils import (
-    RANDOM_SEED,
-    evaluate_classifier_cv,
-    evaluate_classifier_detailed,
-    evaluate_regressor_cv,
-    evaluate_regressor_detailed,
-    find_data_dir,
-    load_dataset,
-    load_splits,
-    make_pipeline,
+from assignment4 import main as viz
+from assignment4.main import (
+    RANDOM_SEED, ensure_utf8_stdout, evaluate_classifier_cv, evaluate_classifier_detailed,
+    evaluate_regressor_cv, evaluate_regressor_detailed, find_data_dir, load_dataset,
+    load_splits, make_pipeline,
 )
-from assignment4.support import viz
-from assignment4.support.utils import ensure_utf8_stdout
 
 ensure_utf8_stdout()
 
