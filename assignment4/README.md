@@ -15,7 +15,7 @@ assignment4/
 ├── verify_baseline.py      # 官方基线复现核对（真正调用 baselines.py --verify）
 ├── utils.py                # 数据定位、固定五折、无泄漏管线、评估协议
 ├── requirements.txt        # 实测通过的依赖版本
-└── figures/                # 报告引用的全部图表（.png）
+└── figures/                # 报告图表（PNG；后剪枝树另有可缩放 SVG）
 ```
 
 ## 环境
