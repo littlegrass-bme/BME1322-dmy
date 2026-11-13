@@ -8,6 +8,41 @@
 
 ---
 
+## 0. Gemini 阅读导航
+
+本文件 2126 行，按下面的顺序读最省时间。
+
+**如果只读三节**，读 **5 → 3 → 4**：第 5 节是逐段修改清单（直接照着改报告），
+第 3 节是所有正确数字，第 4 节是 15 张图与生成代码的对应表。
+
+| 你要做的事 | 读哪节 | 说明 |
+| :--- | :--- | :--- |
+| **改 `report.md` / `analysis.md`** | **第 5 节**（1398 行起）| 逐段清单，含旧值、新值、保留/删除建议。**优先级最高**，尤其 5.1 的三处会与图直接冲突 |
+| **查某个正确数字** | **第 3 节**（546 行起）| 每张表都标了口径。**先读 3.1 的口径定义**，否则会误读 |
+| **查某张图怎么来的、该不该引用** | **第 4 节**（1310 行起）+ **4.5 节**（图表与代码/JSON 索引）| 含生成函数名、代码行号、可引用的 JSON 键 |
+| **核实某个修复是否真做了** | **第 2 节**（122 行起）| 每条含问题原文、为何成立、改了什么、怎么验证、改前改后数字 |
+| **写 AI 使用声明** | **第 6 节**（1609 行起）| 含现成可用的声明段落、4 个"AI 出错被纠正"的真实案例 |
+| **判断哪些结论不能说** | **5.6 节**（表述边界表）+ **第 7 节** | 禁止表述、未解决问题、方法学限制 |
+| **了解审查与清理过程** | 第 9、10 节 | Mirror 双审记录、Clean 双阶段记录 |
+
+**六个最容易写错的地方**（都在 5.1 与 5.2，改报告时先看这几条）：
+
+1. **γ=10 的 AUC 是 0.7142，不是 0.612**。报告有 5 处、`analysis.md` 有 2 处提到旧值。
+2. **RBF 混淆矩阵是 `[[148,16],[30,109]]`，不是 `[[146,18],[28,111]]`**。
+3. **回归树根节点是 `thal <= 4.5`，不是 `ca <= 0.5`**。5.3 整节要重写。
+4. **后剪枝 R² 是 0.2160，不是 0.252**。0.2528 是含测试折信息的曲线峰值，不能当成绩。
+5. **不标准化时 C 越大指标并不变差**（0.90 上下）。旧结论来自求解器截断，已作废。
+6. **口径不能混**：五折折均值、OOF 汇总、嵌套估计、全数据拟合是四种东西，见 3.1。
+
+**两条硬约束**：
+
+* 本轮代码只保证 `report.md` 里引用的文件路径不变。`reg_tree_structure.png`
+  **文件名没变但内容换成了真后剪枝树**，图注必须跟着改。
+* 本文件第 3 节的数字全部来自 `a4_results.json`，该文件不提交。
+  需要现算时按 1.5 节命令重跑，或用 **4.5 节**的 JSON 键路径直接取。
+
+---
+
 ## 1. 工作版本信息
 
 ### 1.1 Git 与仓库
@@ -1393,6 +1428,98 @@ Gemini 若觉得需要，可在图注里补一句颜色含义。
 | 无未声明的人为缩放 | 是（旧版把叶节点数除以 10 塞进 MAE 轴的做法已拆除，改为两面板并显式标注左右轴）|
 | 连续两次运行图片字节一致 | 是（同一代码重跑，SHA256 相同）|
 
+### 4.5 图表与生成代码、取值来源索引
+
+**用途**：Gemini 若要核对某张图的数字、或小幅改绘图代码，按本表定位。
+代码行号以本轮提交 `ee28a6f` 为准。
+
+| # | 图 | 生成函数 | 定义处 | 调用处 | 图上数字取自 |
+| :---: | :--- | :--- | :--- | :--- | :--- |
+| 1 | `data_label_distribution.png` | `plot_label_distribution()` | `explore.py:39` | `explore.py:140` | 直接统计 `num` 列；返回值存入 `exploration.label_distribution` |
+| 2 | `data_feature_oldpeak.png` | `plot_feature_vs_label()` | `explore.py:82` | `explore.py:144` | 直接统计 `oldpeak` 按 `num` 分组；存入 `exploration.oldpeak_vs_label` |
+| 3 | `cls_rbf_heatmap.png` | `plot_rbf_heatmap()` | `classify.py:266` | `classify.py:523` | `classification.rbf_grid.grid_auc` / `grid_train_auc` / `c_values` / `gamma_values` / `details` |
+| 4 | `cls_svm_gamma_overfit.png` | `plot_gamma_overfit()` | `classify.py:340` | `classify.py:524`（`fixed_c=10.0`）| `classification.rbf_grid` 中 C=10 那一行的 `grid_auc` / `grid_train_auc` |
+| 5 | `cls_confusion_matrices.png` | `plot_confusion_matrices()` | `classify.py:404` | `classify.py:536-538` | `classification.best_linear.oof` 与 `best_rbf.oof` 的 `confusion_matrix` / `accuracy` / `sensitivity` / `specificity` |
+| 6 | `reg_tree_depth_scan.png` | `plot_tree_depth_scan()` | `regress.py:483` | `regress.py:880` | `regression.tree_scan[*]` 的 `r2_fold_mean` / `mae_fold_mean` / `mean_leaves`；最优深度取自 `best_tree_r2.max_depth` 与 `best_tree_mae.max_depth` |
+| 7 | `reg_ccp_curve.png` | `plot_ccp_curve()` | `regress.py:548` | `regress.py:882`（`preprune_r2=best_tree_r2["r2_fold_mean"]`）| `regression.ccp_pruning.summary` 的 `curve_*`、`descriptive_curve_peak_*`、`pruned_fold_mean` |
+| 8 | `reg_tree_structure.png` | `plot_postpruned_tree()` | `regress.py:590` | `regress.py:884` | `regression.ccp_interpretation_tree`（`alpha` / `leaves` / `depth` / `train_r2`）+ 当场重拟合的树对象 |
+| 9 | `reg_tree_prepruned_d3.png` | `plot_prepruned_tree()` | `regress.py:607` | `regress.py:885`（`depth=3`）| `regression.best_tree_r2`（d=3 那一行）+ 当场重拟合 |
+| 10 | `reg_ridge_coefficients.png` | `plot_ridge_coefficients()` | `regress.py:625` | `regress.py:886` | `regression.ridge_scan` 的 `alphas` / `records[*].coefs` / `best_record` / `ols_coefs` |
+| 11 | `reg_metric_conflict.png` | `plot_metric_conflict()` | `regress.py:697` | `regress.py:887` | `regression.metric_conflict_depths`（`shallow='3'`, `deep='4'`）+ `tree_scan` 里的 `oof_preds` |
+| 12 | `ablation_feature.png` | `plot_feature_ablation()` | `ablations.py:341` | `ablations.py:544` | `ablations.feat_res.cls` 与 `.reg`（每个模型的 `full_*` / `sub_*` / `delta_*`）|
+| 13 | `ablation_split_stability.png` | `plot_split_stability()` | `ablations.py:406` | `ablations.py:545` | `ablations.split_res.split_r2` / `split_mae` / `min_r2` / `max_r2` / `mean_r2` / `std_r2` / `cv_r2` |
+| 14 | `ablation_capacity.png` | `plot_capacity_ablation()` | `ablations.py:457` | `ablations.py:546` | `ablations.cap_res.records`（每个 α 的 `r2_orig` / `r2_poly` / `train_r2_poly`）|
+| 15 | `reg_as_classifier.png` | `run_regression_as_classifier()` 内联绘制 | `reg_classifier_exp.py:179` 起 | 同左（无独立 plot 函数）| `regression_as_classifier.{svm_linear,svm_rbf}.oof.auc_pooled_scores`、`.ridge.auc_oof`、`.tree.auc_oof`、`.ridge.thresholds[*]` |
+
+**说明**：第 15 张图的 ROC 与阈值两个面板都在 `run_regression_as_classifier()` 函数体内直接绘制，
+没有拆成独立 `plot_*` 函数。若 Gemini 要改这张图，改 `reg_classifier_exp.py:179` 之后的绘图段即可。
+
+---
+
+### 4.6 `a4_results.json` 键路径速查
+
+该文件不提交（默认写系统临时目录）。按 1.5 节命令重跑后会得到它。
+下表路径**已逐条对实际输出核对过**，不是按代码猜的。
+
+| 你要的数字 | JSON 路径 | 本轮实测值 |
+| :--- | :--- | :--- |
+| 多数类参考线 | `classification.naive_majority.fold_mean.accuracy` | 0.541257（占比 0.541254）|
+| Linear 最优 C | `classification.best_linear.C` / `.label` | 0.01 / `C=0.01` |
+| Linear 折均值 AUC | `classification.best_linear.fold_mean.auc` | 0.911160 |
+| RBF 最优 | `classification.best_rbf.label` | `C=1, γ=0.01` |
+| RBF 折均值 AUC | `classification.best_rbf.fold_mean.auc` | 0.908592 |
+| 混淆矩阵（最优两模型）| `classification.best_linear.oof.confusion_matrix` / `best_rbf.oof.confusion_matrix` | `[[147,17],[30,109]]` / `[[148,16],[30,109]]` |
+| 逐类 precision/recall/F1 | `classification.best_*.oof.{precision_pos,recall_pos,f1_pos,precision_neg,recall_neg,f1_neg,macro_*}` | 见 3.6 节 |
+| 支持数 | `classification.best_*.oof.support_neg` / `.support_pos` | 164 / 139 |
+| 连续分 AUC（正确口径）| `classification.best_*.oof.auc_pooled_scores` | 0.9094 / 0.9071 |
+| 硬标签 AUC（仅对照）| `classification.best_*.oof.auc_hard_labels` | 0.8403 / 0.8433 |
+| 敏感/特异 | `classification.best_*.oof.sensitivity` / `.specificity` | — |
+| 嵌套估计 | `classification.nested_selection.{linear,rbf}.auc_fold_mean` | 0.903472 / 0.895886 |
+| 内层选中参数 | `classification.nested_selection.{linear,rbf}.picked_per_outer_fold` | 5 项字符串 |
+| SVM 权重（13 项）| `classification.linear_svm_weights.ranking[*]` 的 `feature` / `coef_full_data` / `coef_bootstrap_mean` / `coef_bootstrap_std` | 已按 \|coef\| 降序排好 |
+| SVM 支持向量数 | `classification.linear_svm_weights.n_support_vectors` | 170 |
+| 深度扫描表 | `regression.tree_scan` | 9 行（`'1','2','3','4','5','6','8','10','None'`），每行含 `r2_fold_mean` / `mae_fold_mean` / `rmse_fold_mean` / `train_r2_fold_mean` / `mean_leaves` / `actual_depth` / `min_leaf_size_mean` |
+| 树的两个最优深度 | `regression.best_tree_r2.max_depth` / `regression.best_tree_mae.max_depth` | `'3'` / `'4'` |
+| 后剪枝曲线 | `regression.ccp_pruning.summary.curve_quantile` / `curve_mean_test_r2` / `curve_mean_leaves` / `curve_mean_depth` / `curve_mean_alpha` | 12 个分位 |
+| 后剪枝峰值（**描述性**）| `regression.ccp_pruning.summary.descriptive_curve_peak_quantile` / `..._mean_test_r2` | q=0.85, R²=0.252817。**不可当成绩** |
+| **后剪枝诚实性能** | `regression.ccp_pruning.summary.pruned_fold_mean` | R²=0.215986 / MAE=0.759544 / 叶 6.0 / 深 3.2 |
+| 剪枝前对照 | `regression.ccp_pruning.summary.unpruned_fold_mean` | R²=0.0034 / 叶 82.8 / 深 11.4 |
+| 逐折选中 α | `regression.ccp_pruning.per_fold[*].selected_alpha` / `.selected_quantile` | 5 折 |
+| **预剪枝 vs 后剪枝** | `regression.nested_tree_comparison.summary` | pre 0.281196 / post 0.215986 / 差 −0.065209 |
+| 逐折预剪枝深度 | `regression.nested_tree_comparison.summary.selected_depths` | `['3','2','2','3','4']` |
+| 解释性树参数 | `regression.ccp_interpretation_tree.{alpha,quantile,leaves,depth,train_r2,n_candidate_alphas}` | α=0.049488 / q=0.94 / 6 叶 / 深 3 / 训练 R²=0.501075 |
+| 朴素回归参考线 | `regression.naive_reference.r2` / `.mae` / `.rmse` | −0.011653 / 1.014840 / 1.228765（训练折均值口径）|
+| 官方打印口径 | `regression.naive_reference.full_table_mean` | R²=0 / MAE=1.014628 / RMSE=1.226507 |
+| Ridge 最优 | `regression.ridge_scan.best_record` | α=10.0, R²=0.524346 |
+| Ridge 每 α 系数 | `regression.ridge_scan.records[*].coefs` | 7 个 α × 13 项 |
+| OLS（α→0）系数 | `regression.ridge_scan.ols_coefs` / `.ols_intercept` | 13 项 / 0.937294 |
+| Lasso 零系数数 | `regression.ridge_scan.lasso_zeros` | `[0,1,4,13,13,13,13]` |
+| 指标冲突深度 | `regression.metric_conflict_depths` | `shallow='3'`, `deep='4'` |
+| 特征消融 | `ablations.feat_res.cls` / `.reg` | 每模型含 `full_*` / `sub_*` / `delta_*` |
+| 消融后的根节点 | `ablations.feat_res.root_split.full` / `.sub` | `{feature:'thal',threshold:4.5}` / `{feature:'cp',threshold:3.5}` |
+| 标准化消融 | `ablations.scale_res.scaled_linear` / `.unscaled_linear` / `.legacy_capped_unscaled` | 每条含 `C` / `auc_fold_mean` / `f1_fold_mean` / `n_iter` / `converged` / `failed_folds` |
+| 划分稳定性 | `ablations.split_res.split_r2` / `split_mae` / `min_r2` / `max_r2` / `mean_r2` / `std_r2` / `median_r2` / `range_r2` / `cv_r2` | 10 个种子 |
+| 划分泄漏对照 | `ablations.split_res.legacy_full_table_impute` | 含 `identical` 与 `max_abs_diff_vs_fixed` |
+| 容量消融 | `ablations.cap_res.records[*]` | `alpha` / `r2_orig` / `r2_poly` / `train_r2_poly` / `delta_r2` |
+| 多项式维数 | `ablations.cap_res.n_poly_features` | 104 |
+| 回归转分类 AUC | `regression_as_classifier.{svm_linear,svm_rbf}.oof.auc_pooled_scores`、`.ridge.auc_oof`、`.tree.auc_oof` | 0.9094 / 0.9071 / 0.909853 / 0.827579 |
+| 阈值扫描表 | `regression_as_classifier.{ridge,tree}.thresholds[*]` | 每条含 `threshold` / `accuracy` / `precision` / `recall` / `f1` / `n_pred_positive` |
+| 阈值取值 | `regression_as_classifier.thresholds` | `[0.3, 0.5, 0.7, 1.0]` |
+| 数据探索 | `exploration.label_distribution` / `.oldpeak_vs_label` / `.feature_describe` / `.n_missing_cells` | — |
+| 基线核对结果 | `verify.passed` / `.n_models` / `.n_metric_rows` / `.n_exceeded` / `.max_abs_diff` / `.coverage_complete` | True / 11 / 45 / 0 / 0.0 / True |
+
+**四个口径的键名规律**（记住这一条就不会混）：
+
+| 前缀 / 后缀 | 含义 |
+| :--- | :--- |
+| `*.fold_mean.*` | 五折**折均值**（每折算一次再平均），与官方 `baselines.py` 同口径 |
+| `*.fold_std.*` | 五折标准差 |
+| `*.oof.*` | **袋外拼接后重算一次**（混淆矩阵、逐类指标、ROC 只能取这里）|
+| `*.train_*` | 训练集指标 |
+| `nested_*` / `*.nested_*` | 外层五折 + 内层选参的**流程级估计** |
+| `full_table_mean` | 官方脚本打印的口径（全表均值），与训练折均值不同 |
+
+---
 ---
 
 ## 5. 报告修改清单（供 Gemini 逐段执行）
@@ -2102,25 +2229,50 @@ subprocess.run([py, str(script), "--verify", str(mine_path)],
 
 | 项目 | 值 |
 | :--- | :--- |
-| 分支 | ssignment4 |
-| 修订前基点 | 02261f7a04a17a41ce8606aec87aeaf2f9331fd |
-| 本轮提交 | ee28a6f03c7d6634a2e7b78a09f037f30ae2a3e1 |
-| 提交信息 | ix(assignment4): 修复泄漏与口径缺陷，重跑全部实验与图表 |
-| 远程 | origin/assignment4 |
-| 改动规模 | 27 个文件，+5235 / -1079 |
-| 新增文件 | WORK_LOG.md、iz.py、explore.py、4 张新图 |
-| 未修改 | 
-eport.md、nalysis.md（等 Gemini 按第 5 节更新）|
+| 分支 | `assignment4` |
+| 修订前基点 | `a02261f7a04a17a41ce8606aec87aeaf2f9331fd` |
+| 主要修订提交 | `ee28a6f03c7d6634a2e7b78a09f037f30ae2a3e1` |
+| 提交信息 | `fix(assignment4): 修复泄漏与口径缺陷，重跑全部实验与图表` |
+| 文档补充提交 | 见本节末尾（WORK_LOG 导航、图表索引、数字复核）|
+| 远程 | `origin/assignment4` |
+| 主要提交规模 | 27 个文件，+5235 / -1079 |
+| 新增文件 | `WORK_LOG.md`、`viz.py`、`explore.py`、4 张新图 |
+| 未修改 | `report.md`、`analysis.md`（等 Gemini 按第 5 节更新）|
 
 **Git 操作边界遵守情况**：
 
 | 约束 | 状态 |
 | :--- | :--- |
-| 只在 ssignment4 分支工作 | 是 |
+| 只在 `assignment4` 分支工作 | 是 |
 | 未合并到 main | 是 |
 | 未 force push | 是 |
 | 未 reset | 是 |
-| 未改动其他 Assignment | 是（ssignment0–ssignment3 零改动）|
-| 未使用 git clean -f | 是（该命令会删除 7 个必需交付物，已由双审确认禁用）|
-| 提交前检查 git diff / git status | 是 |
-| 确认无 CSV / splits.json / __pycache__ / 临时 JSON 入库 | 是 |
+| 未改动其他 Assignment | 是（`assignment0` 到 `assignment3` 零改动）|
+| 未使用 `git clean -f` | 是（该命令会删除 7 个必需交付物，已由双审确认禁用）|
+| 提交前检查 `git diff` / `git status` | 是 |
+| 确认无 CSV / `splits.json` / `__pycache__` / 临时 JSON 入库 | 是 |
+
+### 11.1 交接前的收尾复核（本轮）
+
+交接到 Gemini 之前做了一次完整复核，确认以下四件事。
+
+| 检查项 | 方法 | 结果 |
+| :--- | :--- | :--- |
+| 代码与远程一致 | `git rev-parse HEAD` 对比 `origin/assignment4` | 一致 |
+| 15 张图与已提交版本逐字节一致 | 重跑完整 pipeline 后 `git status` | 空，说明图完全可复现 |
+| 官方基线核对仍通过 | 纯 GBK 控制台跑 `--verify` | `[PASS]`，11 模型 45 项，最大差值 0.000000 |
+| 完整实验仍通过 | 同上，含全部实验 | 退出码 0，耗时 51.95 秒，15 张图全部重建 |
+| WORK_LOG 关键数字与 JSON 一致 | 脚本逐项比对 70 个数字 | **70/70 通过** |
+| WORK_LOG 无控制字符 / BOM / CRLF | 全文扫描 | 0 个控制字符，无 BOM，纯 LF |
+| Markdown 表格与代码块结构 | 列数一致性 + 代码块配对 | 通过（22 个代码围栏成对）|
+
+**关于数字复核的做法**：不是人工肉眼比对，而是写了脚本从 `a4_results.json`
+逐项取值与 WORK_LOG 声明值比对，覆盖分类最优参数与指标、混淆矩阵四格、
+γ=10 的曲线点、深度扫描两个最优深度、后剪枝剪前剪后、嵌套对照、解释树参数、
+Ridge 全部 α 与系数、四项消融、回归转分类 AUC 与阈值表、基线核对状态。
+发现并修正了一处：嵌套 RBF AUC 原写作 0.895879，实测 **0.895886**。
+
+**顺带修复的一处文档损坏**：上一轮用 PowerShell 双引号 here-string 写第 11 节时，
+反引号被当作转义符，`` `a ``/`` `v ``/`` `f `` 变成了控制字符，导致
+`assignment4`→`ssignment4`、`viz.py`→`iz.py`、`report.md`→`eport.md` 等 8 处损坏。
+已逐处修复并全文复扫，现无控制字符。
