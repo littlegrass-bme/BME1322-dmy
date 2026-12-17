@@ -82,6 +82,8 @@ assignment4/figures/reg_tree_prepruned_d3.png
 # 实验输出目录与结果文件
 assignment4/results/
 results/
+!project/results/
+!project/results/**
 a4_results.json
 mine.json
 baseline.json
