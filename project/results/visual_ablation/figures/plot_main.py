@@ -8,14 +8,15 @@ import pandas as pd
 
 project=Path(__file__).resolve().parents[3]
 df=pd.read_csv(project/'results/scale_summary.csv').set_index('arm')
-names=['resnet_0','vit_0','stack_0','half_0','chosen_5']
-labels=['ResNet50','ViT-B/16','视觉堆叠','等权融合','SkinGuard']
-a=df.loc[names]
-assert a.n.eq(651).all() and a.correct.tolist()==[485,496,498,505,491]
-assert a.captured.tolist()==[27,28,29,33,33] and a.pool_fn.eq(88).all() and a.k.eq(98).all()
 import runpy
 globals().update({k:v for k,v in runpy.run_path(str(Path(__file__).with_name('paper_style.py'))).items() if k.isupper()})
-colors=['#5d85a6','#3f6585','#8198ac','#607e94',GREEN]
+BAR_WIDTH = .389
+BAR_XLIM = (-.55, 2.55)
+
+def comparison_axes():
+ fig, axes = plt.subplots(1, 2, figsize=(14, 4.65))
+ fig.subplots_adjust(left=.065, right=.985, top=.795, bottom=.13, wspace=.20)
+ return fig, axes
 
 def axis_break(ax):
  # Parallel diagonal strokes, with a white gap over the truncated spine.
@@ -24,35 +25,49 @@ def axis_break(ax):
    ax.plot([-.016,.016],[y-.009,y+.009],transform=ax.transAxes,
            color=ink,lw=width,clip_on=False,zorder=8,solid_capstyle='butt')
 
-fig,axs=plt.subplots(1,3,figsize=(14,5.5))
-fig.subplots_adjust(left=.055,right=.986,top=.85,bottom=.23,wspace=.285)
-x=np.arange(len(names))
-panels=[
- ('(a)  初评准确率',100*a.correct/651,np.arange(73,79.1,1),a.correct,651),
- ('(b)  各折加权 AUROC',a.auc,np.linspace(.70,.76,7),None,None),
- ('(c)  固定 98 个名额的漏诊覆盖率',100*a.captured/88,np.arange(26,42.1,4),a.captured,88)]
-for ax,(title,values,ticks,counts,n) in zip(axs,panels):
- lo,hi=ticks[0],ticks[-1]
+# Daneshjou et al., Sci Adv 2022, Fig. 1A, doi:10.1126/sciadv.abq6147.
+# Literature scores cover 656 images. Local bars use the identical 609 released cases.
+ref = pd.Series({'ModelDerm': .65, 'HAM10000': .67})
+scores = pd.read_csv(project/'results/workflow_comparison.csv')
+local = scores.loc[scores.cohort == 'auto'].set_index('model').loc[
+    ['M3a', 'ResNet50', 'ViT-B/16', 'SkinGuard']]
+assert local.n.eq(609).all() and local.loc['SkinGuard','correct'] == df.loc['chosen_5','finished_correct']
+assert (local.correct + local.fn + local.fp == local.n).all()
+fig, axes = comparison_axes()
+auc = pd.concat([ref,local.auc])
+acc = 100*local.correct/local.n
+for ax, values, x, title, ticks in [
+ (axes[0], auc, [-.285,.185,.79,1.285,1.78,2.275], '(a)  DDI 判别能力（AUROC）', np.arange(.55,.801,.05)),
+ (axes[1], acc, [-.14,.62,1.38,2.14], '(b)  同一批自动结案病例的准确率', np.arange(60,86,5))]:
  axis_break(ax)
  ax.set_axisbelow(True)
- ax.grid(axis='y',color='#8397a7',alpha=.22,lw=.8)
- ax.bar(x,values.to_numpy()-lo,bottom=lo,width=.62,color=colors)
- ax.set(xlim=(-.53,len(names)-.47),ylim=(lo,hi))
- ax.set_xticks(x,labels,fontsize=LABEL,rotation=32,ha="right",rotation_mode="anchor")
- ax.set_yticks(ticks,[f'{t:.2f}' if n is None else f'{t:.0f}%' for t in ticks])
- ax.tick_params(axis='x',length=0,pad=8,colors=INK)
- ax.tick_params(axis='y',length=3,colors=INK,labelsize=LABEL)
- for edge in ('left','bottom'):
-  ax.spines[edge].set_color('#889aaa')
-  ax.spines[edge].set_linewidth(.8)
- ax.set_title(title,fontsize=TITLE,loc='left',color=INK,weight='bold',pad=15)
- for i,v in enumerate(values):
-  ink=GREEN if i==len(names)-1 else INK
-  ax.annotate(f'{v:.4f}' if n is None else f'{v:.1f}%',(i,v),xytext=(0,5),textcoords='offset points',ha='center',va='bottom',weight='bold',color=ink,fontsize=LABEL)
+ ax.grid(axis='y',lw=.7,color='#7891a2',alpha=.22)
+ lo, hi = ticks[[0,-1]]
+ ax.set(xlim=BAR_XLIM,ylim=(lo,hi))
+ ax.bar(x, values.values-lo, bottom=lo, width=BAR_WIDTH, color=[BLUE]*(len(x)-1)+[GREEN])
+ labels={'ModelDerm':'Model\nDerm','HAM10000':'HAM\n10000','ResNet50':'ResNet\n50',
+         'ViT-B/16':'ViT\nB/16','SkinGuard':'SkinGuard\n全流程','M3a':'自训\n随机森林'}
+ ax.set_xticks(x,[labels[k] if values is auc else ('自训随机森林' if k=='M3a' else 'SkinGuard 全流程' if k=='SkinGuard' else k) for k in values.index],fontsize=LABEL)
+ ax.set_yticks(ticks,[f'{v:.2f}' if values is auc else f'{v:.0f}%' for v in ticks])
+ ax.tick_params(axis='x',length=0,pad=7)
+ ax.tick_params(axis='y',length=3,labelsize=LABEL)
+ ax.spines[['bottom','left']].set_color('#889aaa')
+ ax.set_title(title,loc='left',weight='bold',fontsize=TITLE,pad=12)
+ for xx,(name,v) in zip(x,values.items()):
+  ink=GREEN if name=='SkinGuard' else INK
+  label=(f'{v:.2f}' if name in ref.index else f'{v:.3f}') if values is auc else f'{v:.1f}%'
+  ax.annotate(label,(xx,v),xytext=(0,5),textcoords='offset points',ha='center',va='bottom',fontsize=BODY,weight='bold',color=ink)
+  if values is acc:
+   ax.annotate(f'{local.loc[name,"correct"]}/609',(xx,v),xytext=(0,-8),textcoords='offset points',ha='center',va='top',fontsize=LABEL,weight='bold',color='white')
  ax.get_xticklabels()[-1].set_color(GREEN)
  ax.get_xticklabels()[-1].set_weight('bold')
-fig.savefig(project/'figures/fig2_baseline_comparison.png',dpi=300,facecolor='white');plt.close(fig)
-
+axes[0].axvline(.49,lw=1,ls='--',color=BLUE)
+for xx,label in [(-.05,'文献 656 例'),(1.54,'本地同组 609 例')]:
+ axes[0].text(xx,.783,label,fontsize=LABEL,ha='center',va='center',weight='bold')
+from matplotlib.patches import Patch
+fig.legend(handles=[Patch(color=BLUE,label='对照模型'),Patch(color=GREEN,label='SkinGuard 完整流程')],loc='upper center',ncol=2,frameon=False,fontsize=BODY)
+fig.savefig(project/'figures/fig2_baseline_comparison.png',dpi=300,facecolor='white')
+plt.close(fig)
 
 fig,ax=plt.subplots(figsize=(14,4.95))
 ax.set(xlim=(0,13.8),ylim=(0,4.95))
@@ -129,8 +144,7 @@ m=m[m.arm=='dynamic_narrow_platt'].set_index('fair').sort_index()
 assert m.index.tolist()==[0,1] and (m.correct+m.fn+m.fp==651).all()
 groups=pd.read_csv(project/'results/scale_groups.csv')
 g=groups[(groups.arm=='chosen_5')&groups.group.astype(str).isin(['12','34','56'])].sort_values('group')
-fig,axes=plt.subplots(1,2,figsize=(14,4.65))
-fig.subplots_adjust(left=.065,right=.985,top=.795,bottom=.13,wspace=.20)
+fig,axes=comparison_axes()
 for ax,prefix,title,den,lo,hi,step in [
  (axes[0],'acc','(a)  组内准确率',g.n.to_numpy(),68,84,4),
  (axes[1],'sens','(b)  恶性敏感度',(g.tp+g.fn).to_numpy(),35,75,10)]:
@@ -142,11 +156,11 @@ for ax,prefix,title,den,lo,hi,step in [
   hits=np.rint(rates*den).astype(int)
   np.testing.assert_allclose(hits/den,rates)
   pos=np.arange(3)+(fc-.5)*.407
-  ax.bar(pos,100*rates-lo,bottom=lo,width=.389,color=col,label=label)
+  ax.bar(pos,100*rates-lo,bottom=lo,width=BAR_WIDTH,color=col,label=label)
   for xx,r,h,n in zip(pos,rates,hits,den):
    ax.annotate(f'{r:.1%}',(xx,r*100),xytext=(0,5),textcoords='offset points',ha='center',va='bottom',fontsize=BODY,weight='bold',color=INK if fc==0 else GREEN)
    ax.annotate(f'{h}/{n}',(xx,r*100),xytext=(0,-8),textcoords='offset points',ha='center',va='top',fontsize=LABEL,weight='bold',color='white')
- ax.set(xlim=(-.55,2.55),ylim=(lo,hi))
+ ax.set(xlim=BAR_XLIM,ylim=(lo,hi))
  ax.set_yticks(np.arange(lo,hi+1,step),[f'{v}%' for v in range(lo,hi+1,step)])
  ax.set_xticks(range(3),['浅肤色  I–II','中等肤色  III–IV','深肤色  V–VI'])
  ax.tick_params(axis='x',length=0,pad=7)
@@ -155,28 +169,4 @@ for ax,prefix,title,den,lo,hi,step in [
  ax.set_title(title,loc='left',weight='bold',fontsize=TITLE,color=INK,pad=12)
 fig.legend(*axes[0].get_legend_handles_labels(),loc='upper center',ncol=2,frameon=False,fontsize=BODY)
 fig.savefig(project/'figures/fig4_faircal_groups.png',dpi=300,facecolor='white')
-plt.close(fig)
-
-
-# Each line uses the actual round probability. The cut is distinct from the gray band.
-cases=pd.read_csv(project/'results/case_trajectories.csv')
-fig,axes=plt.subplots(1,2,figsize=(14,4.8),sharey=True)
-fig.subplots_adjust(left=.065,right=.985,bottom=.14,top=.76,wspace=.14)
-for ax,(case,rows),outcome in zip(axes,cases.groupby('case'),['退出灰区，判为良性','仍在灰区，转交医生']):
- ax.axhspan(35,65,facecolor='#fff1df')
- for level in [35,65]:
-  ax.axhline(level,color=AMBER,lw=.95,ls=':')
- ax.plot(rows['round'],rows.p*100,zorder=4,color=GREEN,lw=2.2,marker='o',ms=7,label='恶性概率')
- ax.plot(rows['round'],rows.cut*100,color=BLUE,lw=1.4,ls='--',marker='s',ms=5,label='当轮分类阈值')
- for row in rows.itertuples():
-  low=row.p<.35 or row.p>.57
-  ax.annotate(f'{row.p:.1%}',(row.round,row.p*100),xytext=(0,-10 if low else 9),textcoords='offset points',ha='center',va='top' if low else 'bottom',color=GREEN,weight='bold',fontsize=BODY)
- ax.set(xlim=(-.24,2.24),ylim=(20,72),xticks=[0,1,2],xticklabels=['初评','第一次补查','第二次补查'])
- ax.set_yticks([20,35,50,65],[f'{v}%' for v in [20,35,50,65]])
- ax.tick_params(axis='y',labelleft=True)
- ax.set_title(f'DDI_{case}    {outcome}',loc='left',pad=10)
-handles,labels=axes[0].get_legend_handles_labels()
-from matplotlib.patches import Patch
-fig.legend(handles+[Patch(facecolor='#fff1df',edgecolor=AMBER,lw=.8)],labels+['补查灰区'],loc='upper center',ncol=3)
-fig.savefig(project/'figures/fig4_case_trajectories.png',dpi=300)
 plt.close(fig)
