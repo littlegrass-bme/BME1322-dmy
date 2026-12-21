@@ -13,7 +13,7 @@ project/
 ├── video.mp4          # 课程演示成片（1920×1080 MP4，2分58秒，约 47 MB）
 ├── data.md            # Stanford DDI 与 PAD-UFES-20 数据来源、许可与防泄漏说明
 ├── ai-usage.md        # AI 工具使用声明与核查纠错实例
-├── figures/           # report.md 引用的 3 张 300 DPI 科研插图（fig1–fig3）
+├── figures/           # report.md 引用的 4 张 300 DPI 科研插图（fig1–fig4）
 ├── results/           # 汇总指标表（results.csv, scale_summary.csv, scale_groups.csv, ablation.csv, audit.json）及图表副本
 └── src/
     ├── requirements.txt           # 锁定 Python 依赖清单
@@ -70,4 +70,4 @@ pip install -r src/requirements.txt
 
 ## 结果与绘图入口
 
-[正式报告](report.md)及 `figures/` 下的三张图对应 651 例闭环评估。[视觉消融与单图分析](results/visual_ablation/README.md)分别使用 651 例和 60 例，结果与脚本按实验分目录存放。运行 `python src/film6/plot_report_figures.py` 可用随附汇总表重绘正文图。
+[正式报告](report.md)及 `figures/` 下的图 1–3 展示闭环评估，图 4 展示 FairCal 分组消融。[视觉消融与单图分析](results/visual_ablation/README.md)分别使用 651 例和 60 例，结果与脚本按实验分目录存放。运行 `python src/film6/plot_report_figures.py` 可用随附汇总表重绘正文图。

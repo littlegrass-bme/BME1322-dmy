@@ -80,3 +80,37 @@ ax.text(10.58,.70,'纠正 25 例，改错 10 例',fontsize=10.7,color='#233d51')
 ax.text(10.58,.25,'准确率提高 20.3 个百分点',fontsize=10.7,color=green)
 fig.savefig(project/'figures/fig3_closed_loop_flow.png',dpi=300,facecolor='white')
 plt.close(fig)
+
+# FairCal paired comparison with identical visual inputs.
+m=pd.read_csv(project/'results/visual_ablation/visual_base/metrics.csv')
+m=m[m.arm=='dynamic_narrow_platt'].set_index('fair').sort_index()
+assert m.index.tolist()==[0,1] and (m.correct+m.fn+m.fp==651).all()
+groups=pd.read_csv(project/'results/scale_groups.csv')
+g=groups[(groups.arm=='chosen_5')&groups.group.astype(str).isin(['12','34','56'])].sort_values('group')
+fig,axes=plt.subplots(1,2,figsize=(12,4.65))
+fig.subplots_adjust(left=.065,right=.985,top=.795,bottom=.195,wspace=.20)
+for ax,prefix,title,den,lo,hi,step in [
+ (axes[0],'acc','(a)  组内准确率',g.n.to_numpy(),68,84,4),
+ (axes[1],'sens','(b)  恶性敏感度',(g.tp+g.fn).to_numpy(),35,75,10)]:
+ ax.set_axisbelow(True)
+ ax.grid(axis='y',lw=.7,color='#7891a2',alpha=.22)
+ for fc,col,label in [(0,'#7190aa','关闭 FairCal'),(1,'#087a5b','开启 FairCal')]:
+  rates=m.loc[fc,[prefix+i for i in ('12','34','56')]].values.astype(float)
+  hits=np.rint(rates*den).astype(int)
+  np.testing.assert_allclose(hits/den,rates)
+  pos=np.arange(3)+(fc-.5)*.407
+  ax.bar(pos,100*rates-lo,bottom=lo,width=.375,color=col,label=label)
+  for xx,r,h,n in zip(pos,rates,hits,den):
+   ax.annotate(f'{r:.1%}',(xx,r*100),xytext=(0,5),textcoords='offset points',ha='center',va='bottom',fontsize=11.5,weight='bold',color='#263f54' if fc==0 else '#06634b')
+   ax.annotate(f'{h}/{n}',(xx,r*100),xytext=(0,-8),textcoords='offset points',ha='center',va='top',fontsize=9.0,weight='bold',color='white')
+ ax.set(xlim=(-.55,2.55),ylim=(lo,hi))
+ ax.set_yticks(np.arange(lo,hi+1,step),[f'{v}%' for v in range(lo,hi+1,step)])
+ ax.set_xticks(range(3),['浅肤色  I–II','中等肤色  III–IV','深肤色  V–VI'])
+ ax.tick_params(axis='x',length=0,pad=7)
+ ax.tick_params(axis='y',length=3,labelsize=10)
+ ax.spines[['bottom','left']].set_color('#889aaa')
+ ax.set_title(title,loc='left',weight='bold',fontsize=13,color='#19354b',pad=12)
+fig.legend(*axes[0].get_legend_handles_labels(),loc='upper center',ncol=2,frameon=False,fontsize=11.5)
+fig.text(.065,.045,'两图纵轴均从非零值起始。左图分母为各组全部病例，右图分母为各组病理确诊的恶性病例。',color='#485e70',fontsize=10.5)
+fig.savefig(project/'figures/fig4_faircal_groups.png',dpi=300,facecolor='white')
+plt.close(fig)
