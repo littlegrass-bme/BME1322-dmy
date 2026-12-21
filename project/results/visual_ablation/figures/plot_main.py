@@ -20,54 +20,65 @@ def comparison_axes():
 
 def axis_break(ax):
  # Parallel diagonal strokes, with a white gap over the truncated spine.
+ dx = .09 / (ax.get_position().width * ax.figure.get_figwidth())
  for y in (.035,.061):
   for ink,width in [('white',4.0),(INK,1.5)]:
-   ax.plot([-.016,.016],[y-.009,y+.009],transform=ax.transAxes,
+   ax.plot([-dx,dx],[y-.009,y+.009],transform=ax.transAxes,
            color=ink,lw=width,clip_on=False,zorder=8,solid_capstyle='butt')
 
-# Daneshjou et al., Sci Adv 2022, Fig. 1A, doi:10.1126/sciadv.abq6147.
-# Literature scores cover 656 images. Local bars use the identical 609 released cases.
-ref = pd.Series({'ModelDerm': .65, 'HAM10000': .67})
+# Local results share 609 cases. Literature: Daneshjou et al. (2022), Fig. 1A, doi:10.1126/sciadv.abq6147.
 scores = pd.read_csv(project/'results/workflow_comparison.csv')
 local = scores.loc[scores.cohort == 'auto'].set_index('model').loc[
     ['M3a', 'ResNet50', 'ViT-B/16', 'SkinGuard']]
 assert local.n.eq(609).all() and local.loc['SkinGuard','correct'] == df.loc['chosen_5','finished_correct']
 assert (local.correct + local.fn + local.fp == local.n).all()
-fig, axes = comparison_axes()
-auc = pd.concat([ref,local.auc])
-acc = 100*local.correct/local.n
-for ax, values, x, title, ticks in [
- (axes[0], auc, [-.285,.185,.79,1.285,1.78,2.275], '(a)  DDI 判别能力（AUROC）', np.arange(.55,.801,.05)),
- (axes[1], acc, [-.14,.62,1.38,2.14], '(b)  同一批自动结案病例的准确率', np.arange(60,86,5))]:
- axis_break(ax)
+from matplotlib.patches import Patch
+
+references = pd.Series({'ModelDerm': .65, 'HAM10000': .67})
+categories = [('文献模型', '#9aa5b1'), ('自训随机森林', '#7c9ab0'),
+              ('视觉工具', BLUE), ('SkinGuard', GREEN)]
+names = {'M3a':'自训随机森林', 'SkinGuard':'SkinGuard 全流程'}
+for metric, values, title, filename in [
+ ('auc', pd.concat([references, local.auc]), 'AUROC', 'fig2_baseline_comparison.png'),
+ ('acc', 100*local.correct/local.n, '分类准确率', 'fig3_workflow_accuracy.png')]:
+ is_auc = metric == 'auc'
+ fig, ax = plt.subplots(figsize=(14,4.5))
+ fig.subplots_adjust(left=.065, right=.985, top=.793, bottom=.13)
+ ticks = np.arange(.55,.801,.05) if is_auc else np.arange(60,86,5)
+ lo, hi = ticks[[0,-1]]
+ x = np.array([.51,1.44,2.65,3.6,4.55,5.5]) if is_auc else np.arange(4)*1.5+.75
+ groups = ([0,0] if is_auc else []) + [1,2,2,3]
+ ax.set(xlim=(0,6),ylim=(lo,hi))
  ax.set_axisbelow(True)
  ax.grid(axis='y',lw=.7,color='#7891a2',alpha=.22)
- lo, hi = ticks[[0,-1]]
- ax.set(xlim=BAR_XLIM,ylim=(lo,hi))
- ax.bar(x, values.values-lo, bottom=lo, width=BAR_WIDTH, color=[BLUE]*(len(x)-1)+[GREEN])
- labels={'ModelDerm':'Model\nDerm','HAM10000':'HAM\n10000','ResNet50':'ResNet\n50',
-         'ViT-B/16':'ViT\nB/16','SkinGuard':'SkinGuard\n全流程','M3a':'自训\n随机森林'}
- ax.set_xticks(x,[labels[k] if values is auc else ('自训随机森林' if k=='M3a' else 'SkinGuard 全流程' if k=='SkinGuard' else k) for k in values.index],fontsize=LABEL)
- ax.set_yticks(ticks,[f'{v:.2f}' if values is auc else f'{v:.0f}%' for v in ticks])
- ax.tick_params(axis='x',length=0,pad=7)
+ axis_break(ax)
+ # Match the physical bar width of the two FairCal axes (wspace=.20).
+ width = BAR_WIDTH*6 / (2.2*(BAR_XLIM[1]-BAR_XLIM[0]))
+ ax.bar(x,values.values-lo,bottom=lo,width=width,color=[categories[i][1] for i in groups])
+ ax.set_xticks(x,[names.get(k,k) for k in values.index],fontsize=BODY)
+ ax.set_yticks(ticks,[f'{v:.2f}' if is_auc else f'{v:.0f}%' for v in ticks])
+ ax.tick_params(axis='x',length=0,pad=8)
  ax.tick_params(axis='y',length=3,labelsize=LABEL)
  ax.spines[['bottom','left']].set_color('#889aaa')
- ax.set_title(title,loc='left',weight='bold',fontsize=TITLE,pad=12)
+ ax.set_title(title,loc='left',weight='bold',fontsize=TITLE,pad=18)
  for xx,(name,v) in zip(x,values.items()):
-  ink=GREEN if name=='SkinGuard' else INK
-  label=(f'{v:.2f}' if name in ref.index else f'{v:.3f}') if values is auc else f'{v:.1f}%'
-  ax.annotate(label,(xx,v),xytext=(0,5),textcoords='offset points',ha='center',va='bottom',fontsize=BODY,weight='bold',color=ink)
-  if values is acc:
-   ax.annotate(f'{local.loc[name,"correct"]}/609',(xx,v),xytext=(0,-8),textcoords='offset points',ha='center',va='top',fontsize=LABEL,weight='bold',color='white')
+  label=(f'{v:.2f}' if name in references.index else f'{v:.4f}') if is_auc else f'{v:.1f}%'
+  ax.annotate(label,(xx,v),xytext=(0,5),textcoords='offset points',ha='center',va='bottom',
+              fontsize=BODY,weight='bold',color=GREEN if name=='SkinGuard' else INK)
+  if not is_auc:
+   ax.annotate(f'{local.loc[name,"correct"]}/609',(xx,v),xytext=(0,-8),textcoords='offset points',
+               ha='center',va='top',fontsize=LABEL,weight='bold',color='white')
  ax.get_xticklabels()[-1].set_color(GREEN)
  ax.get_xticklabels()[-1].set_weight('bold')
-axes[0].axvline(.49,lw=1,ls='--',color=BLUE)
-for xx,label in [(-.05,'文献 656 例'),(1.54,'本地同组 609 例')]:
- axes[0].text(xx,.783,label,fontsize=LABEL,ha='center',va='center',weight='bold')
-from matplotlib.patches import Patch
-fig.legend(handles=[Patch(color=BLUE,label='对照模型'),Patch(color=GREEN,label='SkinGuard 完整流程')],loc='upper center',ncol=2,frameon=False,fontsize=BODY)
-fig.savefig(project/'figures/fig2_baseline_comparison.png',dpi=300,facecolor='white')
-plt.close(fig)
+ if is_auc:
+  ax.axvline(2.04,lw=1,ls='--',color=BLUE)
+  for xx,label in [(1.0,'文献 · 原始 DDI 656 例'),(4.06,'本地 · 共同结案 609 例')]:
+   ax.text(xx,.779,label,fontsize=BODY,ha='center',va='center',weight='bold')
+ handles=[Patch(color=color,label=name) for i,(name,color) in enumerate(categories) if i in groups]
+ ax.legend(handles=handles,loc='lower right',bbox_to_anchor=(1,1.035),ncol=len(handles),
+           frameon=False,fontsize=BODY,handlelength=1.5,columnspacing=1.5)
+ fig.savefig(project/'figures'/filename,dpi=300,facecolor='white')
+ plt.close(fig)
 
 fig,ax=plt.subplots(figsize=(14,4.95))
 ax.set(xlim=(0,13.8),ylim=(0,4.95))
