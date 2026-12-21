@@ -13,13 +13,36 @@ a=df.loc[names]
 assert a.n.eq(651).all() and a.correct.tolist()==[485,496,491]
 assert a.captured.tolist()==[27,28,33] and a.pool_fn.eq(88).all() and a.k.eq(98).all()
 plt.rcParams.update({'font.family':'sans-serif','font.sans-serif':['Microsoft YaHei','SimHei','Noto Sans CJK SC','DejaVu Sans'],'axes.unicode_minus':False,'font.size':11,'axes.spines.top':False,'axes.spines.right':False})
-colors=['#7092a9','#7092a9','#087a5b'];fig,axs=plt.subplots(1,3,figsize=(13.7,4.8),gridspec_kw={'width_ratios':[1.1,1.1,1]})
-y=np.arange(3)
-for ax,values,title,fmt,xmax in [(axs[0],a.correct/651*100,'初评准确率（651 例）',lambda i,v:f'{int(a.correct.iloc[i])}/651  ({v:.1f}%)',100),(axs[1],a.auc,'各折加权 AUROC',lambda i,v:f'{v:.4f}',1),(axs[2],a.captured/88*100,'共同漏检覆盖（98 个名额）',lambda i,v:f'{int(a.captured.iloc[i])}/88  ({v:.1f}%)',100)]:
- ax.barh(y,values,color=colors,height=.52);ax.set_yticks(y,labels);ax.invert_yaxis();ax.set_xlim(0,xmax*1.30);ax.set_title(title,fontsize=12,weight='bold',pad=13);ax.spines[['top','right','left']].set_visible(False);ax.tick_params(axis='y',length=0);ax.set_xticks([])
- for i,v in enumerate(values):ax.text(v+xmax*.025,i,fmt(i,v),va='center',fontsize=10.5)
-fig.text(.08,.04,'主流程初评：漏诊 85 例，误报 75 例。共同漏检覆盖的分母为共同候选池中的 88 例。',fontsize=10,color='#465466')
-fig.subplots_adjust(left=.105,right=.98,top=.84,bottom=.20,wspace=.46)
+colors=['#7190aa','#7190aa','#087a5b']
+fig,axs=plt.subplots(1,3,figsize=(14,4.85))
+fig.subplots_adjust(left=.055,right=.986,top=.83,bottom=.218,wspace=.285)
+x=np.arange(3)
+panels=[
+ ('(a)  初评准确率',100*a.correct/651,np.arange(73,78.1,1),a.correct,651),
+ ('(b)  各折加权 AUROC',a.auc,np.linspace(.70,.76,7),None,None),
+ ('(c)  固定 98 个名额的漏诊覆盖率',100*a.captured/88,np.arange(26,42.1,4),a.captured,88)]
+for ax,(title,values,ticks,counts,n) in zip(axs,panels):
+ lo,hi=ticks[0],ticks[-1]
+ ax.set_axisbelow(True)
+ ax.grid(axis='y',color='#8397a7',alpha=.22,lw=.8)
+ ax.bar(x,values.to_numpy()-lo,bottom=lo,width=.56,color=colors)
+ ax.set(xlim=(-.53,2.53),ylim=(lo,hi))
+ ax.set_xticks(x,labels,fontsize=11.5)
+ ax.set_yticks(ticks,[f'{t:.2f}' if n is None else f'{t:.0f}%' for t in ticks])
+ ax.tick_params(axis='x',length=0,pad=8,colors='#24394a')
+ ax.tick_params(axis='y',length=3,colors='#475b6c',labelsize=10)
+ for edge in ('left','bottom'):
+  ax.spines[edge].set_color('#889aaa')
+  ax.spines[edge].set_linewidth(.8)
+ ax.set_title(title,fontsize=13,loc='left',color='#19354b',weight='bold',pad=15)
+ for i,v in enumerate(values):
+  ink='#06634b' if i==2 else '#263f54'
+  ax.annotate(f'{v:.4f}' if n is None else f'{v:.1f}%',(i,v),xytext=(0,5),textcoords='offset points',ha='center',va='bottom',weight='bold',color=ink,fontsize=12.5)
+  if n:
+   ax.annotate(f'{int(counts.iloc[i])}/{n}',(i,v),xytext=(0,-9),textcoords='offset points',ha='center',va='top',fontsize=10.5,color='white',weight='bold')
+ ax.get_xticklabels()[-1].set_color('#06634b')
+ ax.get_xticklabels()[-1].set_weight('bold')
+fig.text(.055,.048,'各图纵轴均从非零值起始，刻度不同。图 (a)、(b) 使用全部 651 例，图 (c) 显示 88 例初筛漏诊中进入复核名单的比例。',fontsize=10.5,color='#485e70')
 fig.savefig(project/'figures/fig2_baseline_comparison.png',dpi=300,facecolor='white');plt.close(fig)
 
 fig,ax=plt.subplots(figsize=(13.7,5.7));ax.set(xlim=(0,13.7),ylim=(0,5.7));ax.axis('off')
