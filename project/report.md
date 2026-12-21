@@ -153,7 +153,9 @@ SkinGuard 处理 651 例，自动结案 609 例，交给医生的 42 例中有 2
 
 *图 4　左柱关闭校准，右柱开启。准确率使用组内全部病例，敏感度仅使用组内恶性病例。*
 
-良性占 74.5%（485/651），恶性占 25.5%（166/651）。开启校准后，误报减少 20 例，漏诊增加 5 例，净多判对 15 例。每组纠正的误报均多于新增漏诊，故三组准确率都上升。浅、中、深肤色组分别少检出 4、0、1 例恶性病变。极差从 17.9 缩至 9.0 个百分点，最差组敏感度仍为 46.6%。差距收窄主要源于浅肤色组敏感度从 64.4% 降至 55.6%，属于向下拉平。
+良性病例占 74.5%（485/651）。开启 FairCal 后，浅、中、深肤色组分别少误报 8、6、6 例，多漏诊 4、0、1 例，三组准确率均提高。中等肤色组在检出数不变的情况下减少了误报。浅肤色组敏感度从 64.4% 降至 55.6%，是组间极差从 17.9 缩至 9.0 个百分点的主要原因。最差组敏感度仍为 46.6%。
+
+误报可能增加复诊和检查，漏诊则可能延误治疗（见附录 G，文献 9）。按本队列的视觉初评结果，开启校准少误报 20 例、多漏诊 5 例。若只计这两类错误，且每类单例成本固定，当一次漏诊的代价低于四次误报时，开启校准的总成本较低，超过这一水平则关闭更有利。两者相等时总成本持平。该分界仅适用于本次初评，实际复核负担还取决于补查和转交结果。
 
 ### 3.5 典型案例与局限分析
 
@@ -191,7 +193,7 @@ SkinGuard 处理 651 例，自动结案 609 例，交给医生的 42 例中有 2
 
 ## 4. 结论与展望
 
-固定 98 个复核名额时，SkinGuard 在 88 例漏诊中覆盖 33 例，比两个工具模型多覆盖 5 至 6 例。小幅调权在纯视觉消融中提高了最差组敏感度，完整流程仍有深肤色组漏诊偏多的问题。分组校准虽缩小了组间差距，却没有改善最差组，且以少检出恶性病例为代价减少了误报。当前最大的盲点是低分漏诊。下一步可固定复核总量，在开发集预留部分名额给灰区外的低分病例，在独立队列上与纯风险排序配对比较漏诊覆盖率、最差组敏感度和医生阅片时间。
+固定 98 个复核名额时，SkinGuard 在 88 例漏诊中覆盖 33 例，比两个工具模型多覆盖 5 至 6 例。小幅调权在纯视觉消融中提高了最差组敏感度，完整流程仍有深肤色组漏诊偏多的问题。我们保留 FairCal 以减少良性误报。若初筛以避免延误诊治为首要目标，应先约束各组漏诊率，再比较两种设置下的复核负担。当前最大的盲点是低分漏诊。下一步可固定复核总量，在开发集预留部分名额给灰区外的低分病例，在独立队列上与纯风险排序配对比较漏诊覆盖率、最差组敏感度和医生阅片时间。
 
 ## 5. 组内贡献声明
 
@@ -329,3 +331,4 @@ M3a 来自 BME1323 医学统计项目，使用 36 维手工图像特征训练随
 6. Salvador T, Cairns S, Voleti V, Marshall N, Oberman AM. FairCal: Fairness Calibration for Face Verification. *ICLR*. 2022. arXiv:2106.03761.
 7. Pacheco AGC, Lima GR, Salomão AS, et al. PAD-UFES-20: A skin lesion dataset composed of patient data and clinical images collected from smartphones. *Data in Brief*. 2020;32:106221. [数据集](https://data.mendeley.com/datasets/zr7vgbcyr2/1).
 8. BME1323 期末报告，BME1323_Final_Report_EN.pdf，第 2 页图 1、第 4 页图 2a 及表 II（本地课程材料）。
+9. Cochrane. [What is the diagnostic accuracy of computer-assisted diagnosis techniques for the detection of skin cancer in adults?](https://www.cochrane.org/evidence/CD013186_what-diagnostic-accuracy-computer-assisted-diagnosis-techniques-detection-skin-cancer-adults) 2018. CD013186.
