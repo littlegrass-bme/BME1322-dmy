@@ -1,0 +1,4 @@
+group,malignant,resnet_0,vit_0,chosen_0,chosen_5,entered1,gained1,lost1,after1,entered2,gained2,lost2,after2
+12,36,17,17,19,18,8,0,1,17,3,0,1,16
+34,64,26,24,24,24,17,1,1,24,7,0,0,24
+56,43,19,16,18,17,11,0,5,12,5,0,1,11
