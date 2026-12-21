@@ -45,20 +45,38 @@ for ax,(title,values,ticks,counts,n) in zip(axs,panels):
 fig.text(.055,.048,'各图纵轴均从非零值起始，刻度不同。图 (a)、(b) 使用全部 651 例，图 (c) 显示 88 例初筛漏诊中进入复核名单的比例。',fontsize=10.5,color='#485e70')
 fig.savefig(project/'figures/fig2_baseline_comparison.png',dpi=300,facecolor='white');plt.close(fig)
 
-fig,ax=plt.subplots(figsize=(13.7,5.7));ax.set(xlim=(0,13.7),ylim=(0,5.7));ax.axis('off')
-def box(x,y,w,h,title,sub,color='#42637d',fill='#f5f8fa'):
- ax.add_patch(FancyBboxPatch((x,y),w,h,boxstyle='round,pad=.04,rounding_size=.08',linewidth=1.5,edgecolor=color,facecolor=fill));ax.text(x+w/2,y+h*.65,title,ha='center',va='center',fontsize=12,weight='bold',color=color);ax.text(x+w/2,y+h*.3,sub,ha='center',va='center',fontsize=11,color='#273648')
-def arrow(x1,y1,x2,y2,color='#637486'):
- ax.add_patch(FancyArrowPatch((x1,y1),(x2,y2),arrowstyle='-|>',mutation_scale=13,linewidth=1.4,color=color))
-box(5.4,4.7,2.9,.75,'总队列','651 例')
-box(.7,3.1,3,.85,'直接结案','535 例（82.2%）','#087a5b','#f0f8f5')
-box(5.35,3.1,3,.85,'低置信度补查','116 例（17.8%）')
-box(4.0,1.25,3.2,.95,'补查后退出','74 例，41/74 → 56/74','#42637d')
-box(8.0,1.25,2.8,.95,'交接医生','42 例','#a85a42','#fcf7f5')
-box(.5,.15,3.3,.8,'自动结案','481/609（79.0%）','#087a5b','#f0f8f5')
-arrow(6.85,4.7,2.2,3.97);arrow(6.85,4.7,6.85,3.97);arrow(6.55,3.1,5.6,2.22);arrow(7.2,3.1,9.4,2.22);arrow(2.2,3.1,2.15,.97);arrow(4.8,1.25,3.65,.55)
-ax.text(9.0,5.25,'补查退出组的同分母比较',fontsize=12,weight='bold',color='#26384a')
-ax.text(9.0,4.82,'初评 55.4%  →  补查后 75.7%',fontsize=12,color='#26384a')
-ax.text(9.0,4.40,'纠正 25 例，改错 10 例',fontsize=11,color='#26384a')
-fig.savefig(project/'figures/fig3_closed_loop_flow.png',dpi=300,facecolor='white',bbox_inches='tight');plt.close(fig)
 
+fig,ax=plt.subplots(figsize=(13.8,4.95))
+ax.set(xlim=(0,13.8),ylim=(0,4.95))
+ax.axis('off')
+fig.subplots_adjust(left=.01,right=.99,bottom=.01,top=.99)
+def node(x,y,w,title,sub,color='#42637d',fill='white'):
+ ax.add_patch(FancyBboxPatch((x-w/2,y-.49),w,.98,boxstyle='round,pad=0,rounding_size=.06',lw=1.2,edgecolor=color,facecolor=fill))
+ ax.text(x,y+.17,title,ha='center',va='center',fontsize=12.5,weight='bold',color=color)
+ ax.text(x,y-.19,sub,ha='center',va='center',fontsize=11,color='#24394a')
+def edge(*points):
+ for a,b in zip(points,points[1:]):
+  assert a[0]==b[0] or a[1]==b[1]
+ ax.plot(*zip(*points),color='#586f80',lw=1.3,solid_capstyle='butt',solid_joinstyle='miter')
+ ax.add_patch(FancyArrowPatch(points[-2],points[-1],arrowstyle='-|>',mutation_scale=14,lw=1.3,color='#586f80',shrinkA=0,shrinkB=0))
+r=df.loc['chosen_5']
+assert [r.n-r.gray,r.gray,r.exits,r.exit_correct,r.fixed,r.spoiled,r.cap,r.finished_correct,r.finished]==[535,116,74,56,25,10,42,481,609]
+green='#087a5b'
+node(1.32,2.7,2.28,'全队列初评','651 例')
+node(4.67,4.13,2.7,'直接结案','535 例 · 判对 425 例')
+node(4.67,1.73,2.7,'进入灰区','116 例 · 最多补查两次')
+node(8.46,2.7,2.94,'补查后退出灰区','74 例 · 判对 56 例')
+node(8.46,.76,2.94,'转交医生','42 例 · 仍在灰区','#a85a42','#fffaf6')
+node(12.05,4.13,3.08,'自动结案 609 例','判对 481 例（79.0%）',green,'#f0f8f5')
+edge((2.46,2.7),(2.9,2.7),(2.9,4.13),(3.32,4.13))
+edge((2.9,2.7),(2.9,1.73),(3.32,1.73))
+edge((6.02,1.73),(6.5,1.73),(6.5,2.7),(6.99,2.7))
+edge((6.5,1.73),(6.5,.76),(6.99,.76))
+edge((6.02,4.13),(10.51,4.13))
+edge((9.93,2.7),(12.05,2.7),(12.05,3.64))
+ax.text(10.58,1.65,'退出灰区的 74 例',fontsize=12,weight='bold',color='#233d51')
+ax.text(10.58,1.16,'初评 41 例判对，补查后 56 例',fontsize=10.7,color='#233d51')
+ax.text(10.58,.70,'纠正 25 例，改错 10 例',fontsize=10.7,color='#233d51')
+ax.text(10.58,.25,'准确率提高 20.3 个百分点',fontsize=10.7,color=green)
+fig.savefig(project/'figures/fig3_closed_loop_flow.png',dpi=300,facecolor='white')
+plt.close(fig)

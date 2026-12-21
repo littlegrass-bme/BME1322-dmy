@@ -141,58 +141,11 @@ def make_fig1():
     print(f"Saved {out_path}")
 
 
-def make_fig4():
-    fig, ax = plt.subplots(figsize=(7.6, 3.9), dpi=300)
-
-    # Low-confidence band 35%-65%
-    ax.axhspan(35, 65, color=WARN_COL, alpha=0.10, zorder=0)
-    ax.axhline(35, color=WARN_COL, linestyle=":", linewidth=1.0, alpha=0.75, zorder=1)
-    ax.axhline(65, color=WARN_COL, linestyle=":", linewidth=1.0, alpha=0.75, zorder=1)
-    ax.text(2.96, 62.5, "低置信区间 (35%–65%)", ha="right", va="top", fontsize=8.8, color=WARN_COL, fontweight="bold")
-
-    ax.grid(axis="y", alpha=0.25, zorder=0)
-
-    # Case 1: DDI_315 (light skin, direct benign lipoma, 8.8%)
-    ax.plot([1], [8.8], marker="o", markersize=7.5, color=OUR_COL, linestyle="None",
-            label="DDI_315（浅色 · 脂肪瘤 · 直接结案）", zorder=4)
-    ax.text(1.06, 8.8, "8.8% (直接结案)", ha="left", va="center", fontsize=8.8, fontweight="bold", color=OUR_COL)
-
-    # Case 2: DDI_140 (dark skin, acrochordon, 59.6 -> 39.4 -> 28.6)
-    x2, y2 = [1, 2, 3], [59.6, 39.4, 28.6]
-    ax.plot(x2, y2, marker="s", markersize=6.2, color=TOOL_COL, mec=TOOL_EDGE, linewidth=2.0,
-            label="DDI_140（深色 · 皮赘 · 再取证收敛）", zorder=3)
-    ax.text(1.0, 59.6 - 2.6, "59.6%", ha="center", va="top", fontsize=8.8, fontweight="bold", color=TOOL_EDGE)
-    ax.text(2.0, 39.4 + 4.0, "39.4%", ha="center", va="bottom", fontsize=8.8, fontweight="bold", color=TOOL_EDGE)
-    ax.text(2.96, 28.6 - 2.6, "28.6% (收敛退出)", ha="right", va="top", fontsize=8.8, fontweight="bold", color=TOOL_EDGE)
-
-    # Case 3: DDI_479 (medium skin, epidermal cyst, 43.0 -> 38.9 -> 49.5)
-    x3, y3 = [1, 2, 3], [43.0, 38.9, 49.5]
-    ax.plot(x3, y3, marker="D", markersize=6.0, color=WARN_COL, linestyle="--", linewidth=2.0,
-            label="DDI_479（中等 · 表皮样囊肿 · 转交 v2）", zorder=3)
-    ax.text(1.0, 43.0 + 2.4, "43.0%", ha="center", va="bottom", fontsize=8.8, fontweight="bold", color=WARN_COL)
-    ax.text(2.06, 33.8, "38.9%", ha="left", va="top", fontsize=8.8, fontweight="bold", color=WARN_COL)
-    ax.text(2.96, 49.5 + 2.4, "49.5% (转交 v2)", ha="right", va="bottom", fontsize=8.8, fontweight="bold", color=WARN_COL)
-
-    ax.set_xticks([1, 2, 3], ["第 1 轮（初评）", "第 2 轮（DDI+BiomedCLIP）", "第 3 轮（PAD+中央区）"], fontsize=9.0)
-    ax.set_xlim(0.75, 3.12)
-    ax.set_ylim(0, 78)
-    ax.set_yticks([0, 20, 35, 50, 65, 80])
-    ax.set_ylabel("恶性概率 (%)", fontsize=10.0)
-
-    ax.legend(loc="upper left", bbox_to_anchor=(0.0, 1.15), ncol=1, fontsize=8.8, handlelength=1.8)
-
-    out_path = FIG_DIR / "fig4_case_trajectories.png"
-    fig.savefig(out_path, dpi=300, bbox_inches="tight", pad_inches=0.08)
-    plt.close(fig)
-    print(f"Saved {out_path}")
-
-
 def main():
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     import runpy
     make_fig1()
     runpy.run_path(str(ROOT / "results/visual_ablation/figures/plot_main.py"))
-    make_fig4()
 
 
 if __name__ == "__main__":
