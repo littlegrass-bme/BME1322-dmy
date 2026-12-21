@@ -14,7 +14,15 @@ assert a.n.eq(651).all() and a.correct.tolist()==[485,496,491]
 assert a.captured.tolist()==[27,28,33] and a.pool_fn.eq(88).all() and a.k.eq(98).all()
 import runpy
 globals().update({k:v for k,v in runpy.run_path(str(Path(__file__).with_name('paper_style.py'))).items() if k.isupper()})
-colors=[BLUE,BLUE,GREEN]
+colors=['#5d85a6','#3f6585',GREEN]
+
+def axis_break(ax):
+ # Parallel diagonal strokes, with a white gap over the truncated spine.
+ for y in (.035,.061):
+  for ink,width in [('white',4.0),(INK,1.5)]:
+   ax.plot([-.016,.016],[y-.009,y+.009],transform=ax.transAxes,
+           color=ink,lw=width,clip_on=False,zorder=8,solid_capstyle='butt')
+
 fig,axs=plt.subplots(1,3,figsize=(14,4.85))
 fig.subplots_adjust(left=.055,right=.986,top=.85,bottom=.13,wspace=.285)
 x=np.arange(3)
@@ -24,6 +32,7 @@ panels=[
  ('(c)  固定 98 个名额的漏诊覆盖率',100*a.captured/88,np.arange(26,42.1,4),a.captured,88)]
 for ax,(title,values,ticks,counts,n) in zip(axs,panels):
  lo,hi=ticks[0],ticks[-1]
+ axis_break(ax)
  ax.set_axisbelow(True)
  ax.grid(axis='y',color='#8397a7',alpha=.22,lw=.8)
  ax.bar(x,values.to_numpy()-lo,bottom=lo,width=.62,color=colors)
@@ -81,6 +90,38 @@ ax.text(10.58,.25,'准确率提高 20.3 个百分点',fontsize=BODY,color=green)
 fig.savefig(project/'figures/fig3_closed_loop_flow.png',dpi=300,facecolor='white')
 plt.close(fig)
 
+# Routing protocol. The separate judge arm uses a rank-based boundary.
+fig,ax=plt.subplots(figsize=(14,5.75))
+fig.subplots_adjust(left=.01,right=.99,bottom=.01,top=.99)
+ax.set(xlim=(0,13.8),ylim=(0,5.65))
+ax.axis('off')
+def tag(x,y,label,ink=INK):
+ ax.text(x,y,label,ha='center',va='center',fontsize=BODY,color=ink,weight='bold')
+node(1.45,3.32,2.72,'初评','目标图 + 首批参照')
+node(5.04,3.32,2.82,'第一次补查','全图 + 新 DDI 参照')
+node(8.74,3.32,2.90,'第二次补查','中央区域 + PAD 参照')
+node(12.33,3.32,2.67,'人工交接 · cap','医生复核并签署结论',AMBER)
+node(5.04,5.02,3.25,'自动结案','保存判断及历次证据',GREEN)
+for start,end,label in [(2.81,3.63,'灰区'),(6.45,7.29,'灰区'),(10.19,10.995,'灰区')]:
+ edge((start,3.32),(end,3.32))
+ tag((start+end)/2,3.62,label,AMBER)
+edge((1.45,3.81),(1.45,5.02),(3.415,5.02))
+edge((5.04,3.81),(5.04,4.53))
+edge((8.74,3.81),(8.74,5.02),(6.665,5.02))
+for x,y in [(2.42,5.26),(5.78,4.18),(7.69,5.26)]:
+ tag(x,y,'灰区外',GREEN)
+ax.add_patch(FancyBboxPatch((.1,.12),13.55,2.08,boxstyle='round,pad=0,rounding_size=.07',ec=BLUE,fc='white',lw=1,ls='--'))
+tag(2.08,1.93,'独立策略对照 · 不计入主流程',BLUE)
+node(2.1,.94,3.46,'补查前评阅','当前分数轨迹和参照证据')
+node(7,.94,3.35,'继续补查','更新分数后复核边界')
+node(11.80,.94,3.32,'提前转交 · early refer','交给医生复核')
+edge((3.83,.94),(5.325,.94))
+tag(4.58,1.18,'继续')
+edge((3.83,1.23),(4.08,1.23),(4.08,1.75),(11.80,1.75),(11.80,1.43))
+tag(8,1.98,'评阅器预计末轮仍在边界带内并返回有效转交指令',AMBER)
+fig.savefig(project/'figures/fig2_review_protocol.png',dpi=300)
+plt.close(fig)
+
 # FairCal paired comparison with identical visual inputs.
 m=pd.read_csv(project/'results/visual_ablation/visual_base/metrics.csv')
 m=m[m.arm=='dynamic_narrow_platt'].set_index('fair').sort_index()
@@ -92,6 +133,7 @@ fig.subplots_adjust(left=.065,right=.985,top=.795,bottom=.13,wspace=.20)
 for ax,prefix,title,den,lo,hi,step in [
  (axes[0],'acc','(a)  组内准确率',g.n.to_numpy(),68,84,4),
  (axes[1],'sens','(b)  恶性敏感度',(g.tp+g.fn).to_numpy(),35,75,10)]:
+ axis_break(ax)
  ax.set_axisbelow(True)
  ax.grid(axis='y',lw=.7,color='#7891a2',alpha=.22)
  for fc,col,label in [(0,BLUE,'关闭 FairCal'),(1,GREEN,'开启 FairCal')]:

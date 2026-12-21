@@ -54,17 +54,17 @@ def make_fig1():
     # Col 2: x=0.22..0.43 (cx=0.325), y centers 0.80, 0.56, 0.32
     rect_box(ax, 0.22, 0.71, 0.21, 0.18, "双模型动态调权", "按估计肤色 50%±5% · 标定 B", ec=TOOL_EDGE, lw=1.0)
     rect_box(ax, 0.22, 0.47, 0.21, 0.18, "相似病例参考分数", "折内 2良2恶余弦差映射 Q", ec=TOOL_EDGE, lw=1.0)
-    rect_box(ax, 0.22, 0.23, 0.21, 0.18, "图文辅助判读（独立）", "目标图 + 两张知识卡 → V", ec=TOOL_EDGE, lw=1.0)
+    rect_box(ax, 0.22, 0.23, 0.21, 0.18, "图文判读（独立探索）", "目标图 + 两张知识卡 → V", ls="--", ec=TOOL_EDGE, lw=1.0)
 
     # Col 3 Top: x=0.48..0.69 (cx=0.585), y=0.47..0.65 (cy=0.56) -> Core innovation box
     rect_box(ax, 0.48, 0.47, 0.21, 0.18, "规则融合与 FairCal", "0.95B+0.05Q · 估计肤色校准",
              fc=OUR_SOFT, ec=OUR_COL, lw=1.4, title_col=OUR_COL)
 
     # Col 3 Bot: x=0.48..0.69 (cx=0.585), y=0.23..0.39 (cy=0.31)
-    rect_box(ax, 0.48, 0.23, 0.21, 0.16, "低置信区间判定", "概率 35%–65% 触发再取证", ec=WARN_COL, lw=1.1, title_col=WARN_COL)
+    rect_box(ax, 0.48, 0.23, 0.21, 0.16, "灰区判定", "概率 35%–65% 触发补查", ec=WARN_COL, lw=1.1, title_col=WARN_COL)
 
     # Feedback box: x=0.25..0.65, y=0.03..0.14
-    rect_box(ax, 0.25, 0.012, 0.40, 0.128, "渐进式闭环再取证", "第 2 轮 BiomedCLIP+DDI → 第 3 轮中央区+PAD", ec=TOOL_EDGE, lw=1.0)
+    rect_box(ax, 0.25, 0.012, 0.40, 0.128, "分轮补查", "全图 + 新 DDI 参照 → 中央区域 + PAD 参照", ec=TOOL_EDGE, lw=1.0)
 
     # Col 4 Top: x=0.79..0.99, y=0.57..0.75 (cy=0.66)
     rect_box(ax, 0.79, 0.57, 0.20, 0.18, "自动结案 v1", "保存判断和逐轮证据", ec=OUR_COL, lw=1.3, title_col=OUR_COL)
