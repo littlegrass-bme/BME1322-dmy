@@ -8,13 +8,14 @@ import pandas as pd
 
 project=Path(__file__).resolve().parents[3]
 df=pd.read_csv(project/'results/scale_summary.csv').set_index('arm')
-names=['resnet_0','vit_0','chosen_5']; labels=['ResNet50','ViT-B/16','SkinGuard']
+names=['resnet_0','vit_0','stack_0','half_0','chosen_5']
+labels=['ResNet50','ViT-B/16','视觉堆叠','等权融合','SkinGuard']
 a=df.loc[names]
-assert a.n.eq(651).all() and a.correct.tolist()==[485,496,491]
-assert a.captured.tolist()==[27,28,33] and a.pool_fn.eq(88).all() and a.k.eq(98).all()
+assert a.n.eq(651).all() and a.correct.tolist()==[485,496,498,505,491]
+assert a.captured.tolist()==[27,28,29,33,33] and a.pool_fn.eq(88).all() and a.k.eq(98).all()
 import runpy
 globals().update({k:v for k,v in runpy.run_path(str(Path(__file__).with_name('paper_style.py'))).items() if k.isupper()})
-colors=['#5d85a6','#3f6585',GREEN]
+colors=['#5d85a6','#3f6585','#8198ac','#607e94',GREEN]
 
 def axis_break(ax):
  # Parallel diagonal strokes, with a white gap over the truncated spine.
@@ -23,11 +24,11 @@ def axis_break(ax):
    ax.plot([-.016,.016],[y-.009,y+.009],transform=ax.transAxes,
            color=ink,lw=width,clip_on=False,zorder=8,solid_capstyle='butt')
 
-fig,axs=plt.subplots(1,3,figsize=(14,4.85))
-fig.subplots_adjust(left=.055,right=.986,top=.85,bottom=.13,wspace=.285)
-x=np.arange(3)
+fig,axs=plt.subplots(1,3,figsize=(14,5.5))
+fig.subplots_adjust(left=.055,right=.986,top=.85,bottom=.23,wspace=.285)
+x=np.arange(len(names))
 panels=[
- ('(a)  初评准确率',100*a.correct/651,np.arange(73,78.1,1),a.correct,651),
+ ('(a)  初评准确率',100*a.correct/651,np.arange(73,79.1,1),a.correct,651),
  ('(b)  各折加权 AUROC',a.auc,np.linspace(.70,.76,7),None,None),
  ('(c)  固定 98 个名额的漏诊覆盖率',100*a.captured/88,np.arange(26,42.1,4),a.captured,88)]
 for ax,(title,values,ticks,counts,n) in zip(axs,panels):
@@ -36,8 +37,8 @@ for ax,(title,values,ticks,counts,n) in zip(axs,panels):
  ax.set_axisbelow(True)
  ax.grid(axis='y',color='#8397a7',alpha=.22,lw=.8)
  ax.bar(x,values.to_numpy()-lo,bottom=lo,width=.62,color=colors)
- ax.set(xlim=(-.53,2.53),ylim=(lo,hi))
- ax.set_xticks(x,labels,fontsize=BODY)
+ ax.set(xlim=(-.53,len(names)-.47),ylim=(lo,hi))
+ ax.set_xticks(x,labels,fontsize=LABEL,rotation=32,ha="right",rotation_mode="anchor")
  ax.set_yticks(ticks,[f'{t:.2f}' if n is None else f'{t:.0f}%' for t in ticks])
  ax.tick_params(axis='x',length=0,pad=8,colors=INK)
  ax.tick_params(axis='y',length=3,colors=INK,labelsize=LABEL)
@@ -46,10 +47,8 @@ for ax,(title,values,ticks,counts,n) in zip(axs,panels):
   ax.spines[edge].set_linewidth(.8)
  ax.set_title(title,fontsize=TITLE,loc='left',color=INK,weight='bold',pad=15)
  for i,v in enumerate(values):
-  ink=GREEN if i==2 else INK
-  ax.annotate(f'{v:.4f}' if n is None else f'{v:.1f}%',(i,v),xytext=(0,5),textcoords='offset points',ha='center',va='bottom',weight='bold',color=ink,fontsize=TITLE)
-  if n:
-   ax.annotate(f'{int(counts.iloc[i])}/{n}',(i,v),xytext=(0,-9),textcoords='offset points',ha='center',va='top',fontsize=LABEL,color='white',weight='bold')
+  ink=GREEN if i==len(names)-1 else INK
+  ax.annotate(f'{v:.4f}' if n is None else f'{v:.1f}%',(i,v),xytext=(0,5),textcoords='offset points',ha='center',va='bottom',weight='bold',color=ink,fontsize=LABEL)
  ax.get_xticklabels()[-1].set_color(GREEN)
  ax.get_xticklabels()[-1].set_weight('bold')
 fig.savefig(project/'figures/fig2_baseline_comparison.png',dpi=300,facecolor='white');plt.close(fig)
@@ -60,6 +59,8 @@ ax.set(xlim=(0,13.8),ylim=(0,4.95))
 ax.axis('off')
 fig.subplots_adjust(left=.01,right=.99,bottom=.01,top=.99)
 def node(x,y,w,title,sub,color=INK,fill='white'):
+ if fill=='white':
+  fill={GREEN:'#def3eb',AMBER:'#fff0de'}.get(color,'#e8f1f8')
  ax.add_patch(FancyBboxPatch((x-w/2,y-.49),w,.98,boxstyle='round,pad=0,rounding_size=.06',lw=1.2,edgecolor=color,facecolor=fill))
  ax.text(x,y+.17,title,ha='center',va='center',fontsize=TITLE,weight='bold',color=color)
  ax.text(x,y-.19,sub,ha='center',va='center',fontsize=BODY,color=INK)
@@ -104,7 +105,7 @@ node(12.33,3.32,2.67,'人工交接 · cap','医生复核并签署结论',AMBER)
 node(5.04,5.02,3.25,'自动结案','保存判断及历次证据',GREEN)
 for start,end,label in [(2.81,3.63,'灰区'),(6.45,7.29,'灰区'),(10.19,10.995,'灰区')]:
  edge((start,3.32),(end,3.32))
- tag((start+end)/2,3.62,label,AMBER)
+ ax.text((start+end)/2,3.62,label,ha='center',va='center',color=AMBER,weight='bold',fontsize=BODY,bbox=dict(boxstyle='round,pad=.19',fc='#fff0de',ec='none'))
 edge((1.45,3.81),(1.45,5.02),(3.415,5.02))
 edge((5.04,3.81),(5.04,4.53))
 edge((8.74,3.81),(8.74,5.02),(6.665,5.02))
@@ -114,7 +115,7 @@ ax.add_patch(FancyBboxPatch((.1,.12),13.55,2.08,boxstyle='round,pad=0,rounding_s
 tag(2.08,1.93,'独立策略对照 · 不计入主流程',BLUE)
 node(2.1,.94,3.46,'补查前评阅','当前分数轨迹和参照证据')
 node(7,.94,3.35,'继续补查','更新分数后复核边界')
-node(11.80,.94,3.32,'提前转交 · early refer','交给医生复核')
+node(11.80,.94,3.32,'提前转交 · early refer','交给医生复核',AMBER)
 edge((3.83,.94),(5.325,.94))
 tag(4.58,1.18,'继续')
 edge((3.83,1.23),(4.08,1.23),(4.08,1.75),(11.80,1.75),(11.80,1.43))
@@ -154,4 +155,28 @@ for ax,prefix,title,den,lo,hi,step in [
  ax.set_title(title,loc='left',weight='bold',fontsize=TITLE,color=INK,pad=12)
 fig.legend(*axes[0].get_legend_handles_labels(),loc='upper center',ncol=2,frameon=False,fontsize=BODY)
 fig.savefig(project/'figures/fig4_faircal_groups.png',dpi=300,facecolor='white')
+plt.close(fig)
+
+
+# Each line uses the actual round probability. The cut is distinct from the gray band.
+cases=pd.read_csv(project/'results/case_trajectories.csv')
+fig,axes=plt.subplots(1,2,figsize=(14,4.8),sharey=True)
+fig.subplots_adjust(left=.065,right=.985,bottom=.14,top=.76,wspace=.14)
+for ax,(case,rows),outcome in zip(axes,cases.groupby('case'),['退出灰区，判为良性','仍在灰区，转交医生']):
+ ax.axhspan(35,65,facecolor='#fff1df')
+ for level in [35,65]:
+  ax.axhline(level,color=AMBER,lw=.95,ls=':')
+ ax.plot(rows['round'],rows.p*100,zorder=4,color=GREEN,lw=2.2,marker='o',ms=7,label='恶性概率')
+ ax.plot(rows['round'],rows.cut*100,color=BLUE,lw=1.4,ls='--',marker='s',ms=5,label='当轮分类阈值')
+ for row in rows.itertuples():
+  low=row.p<.35 or row.p>.57
+  ax.annotate(f'{row.p:.1%}',(row.round,row.p*100),xytext=(0,-10 if low else 9),textcoords='offset points',ha='center',va='top' if low else 'bottom',color=GREEN,weight='bold',fontsize=BODY)
+ ax.set(xlim=(-.24,2.24),ylim=(20,72),xticks=[0,1,2],xticklabels=['初评','第一次补查','第二次补查'])
+ ax.set_yticks([20,35,50,65],[f'{v}%' for v in [20,35,50,65]])
+ ax.tick_params(axis='y',labelleft=True)
+ ax.set_title(f'DDI_{case}    {outcome}',loc='left',pad=10)
+handles,labels=axes[0].get_legend_handles_labels()
+from matplotlib.patches import Patch
+fig.legend(handles+[Patch(facecolor='#fff1df',edgecolor=AMBER,lw=.8)],labels+['补查灰区'],loc='upper center',ncol=3)
+fig.savefig(project/'figures/fig4_case_trajectories.png',dpi=300)
 plt.close(fig)
