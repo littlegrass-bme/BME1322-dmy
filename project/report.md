@@ -6,31 +6,31 @@
 
 皮肤科医生从临床照片判断病变良恶性时，光照、背景肤色和病灶边缘的对比度都会影响可见线索。训练数据中的肤色和病种构成也可能与门诊不同。若初筛系统在某类照片上持续低估恶性风险，这些患者就更难进入复核名单。
 
-[Daneshjou 等（2022）](https://pmc.ncbi.nlm.nih.gov/articles/PMC9374341/)用病理确诊的多肤色临床图像检验已有模型。ModelDerm 和 HAM10000 在原测试集上的高辨别能力均未延续到 DDI。尤其是 ModelDerm，深肤色组的恶性检出率比浅肤色组低 29 个百分点（附录 B.1）。总体准确率很难揭示哪一组患者更容易被漏诊。
+Daneshjou 等[1]用病理确诊的多肤色临床图像检验已有模型。ModelDerm 和 HAM10000 在原测试集上的高辨别能力均未延续到 DDI。尤其是 ModelDerm，深肤色组的恶性检出率比浅肤色组低 29 个百分点（附录 B.1）。总体准确率很难揭示哪一组患者更容易被漏诊。
 
 ### 1.2 系统目标与评价指标
 
-SkinGuard 帮助医生在固定复核名额内找回漏诊。**初评**是首次良恶性判断。恶性概率落入**灰区** $`[0.35,0.65]`$ 时，系统启动**补查**，加入新证据再判断。
+SkinGuard 帮助医生在复核名额有限时优先查找漏诊。系统对照片的首次判断称为**初评**。恶性概率落入预设的**灰区**时，系统启动**补查**，根据新增证据重新判断。
 
-以病理恶性为阳性。$`TP`$ 和 $`TN`$ 分别为判对的恶性和良性例数，$`FN`$ 为漏诊数，$`FP`$ 为误报数。
+以病理恶性为阳性。$`TP`$、$`TN`$ 分别为判对的恶性、良性例数，$`FN`$ 为漏诊数，$`FP`$ 为误报数。敏感度和特异度分别衡量恶性检出率和良性正确排除率。
 
-**固定名额漏诊覆盖率** $`\mathrm{Cov@}K=N_{\mathrm{hit}}/88`$。共同初筛漏诊的 88 例中，有 $`N_{\mathrm{hit}}`$ 例进入前 98 个复核名额。
+**固定名额漏诊覆盖率** $`\mathrm{Cov@}K=N_{\mathrm{hit}}(K)/N_{\mathrm{miss}}`$，即共同初筛漏诊的病例中，进入前 $`K`$ 个复核名额的比例。
 
-**初评准确率** $`\mathrm{Acc}=(TP+TN)/651`$，分母为全队列。
-
-**敏感度** $`\mathrm{Sens}=TP/166`$，即恶性检出率。
-
-**特异度** $`\mathrm{Spec}=TN/485`$，即良性正确排除率。
+**初评准确率** $`\mathrm{Acc}=(TP+TN)/(TP+TN+FP+FN)`$，按首次判断统计。
 
 **AUROC** 为受试者工作特征曲线下面积，衡量良恶性排序能力。
 
-**机会均等差距** $`\Delta\mathrm{TPR}=\max_g\mathrm{Sens}_g-\min_g\mathrm{Sens}_g`$。按 Fitzpatrick 皮肤分型（FST）分为 I–II、III–IV、V–VI 三组，组内敏感度以该组恶性数为分母。
+**机会均等差距** 衡量各肤色组恶性检出率的最大差异。$`g`$ 表示 Fitzpatrick 皮肤分型（FST）的一个组，分为 I–II、III–IV、V–VI。$`\mathrm{Sens}_g=TP_g/(TP_g+FN_g)`$ 是组内恶性病例的检出率。
 
-**最差组敏感度** $`\mathrm{Sens}_{\min}=\min_g\mathrm{Sens}_g`$，用于判断极差缩小时最低检出率有无提高。
+$$
+\Delta\mathrm{TPR}=\max_g\mathrm{Sens}_g-\min_g\mathrm{Sens}_g.
+$$
 
-**灰区退出率** $`\mathrm{ExitRate}=N_{\mathrm{exit}}/116`$，分子为补查后离开灰区的例数。
+$`\max_g`$ 和 $`\min_g`$ 分别取三组中的最高值和最低值。后者即**最差组敏感度** $`\mathrm{Sens}_{\min}`$，用来判断差距缩小时检出率最低的组是否改善。
 
-**自动结案准确率** $`\mathrm{Acc}_{\mathrm{auto}}=N_{\mathrm{correct,auto}}/609`$，按停止时的判断核对病理真值。
+**灰区退出率** $`\mathrm{ExitRate}=N_{\mathrm{exit}}/N_{\mathrm{gray}}`$，即初评进入灰区的病例中，经补查离开灰区的比例。
+
+**自动结案准确率** $`\mathrm{Acc}_{\mathrm{auto}}=N_{\mathrm{correct,auto}}/N_{\mathrm{auto}}`$，即自动结案病例中，停止时的判断与病理真值一致的比例。
 
 ## 2. 系统方法
 
@@ -42,7 +42,7 @@ SkinGuard 帮助医生在固定复核名额内找回漏诊。**初评**是首次
 
 ### 2.1 概率估计与肤色调权
 
-系统用冻结的 ResNet50 和 ViT-B/16 提取特征，在训练时按良恶性和肤色平衡分类头的样本权重。推理时，肤色估计器仅依据图像特征和病灶外围皮肤的个体类型角（ITA°）计算组概率 $`\hat p_g(x)`$，不读取目标病例的标注肤色。
+系统用冻结的 ResNet50[2] 和 ViT-B/16[3] 提取特征，在训练时按良恶性和肤色平衡分类头的样本权重。推理时，肤色估计器仅依据图像特征和病灶外围皮肤的个体类型角（ITA°）计算组概率 $`\hat p_g(x)`$，不读取目标病例的标注肤色。
 
 设 $`w_g`$ 为第 $`g`$ 组分配给 ResNet50 的权重。主流程要求三组权重之和为 1.50。对照片 $`x`$，两模型的占比为
 
@@ -63,7 +63,7 @@ $$
 Q=\sigma(c(\bar s_{+}-\bar s_{-})+d),\qquad S_0=w_BB+w_QQ=0.95B+0.05Q.
 $$
 
-$`\sigma`$ 为逻辑函数，训练集内用折外预测拟合 $`a,b`$，再以折外相似度差为自变量、病理标签为因变量，标准化后用逻辑回归拟合 $`c,d`$（正则化参数为 1）。借鉴 FairCal 的分组校准思路（Salvador 等，2022），在校准集良性病例中，计算各估计组和全体的第 80 百分位之差。
+$`\sigma`$ 为逻辑函数，训练集内用折外预测拟合 $`a,b`$，再以折外相似度差为自变量、病理标签为因变量，标准化后用逻辑回归拟合 $`c,d`$（正则化参数为 1）。借鉴 FairCal 的分组校准思路[4]，在校准集良性病例中，计算各估计组和全体的第 80 百分位之差。
 
 $$
 z=\mathrm{logit}(S_0),\quad \Delta_g=P_{80}(z_g)-P_{80}(z_{\mathrm{all}}),\quad
@@ -78,9 +78,9 @@ $`\hat g`$ 为估计概率最高的组。组内良性不足 10 例时偏移取�
 
 *图 2　主流程到达补查上限才转交（cap）。独立策略可在补查前提前转交（early refer）。*
 
-**初评。** 系统按当轮分类阈值判断良恶性，再用灰区决定是否补查。灰区外直接结案。复核智能体保存已用参照、工具输出和分流依据，根据每轮更新的概率决定下一步。
+**初评。** 系统按当轮分类阈值判断良恶性。恶性概率落在 $`[0.35,0.65]`$ 内则补查，否则自动结案。复核智能体保存已用参照、工具输出和分流依据，根据每轮更新的概率决定下一步。
 
-**第一次补查。** BiomedCLIP 编码全图。系统排除首批四张参照，从同折训练库另取两良两恶，累计八张。逻辑回归融合原有视觉特征的分类分、全图分类分和新参照的相似度差。经本轮校准后，概率离开灰区即结案。
+**第一次补查。** BiomedCLIP[5] 编码全图。系统排除首批四张参照，从同折训练库另取两良两恶，累计八张。逻辑回归融合原有视觉特征的分类分、全图分类分和新参照的相似度差。经本轮校准后，概率离开灰区即结案。
 
 **第二次补查。** 系统将全图和中央区域特征相加后归一化，从外部图库另取四张参照，累计十二张。末轮分类器在前轮特征上加入中央区域分类分、外部分类器输出和外库相似度差，再融合并校准。各轮直接读取特征，避免重复计入上轮概率。
 
@@ -94,7 +94,7 @@ $`\hat g`$ 为估计概率最高的组。组内良性不足 10 例时偏移取�
 
 ### 3.1 数据集与验证设计
 
-Stanford DDI 收录经病理确诊的跨肤色临床照片。剔除 5 张重复或标注冲突的图像后保留 651 张。第二次补查使用 PAD-UFES-20 的智能手机病变照片（Pacheco 等，2020）。我们选取五类病变，按患者和病灶编号联合去重，每个病灶留一张，共 1,240 张。
+Stanford DDI[1] 收录经病理确诊的跨肤色临床照片。剔除 5 张重复或标注冲突的图像后保留 651 张。第二次补查使用 PAD-UFES-20[6] 的智能手机病变照片。我们选取五类病变，按患者和病灶编号联合去重，每个病灶留一张，共 1,240 张。
 
 *表 1　DDI 的病理标签分布（例）*
 
@@ -111,11 +111,11 @@ Stanford DDI 收录经病理确诊的跨肤色临床照片。剔除 5 张重复�
 
 ### 3.2 基线与全流程对比
 
-分流关系为 $`651=535+116=609+42`$。535 例直接结案，116 例补查，灰区退出率 $`\mathrm{ExitRate}=74/116=63.8\%`$。最终 609 例自动结案，42 例转交医生。图 3 的本地对照按编号匹配四种方法。系统自行筛出了这 609 例，排除了含 23 例恶性的交接组，比较存在选择偏差。
+651 例中，535 例直接结案，116 例进入补查。灰区退出率为 $`74/116=63.8\%`$。最终 609 例自动结案，42 例转交医生。图 3 的本地比较仅纳入系统自动结案的病例，排除了转交组的 23 例恶性和 19 例良性，存在选择偏差。
 
 ![文献模型和本地方法的 AUROC](figures/fig2_baseline_comparison.png)
 
-*图 3a　两款文献模型在原始 DDI 上的 AUROC 取自 Daneshjou 等（2022）。虚线右侧为本地共同结案病例。*
+*图 3a　两款文献模型在原始 DDI 上的 AUROC 取自 Daneshjou 等[1]。虚线右侧为本地共同结案病例。*
 
 ![四种本地方法在同一批自动结案病例上的准确率](figures/fig3_workflow_accuracy.png)
 
@@ -142,7 +142,7 @@ Stanford DDI 收录经病理确诊的跨肤色临床照片。剔除 5 张重复�
 
 ### 3.4 分组校准消融
 
-固定窄范围动态权重及 Platt 标定，分别开关 FairCal 并独立锁定阈值。
+采用表 2 的窄动态配比，分别在开启和关闭 FairCal 时用开发集锁定初评阈值。
 
 *表 3　分组校准对视觉初评的影响*
 
@@ -155,9 +155,9 @@ Stanford DDI 收录经病理确诊的跨肤色临床照片。剔除 5 张重复�
 
 *图 4　左柱关闭校准，右柱开启。准确率使用组内全部病例，敏感度仅使用组内恶性病例。*
 
-良性占 74.5%，恶性占 25.5%。浅、中、深肤色组分别少误报 8、6、6 例，多漏诊 4、0、1 例，三组准确率均提高。敏感度极差从 17.9 缩至 9.0 个百分点，主要因浅肤色组敏感度从 64.4% 降至 55.6%。最差组敏感度仍为 46.6%。
+良性占全队列的 74.5%。开启校准后，浅、中、深肤色组分别少误报 8、6、6 例，多漏诊 4、0、1 例，三组准确率均提高。敏感度极差从 17.9 缩至 9.0 个百分点，主要因浅肤色组敏感度从 64.4% 降至 55.6%。最差组敏感度仍为 46.6%。
 
-误报可能增加检查，漏诊可能延误治疗（文献 9）。假定两类错误各有固定单例成本，校准前后错误成本之差为 $`5C_{\mathrm{FN}}-20C_{\mathrm{FP}}`$（开启减关闭）。数学盈亏平衡点为 $`C_{\mathrm{FN}}/C_{\mathrm{FP}}=4`$。比值低于 4 时开启校准的错误总成本较低，高于 4 时关闭较低。临床成本比尚未测量。
+两组沿用相同的补查分数。开启校准后，转交病例仅从 43 例降至 42 例。在共同自动结案的 599 例中，误报减少 13 例，漏诊增加 2 例（附录 B.5）。
 
 ### 3.5 典型案例与局限分析
 
@@ -209,7 +209,9 @@ Stanford DDI 收录经病理确诊的跨肤色临床照片。剔除 5 张重复�
 
 ## 4. 结论与展望
 
-固定 98 个名额时，SkinGuard 覆盖 88 例漏诊中的 33 例，比两个视觉工具多 5 至 6 例。窄范围调权提高了视觉消融的最差组敏感度。FairCal 减少误报，却未提高最低检出率。下一步应在固定复核预算下，为低分病例预留名额，逐组核查补查引入的漏诊，并在独立队列记录复诊、延误和医生用时。
+固定 98 个复核名额时，SkinGuard 在 88 例初筛漏诊中覆盖 33 例，比两个视觉工具多覆盖 5 至 6 例。医生可沿逐轮记录核对判断改变的依据。在退出灰区的 74 例中，补查纠正了 24 例误报和 1 例漏诊，又新增 1 例误报和 9 例漏诊。净多判对 15 例，却少检出 8 例恶性病变。
+
+窄范围调权提高了视觉消融中的最差组敏感度，FairCal 则主要减少误报。筛查中的漏诊既发生在低分病例直接结案时，也发生在补查将恶性改判为良性时。下一步将在独立队列中固定复核名额，比较低分病例抽查和恶性改判优先复核两种策略，记录漏诊数、最差组敏感度和医生阅片时间。
 
 ## 5. 组内贡献声明
 
@@ -236,7 +238,7 @@ Stanford DDI 收录经病理确诊的跨肤色临床照片。剔除 5 张重复�
 | ModelDerm | 0.65 | 0.64 / 0.55 |
 | HAM10000 | 0.67 | 0.72 / 0.57 |
 
-[Daneshjou 等（2022），图 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC9374341/)在原始 DDI 656 例上零样本评估。浅、深肤色分别指 FST I–II 和 V–VI。原研究沿用各模型的原始阈值，本地共同病例比较另见 B.3。
+Daneshjou 等在原始 DDI 656 例上开展零样本评估，结果见文献[1]图 1。浅、深肤色分别指 FST I–II 和 V–VI。原研究沿用各模型的原始阈值，本地共同病例比较另见 B.3。
 
 ### B.2 三种对照模型的全队列结果
 
@@ -268,6 +270,19 @@ M3a 来自 BME1323 医学统计项目，使用 36 维手工图像特征训练随
 *图 B1　全部柱子使用相同的 43 例恶性病例。已结案者沿用停止时的判断，只有未结案者更新。*
 
 初评后 11 例进入第一次补查，5 例进入第二次。第一轮少检出 5 例，第二轮又少检出 1 例。两轮均未把该组初评漏诊纠正为恶性。各阶段累计见[逐组统计](results/matched_malignant_stages.csv)。在同一子集中，去掉近邻分的初评变体检出 18 例。各变体独立校准和锁阈值，无法将差异单独归给肤色权重或 FairCal。
+
+### B.5 校准和补查的配对核验
+
+**视觉消融。** 以图文实验中的纯视觉对照 B 重放分流。逐例核对表 3 的两组初评记录，开、关各 651 例的分类均一致，概率绝对差小于 $`10^{-12}`$。两组使用相同的补查分数和补查阈值。此处未加入主流程的近邻分。
+
+| 初评 FairCal | 自动结案 | 自动漏诊 | 自动误报 | 转交 |
+|---|---:|---:|---:|---:|
+| 关闭 | 608 | 88 | 35 | 43 |
+| 开启 | 609 | 93 | 21 | 42 |
+
+两组均转交 33 例，另有 19 例只在其中一种设置下转交。限定在共同自动结案的 599 例，开启校准纠正 15 例误报，新增 2 例误报和 2 例漏诊。判对数从 480 例升至 491 例。交接病例的医生签核结果未计入比较。
+
+**正式主流程。** 在补查后离开灰区的 74 例中，按病例编号匹配初评和结案判断。初评判对 41 例，补查后判对 56 例。25 例由错转对，10 例由对转错，其中 1 例为新增误报。详见[配对统计](results/paired_decisions.json)和[离线核验脚本](results/visual_ablation/figures/paired_decisions.py)。
 
 ## 附录 C 视觉权重扫描
 
@@ -367,15 +382,17 @@ M3a 来自 BME1323 医学统计项目，使用 36 维手工图像特征训练随
 
 ## 附录 G 参考文献
 
-1. Daneshjou R, Vodrahalli K, Novoa RA, et al. Disparities in dermatology AI performance on a diverse, curated clinical image set. *Science Advances*. 2022;8(32):eabq6147. DOI: [10.1126/sciadv.abq6147](https://doi.org/10.1126/sciadv.abq6147).
-2. Groh M, Badri O, Daneshjou R, et al. Deep learning-aided decision support for diagnosis of skin disease across skin tones. *Nature Medicine*. 2024;30:573–583.
-3. Tschandl P, Rinner C, Apalla Z, et al. Human–computer collaboration for skin cancer recognition. *Nature Medicine*. 2020;26:1229–1234.
-4. Jabbour S, Fouhey D, Banovic N, et al. On the Limits of Selective AI Prediction: A Case Study in Clinical Decision Making. 2025. arXiv:2508.07617.
-5. Dvijotham K, Winkens J, Barsbey M, et al. Enhancing the reliability and accuracy of AI-enabled diagnosis via complementarity-driven deferral to clinicians (CoDoC). *Nature Medicine*. 2023.
-6. Salvador T, Cairns S, Voleti V, Marshall N, Oberman AM. FairCal: Fairness Calibration for Face Verification. *ICLR*. 2022. arXiv:2106.03761.
-7. Pacheco AGC, Lima GR, Salomão AS, et al. PAD-UFES-20: A skin lesion dataset composed of patient data and clinical images collected from smartphones. *Data in Brief*. 2020;32:106221. [数据集](https://data.mendeley.com/datasets/zr7vgbcyr2/1).
-8. BME1323 期末报告，BME1323_Final_Report_EN.pdf，第 2 页图 1、第 4 页图 2a 及表 II（本地课程材料）。
-9. Cochrane. [What is the diagnostic accuracy of computer-assisted diagnosis techniques for the detection of skin cancer in adults?](https://www.cochrane.org/evidence/CD013186_what-diagnostic-accuracy-computer-assisted-diagnosis-techniques-detection-skin-cancer-adults) 2018. CD013186.
+[1] DANESHJOU R, VODRAHALLI K, NOVOA R A, et al. Disparities in dermatology AI performance on a diverse, curated clinical image set[J]. Science Advances, 2022, 8(32): eabq6147. DOI: [10.1126/sciadv.abq6147](https://doi.org/10.1126/sciadv.abq6147).
+
+[2] HE K, ZHANG X, REN S, et al. Deep residual learning for image recognition[C]//2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR). Las Vegas: IEEE, 2016: 770-778. DOI: [10.1109/CVPR.2016.90](https://doi.org/10.1109/CVPR.2016.90).
+
+[3] DOSOVITSKIY A, BEYER L, KOLESNIKOV A, et al. An image is worth 16×16 words: Transformers for image recognition at scale[C/OL]//International Conference on Learning Representations. 2021[2026-12-21]. [https://openreview.net/forum?id=YicbFdNTTy](https://openreview.net/forum?id=YicbFdNTTy).
+
+[4] SALVADOR T, CAIRNS S, VOLETI V, et al. FairCal: Fairness calibration for face verification[C/OL]//International Conference on Learning Representations. 2022[2026-12-21]. [https://openreview.net/forum?id=nRj0NcmSuxb](https://openreview.net/forum?id=nRj0NcmSuxb).
+
+[5] ZHANG S, XU Y, USUYAMA N, et al. BiomedCLIP: A multimodal biomedical foundation model pretrained from fifteen million scientific image-text pairs[EB/OL]. arXiv:2303.00915, 2023[2026-12-21]. [https://arxiv.org/abs/2303.00915](https://arxiv.org/abs/2303.00915).
+
+[6] PACHECO A G C, LIMA G R, SALOMÃO A S, et al. PAD-UFES-20: A skin lesion dataset composed of patient data and clinical images collected from smartphones[J]. Data in Brief, 2020, 32: 106221. DOI: [10.1016/j.dib.2020.106221](https://doi.org/10.1016/j.dib.2020.106221).
 
 ## 附录 H 医学知识库
 

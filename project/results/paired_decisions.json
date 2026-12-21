@@ -1,0 +1,27 @@
+{
+  "visual_faircal_common_auto": {
+    "n": 599,
+    "correct_before": 480,
+    "correct_after": 491,
+    "fp_fixed": 15,
+    "fn_fixed": 0,
+    "fp_added": 2,
+    "fn_added": 2,
+    "handoff_off": 43,
+    "handoff_on": 42,
+    "handoff_both": 33,
+    "auto_fn_off": 88,
+    "auto_fp_off": 35,
+    "auto_fn_on": 93,
+    "auto_fp_on": 21
+  },
+  "primary_gray_exits": {
+    "n": 74,
+    "correct_before": 41,
+    "correct_after": 56,
+    "fp_fixed": 24,
+    "fn_fixed": 1,
+    "fp_added": 1,
+    "fn_added": 9
+  }
+}
