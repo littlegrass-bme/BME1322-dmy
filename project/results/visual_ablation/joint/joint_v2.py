@@ -47,7 +47,7 @@ def check(c,z):
   assert np.array_equal(a[col].values[idx],c[col].values)
 def run(x):
  regions=[]
- for k in ['single','five']:
+ for k in ['single']:
   for fc in (1,0):
    name=k+'_fair'+str(fc)
    c=grid(x,k,fc,100)
@@ -66,7 +66,7 @@ def run(x):
       row[col+'_min']=a[col].min();row[col+'_max']=a[col].max();row[col+'_mean']=np.average(a[col],weights=n)
      regions.append(row)
  r=pd.DataFrame(regions)
- assert r.n.sum()==4*50015001
+ assert r.n.sum()==2*50015001
  r.to_csv(d/'regions.csv',index=False)
 if __name__=='__main__':run(pd.read_csv(d/'scan_ready.csv',float_precision='round_trip'))
 
