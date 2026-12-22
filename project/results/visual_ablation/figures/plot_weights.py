@@ -58,7 +58,7 @@ for j,fair in enumerate((0,1)):
   ax.text(u/2-.025,h*u,str(round((1-u)*100)),ha='right',va='center',fontsize=LABEL)
   ax.text(1-u/2+.025,h*u,str(round(u*100)),ha='left',va='center',fontsize=LABEL)
  ax.plot([0,1,.5,0],[0,0,h,0],lw=.9,color=INK)
- ax.text(.5,h+.045,'FairCal '+('开' if fair else '关')+'   /   V 100%',ha='center',weight='bold',fontsize=TITLE)
+ ax.text(.5,h+.045,'FairCal '+('开' if fair else '关')+'（顶点 V=100%）',ha='center',weight='bold',fontsize=TITLE)
  ax.text(0,-.105,'B 100%',ha='center',weight='bold');ax.text(1,-.105,'Q 100%',ha='center',weight='bold')
  ax.text(.5,-.13,'Q：左 → 右',ha='center',fontsize=LABEL)
  ax.text(.10,.52,'B：上 → 下',rotation=60,ha='right',va='center',fontsize=LABEL)
