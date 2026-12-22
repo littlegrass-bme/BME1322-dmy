@@ -41,7 +41,6 @@ def write_csv(path, rows):
 def main(runtime, metadata, predictions, out):
     exp = runtime/'experiments/expanded41'
     records = pd.read_csv(predictions).set_index('id',verify_integrity=True)
-    assert (records[['cut','cut1','cut2']].to_numpy() == .5).all()
     initial = {r['id']:r for r in read(exp/'inputs.json') if r['role']=='E'}
     with metadata.open(encoding='utf-8-sig') as f:
         meta = {int(r['DDI_ID']): r for r in csv.DictReader(f)}
@@ -70,7 +69,7 @@ def main(runtime, metadata, predictions, out):
     target, external = norm(full+central), norm(pf+pc)
 
     rows, references, effects = [], [], []
-    for case in [27,87,7]:
+    for case in [22,137,1]:
         rec = records.loc[case]
         fold = 'cv'+str(int(rec.fold)+1)
         v = archive['folds'][fold]
@@ -90,14 +89,15 @@ def main(runtime, metadata, predictions, out):
         assert abs(expit(logit(base)+rec.offset)-rec.prob)<1e-12
         effects.append(dict(case=case,B=rec.B,Q=rec.Q,V=rec.V,precal=base,offset=rec.offset,
                             calibrated=rec.prob,est=int(rec.est),skin=int(rec.skin)))
-        path=[(rec.prob,rec.cut)]
-        if rec.p1_used:path.append((rec.p1,rec.cut1))
-        if rec.p2_used:path.append((rec.p2,rec.cut2))
-        assert (path[-1][0]>=path[-1][1])==rec['last']
-        for j,(prob,cut) in enumerate(path):
+        path=[(rec.prob,rec.cut,rec.score0)]
+        if rec.p1_used:path.append((rec.p1,rec.cut1,rec.score1))
+        if rec.p2_used:path.append((rec.p2,rec.cut2,rec.score2))
+        assert (path[-1][2]>=.5)==rec['last']
+        for j,(prob,cut,score) in enumerate(path):
+            assert abs(expit(logit(prob)-logit(cut))-score)<1e-12
             refs,sim=groups_of_refs[j]
             source='DDI' if j<2 else 'PAD'
-            rr=dict(case=case,round=j,p=prob,cut=cut,source=source)
+            rr=dict(case=case,round=j,p=prob,cut=cut,score=score,source=source)
             for field,k in zip(['mal1','ben1','mal2','ben2'],refs):
                 no=int(ids[k]) if j<2 else int(k)
                 dx=meta[no]['disease'] if j<2 else pad[k]['label']
@@ -107,7 +107,7 @@ def main(runtime, metadata, predictions, out):
                                        label='malignant' if field.startswith('mal') else 'benign',
                                        diagnosis=dx,cosine=float(sim[k])))
             rows.append(dict(**rr,gap=gaps[j],target_label='malignant' if labels[i] else 'benign',
-                             target_diagnosis=meta[case]['disease'],positive=int(prob>=cut),gray=int(.35<=prob<=.65)))
+                             target_diagnosis=meta[case]['disease'],positive=int(score>=.5),gray=int(.425<=score<=.575)))
     write_csv(out/'case_trajectories.csv',rows)
     write_csv(out/'case_references.csv',references)
     write_csv(out/'case_contributions.csv',effects)

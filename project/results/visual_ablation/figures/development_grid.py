@@ -27,8 +27,10 @@ def candidates(c, d, w, fc):
     scores = logit(weights @ d[columns].values.T)
     scores -= offset[:, np.searchsorted([12, 34, 56], d.est.values)]
     y = d.y.values.astype(bool)
-    # The logit of the common 50% probability threshold is zero.
-    pred = scores >= 0
+    # The threshold must be strictly above the first disallowed false positive.
+    floor = np.sort(scores[:, ~y], axis=1)[:, ::-1][:, (~y).sum() // 5]
+    cut = np.where(scores[:, y] > floor[:, None], scores[:, y], np.inf).min(1)
+    pred = scores >= cut[:, None]
     # Rank-sum AUROC with midranks for tied probabilities.
     npos = int(y.sum())
     auc = (rankdata(scores, axis=1)[:,y].sum(1) - npos*(npos+1)/2)/(npos*(len(y)-npos))

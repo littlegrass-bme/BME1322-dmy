@@ -45,7 +45,7 @@ def development(exp, locks):
         delta = offsets(z[c],t.y.to_numpy()[c],g[c])
         val = fair(z[~c],g[~c],delta)
         op = operating_point(t.y.to_numpy()[~c],val)
-        np.testing.assert_allclose(expit(op['threshold']),locks.loc[f,'spec80_cut'],rtol=0,atol=1e-12)
+        np.testing.assert_allclose(expit(op['threshold']),locks.loc[f,'cut'],rtol=0,atol=1e-12)
         scores.append(expit(val-op['threshold']))
     s = np.stack(scores)
     assert s.shape==(5,80)
@@ -59,13 +59,13 @@ def scan(exp,out):
     closest = min(range(1,len(counts)),key=lambda j:abs(counts[j].sum()-40))
     selected = WIDTHS[closest]
     print('Development: closest to 10% by total width (pp)',selected,counts[closest],counts[closest].sum()/400)
-    x = pd.read_csv(exp/'fixed50_oof.csv').sort_values('id')
+    x = pd.read_csv(exp/'centered15_oof.csv').sort_values('id')
     assert len(x)==x.id.nunique()==651 and x.y.sum()==166
     assert x.arm.eq('auc_fixed').all() and x.fair.eq(1).all()
     p = x[['prob','p1','p2']].to_numpy()
-    cuts = x[['spec80_cut','spec80_cut1','spec80_cut2']].to_numpy()
+    cuts = x[['cut','cut1','cut2']].to_numpy()
     assert np.all((cuts>0)&(cuts<1)) and np.all((p>0)&(p<1))
-    np.testing.assert_allclose(cuts[:,0],x.fold.map(locks.spec80_cut),rtol=0,atol=1e-12)
+    np.testing.assert_allclose(cuts[:,0],x.fold.map(locks.cut),rtol=0,atol=1e-12)
     s = expit(logit(p)-logit(cuts))
     pred = s>=.5
     np.testing.assert_array_equal(pred,p>=cuts)
@@ -107,9 +107,12 @@ def scan(exp,out):
             np.isfinite(r['sens'+str(k)]) for k in [12,34,56]) else np.nan
         records.append(r)
     result=pd.DataFrame(records)
+    result['reported'] = result.width_pp.eq(15).astype(int)
+    r = result.loc[result.reported.eq(1)].iloc[0]
+    assert (r.p1,r.p2,r.handoff,r.provisional_correct)==(x.p1_used.sum(),x.p2_used.sum(),x.handoff.sum(),(x['last']==x.y).sum())
     result.to_csv(out/'gray_scan.csv',index=False,lineterminator='\n')
     print(result[['width_pp','dev_rate','p1','p2','handoff','correct','auto','auto_acc','fn','fp','fixed','harmed','provisional_correct']].round(4).to_string(index=False))
-    print(result[result.nearest_dev_10==1].to_string(index=False))
+    print(result[result.reported==1].to_string(index=False))
 
 
 if __name__=='__main__':

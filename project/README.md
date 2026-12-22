@@ -22,7 +22,7 @@ $env:PYTHONPATH = "src"
 pytest src/tests -q --basetemp=.runtime\pytest_tmp
 ```
 
-部分测试依赖本地影像和未公开的特征缓存。DDI 五折及内部划分使用 `src/skinguard/phase11_data.py` 中的种子 42。[主分析](results/workflow_comparison.csv)统一按原概率达到 50% 判恶性，初评和两轮补查均以 35% 至 65% 为灰区（含两端）。[开发集 Spec80 对照](results/single_full/spec80_supplement.csv)单独汇报。[选权和消融说明](results/visual_ablation/README.md)提供依赖及命令。全量配对评估见报告附录 D 和[五折汇总](results/single_full/metrics.csv)。
+部分测试依赖本地影像和未公开的特征缓存。DDI 五折及内部划分使用 `src/skinguard/phase11_data.py` 中的种子 42。[主分析](results/workflow_comparison.csv)将各轮开发集分类线映射到 50%，决策分落在 42.5% 至 57.5% 时补查，满两轮仍在区间内则交接。全队列取每例最后一次模型判断，自动结案指标排除交接病例。详见[逐轮结果](results/single_full/round_metrics.csv)和[灰区扫描](results/single_full/gray_scan.csv)。[选权和消融说明](results/visual_ablation/README.md)提供依赖及命令。全量配对评估见报告附录 D 和[五折汇总](results/single_full/metrics.csv)。
 
 访问 DDI 和 PAD-UFES-20 的方式见 [data.md](data.md)。原始病例图像及模型权重不在本项目目录中。
 
@@ -32,4 +32,5 @@ pytest src/tests -q --basetemp=.runtime\pytest_tmp
 python -B src/film6/plot_report_figures.py
 python -B results/visual_ablation/figures/plot_subgroup_stages.py
 python -B results/visual_ablation/figures/plot_weights.py
+python -B results/visual_ablation/figures/plot_gray.py
 ```

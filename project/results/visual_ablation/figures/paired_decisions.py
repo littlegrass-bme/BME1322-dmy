@@ -14,7 +14,7 @@ def changes(t, before, after):
 
 
 def run(exp, visual, pool, path):
-    x = pd.read_csv(exp/'fixed50_oof.csv').query("arm=='auc_fixed' and fair==1").set_index('id',verify_integrity=True).sort_index()
+    x = pd.read_csv(exp/'centered15_oof.csv').query("arm=='auc_fixed' and fair==1").set_index('id',verify_integrity=True).sort_index()
     assert len(x)==651 and x.y.sum()==166
     entries = json.loads(pool.read_bytes())['rows']
     # Only the common initial screen flag and fold membership are used from this file.
@@ -31,7 +31,7 @@ def run(exp, visual, pool, path):
         t=tools[(tools.arm==k)&(tools.fair==1)].set_index('id',verify_integrity=True).sort_index()
         assert t.index.equals(x.index) and t.y.equals(x.y) and t.fold.equals(screen.partition)
         x[k]=t.prob
-        result[k+'_to_system']=changes(auto,t.loc[auto.index,'prob']>=.5,auto['last'])
+        result[k+'_to_system']=changes(auto,t.loc[auto.index,'pred'],auto['last'])
     neg=x[x.neg].copy()
     counts=dict(pool=len(neg),misses=int(neg.y.sum()),slots=0)
     for key in names+['SkinGuard']:
@@ -43,6 +43,9 @@ def run(exp, visual, pool, path):
     exit_cases=auto[auto.p1_used]
     result['direct']=dict(n=len(direct),fn=int(((direct.pred==0)&(direct.y==1)).sum()),
                           correct=int((direct.pred==direct.y).sum()))
+    result['all_provisional']=changes(x,x.pred,x['last'])
+    for key,subset in [('entered',x[x.p1_used]),('auto',auto),('handoff_provisional',x[x.handoff])]:
+        result[key]=changes(subset,subset.pred,subset['last'])
     result['exit']=changes(exit_cases,exit_cases.pred,exit_cases['last'])
     result['handoff']=dict(n=int(x.handoff.sum()),positive=int(x.loc[x.handoff,'y'].sum()))
     path.write_text(json.dumps(result,indent=2)+'\n',encoding='utf8')

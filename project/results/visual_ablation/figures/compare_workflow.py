@@ -12,9 +12,8 @@ def rebuild(oof, visual, rf):
     assert len(x)==651 and x.y.sum()==166
     v=pd.read_csv(visual); r=pd.read_csv(rf); r=r[r.model=='M3a'].set_index('DDI_ID',verify_integrity=True).sort_index()
     assert r.index.equals(x.index) and np.array_equal(r.malignant,x.y) and np.array_equal(r.skin_tone,x.skin)
-    assert x[['cut','cut1','cut2']].eq(.5).all().all()
-    models={'M3a':(r.prob,r.prob>=.5)}
-    supplement={}
+    assert np.array_equal(x.score0>=.5,x.pred)
+    models={'M3a':(r.prob,r.pred_tau80)}
     visual_rows=[]
     for (key,fc),g in v.groupby(['arm','fair']):
         h=g.prob>=.5
@@ -28,8 +27,7 @@ def rebuild(oof, visual, rf):
         t=v[(v.arm==key)&(v.fair==1)].set_index('id',verify_integrity=True).sort_index()
         assert t.index.equals(x.index) and np.array_equal(t.y,x.y) and np.array_equal(t.skin,x.skin)
         assert np.array_equal(t.fold.str.replace('cv','',regex=False).astype(int)-1,x.fold)
-        models[name]=(t.prob,t.prob>=.5)
-        supplement[name]=t.pred.astype(bool)
+        models[name]=(t.prob,t.pred.astype(bool))
     x['final_prob']=np.where(x.p2_used,x.p2,np.where(x.p1_used,x.p1,x.prob))
     auto=~x.handoff
     rows=[]
@@ -45,19 +43,14 @@ def rebuild(oof, visual, rf):
         return row
     all_cases=np.ones(len(x),bool)
     models['SkinGuard']=(x.prob,x.pred)
-    supplement['SkinGuard']=x.prob>=x.spec80_cut
-    spec=[]
     for name,(score,pred) in models.items():
         rows.append(record(name,'all',all_cases,score,pred))
-        if name in supplement:
-            spec.append(record(name,'all',all_cases,score,supplement[name]))
         if name=='SkinGuard':
             score,pred=x.final_prob,x['last']
-            alt=np.where(x.p2_used,x.p2>=x.spec80_cut2,np.where(x.p1_used,x.p1>=x.spec80_cut1,supplement[name]))
-            spec.append(record(name,'auto',auto,score,alt))
-        elif name in supplement:
-            spec.append(record(name,'auto',auto,score,supplement[name]))
+            rows.append(record(name,'all_provisional',all_cases,score,pred))
         rows.append(record(name,'auto',auto,score,pred))
+    # Reference on the original probability scale. Uses the same matched cases.
+    spec=[r for r in rows if r['model']!='M3a' and r['cohort']!='all_provisional']
     pd.DataFrame(spec).to_csv(P/'results/single_full/spec80_supplement.csv',index=False)
     stage=[]
     for g in (12,34,56):
@@ -70,4 +63,4 @@ def rebuild(oof, visual, rf):
     print('auto',int(auto.sum()),'handoff',int(x.handoff.sum()))
     print(pd.DataFrame(rows).to_string(index=False));print(pd.DataFrame(stage).to_string(index=False))
 if __name__=='__main__':
-    a=argparse.ArgumentParser();a.add_argument('--oof',type=Path,default=ROOT/'SkinGuard_latest_phase9/.runtime/experiments/expanded41/fixed50_oof.csv');a.add_argument('--visual',type=Path,default=ROOT/'SkinGuard_ablation/visual_base/oof.csv');a.add_argument('--rf',type=Path,default=Path('D:/大三上/医学统计与数据分析/project/outputs/ddi/predictions/oof_probabilities.csv'));p=a.parse_args();rebuild(p.oof,p.visual,p.rf)
+    a=argparse.ArgumentParser();a.add_argument('--oof',type=Path,default=ROOT/'SkinGuard_latest_phase9/.runtime/experiments/expanded41/centered15_oof.csv');a.add_argument('--visual',type=Path,default=ROOT/'SkinGuard_ablation/visual_base/oof.csv');a.add_argument('--rf',type=Path,default=Path('D:/大三上/医学统计与数据分析/project/outputs/ddi/predictions/oof_probabilities.csv'));p=a.parse_args();rebuild(p.oof,p.visual,p.rf)

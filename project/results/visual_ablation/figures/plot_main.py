@@ -53,17 +53,18 @@ node(4.67,4.13,2.7,'直接结案',f"{d['n']} 例 · 判对 {d['correct']} 例")
 node(4.67,1.73,2.7,'进入灰区',f'{gray} 例 · 最多补查两次')
 node(8.46,2.7,2.94,'补查后退出灰区',f"{e['n']} 例 · 判对 {e['correct_after']} 例")
 node(8.46,.76,2.94,'转交医生',f"{h['n']} 例 · 仍在灰区",AMBER,'#fffaf6')
-node(12.05,4.13,3.08,f'自动结案 {auto} 例',f'判对 {correct} 例（{correct/auto:.1%}）',GREEN,'#f0f8f5')
+node(12.05,4.13,3.08,f'自动结案 {auto} 例',f'判对 {correct} 例（{correct/auto:.2%}）',GREEN,'#f0f8f5')
 edge((2.46,2.7),(2.9,2.7),(2.9,4.13),(3.32,4.13))
 edge((2.9,2.7),(2.9,1.73),(3.32,1.73))
 edge((6.02,1.73),(6.5,1.73),(6.5,2.7),(6.99,2.7))
 edge((6.5,1.73),(6.5,.76),(6.99,.76))
 edge((6.02,4.13),(10.51,4.13))
 edge((9.93,2.7),(12.05,2.7),(12.05,3.64))
-ax.text(10.58,1.65,f"退出灰区的 {e['n']} 例",fontsize=TITLE,weight='bold',color=INK)
-ax.text(10.58,1.16,f"判对数从 {e['correct_before']} 增至 {e['correct_after']} 例",fontsize=BODY,color=INK)
-ax.text(10.58,.70,f"纠正误报 {e['fp_fixed']} 例、漏诊 {e['fn_fixed']} 例",fontsize=BODY,color=INK)
-ax.text(10.58,.25,f"新增漏诊 {e['fn_added']} 例、误报 {e['fp_added']} 例",fontsize=BODY,color=AMBER)
+total=counts['all_provisional']
+ax.text(10.58,1.65,f"全队列 {n} 例 · 模型判断",fontsize=TITLE,weight='bold',color=INK)
+ax.text(10.58,1.16,f"初评判对 {total['correct_before']} 例",fontsize=BODY,color=INK)
+ax.text(10.58,.70,f"补查后判对 {total['correct_after']} 例（{total['correct_after']/n:.2%}）",fontsize=BODY,color=GREEN)
+ax.text(10.58,.25,f"含 {h['n']} 例交接前的模型判断",fontsize=BODY,color=INK)
 fig.savefig(project/'figures/fig3_closed_loop_flow.png',dpi=300,facecolor='white')
 plt.close(fig)
 
@@ -74,8 +75,8 @@ ax.set(xlim=(0,13.8),ylim=(2.5,5.65))
 ax.axis('off')
 def tag(x,y,label,ink=INK):
  ax.text(x,y,label,ha='center',va='center',fontsize=BODY,color=ink,weight='bold')
-tag(12.33,5.12,'各轮均以 50% 分类')
-tag(12.33,4.68,'灰区 35%–65%（含端点）',AMBER)
+tag(12.33,5.12,'决策分 ≥ 50% 判恶性')
+tag(12.33,4.68,'灰区 42.5%–57.5%（含端点）',AMBER)
 node(1.45,3.32,2.72,'初评','目标图 + 首批参照')
 node(5.04,3.32,2.82,'第一次补查','全图 + 新 DDI 参照')
 node(8.74,3.32,2.90,'第二次补查','中央区域 + PAD 参照')
@@ -100,8 +101,8 @@ g=m[m.fair==0]
 assert g.skin.tolist()==m[m.fair==1].skin.tolist()==[12,34,56]
 fig,axes=comparison_axes()
 for ax,prefix,title,den,lo,hi,step in [
- (axes[0],'acc','(a)  组内准确率',g.n.to_numpy(),64,84,4),
- (axes[1],'sens','(b)  恶性敏感度',g.positive.to_numpy(),2,12,2)]:
+ (axes[0],'acc','(a)  组内准确率',g.n.to_numpy(),68,84,4),
+ (axes[1],'sens','(b)  恶性敏感度',g.positive.to_numpy(),30,70,10)]:
  axis_break(ax)
  ax.set_axisbelow(True)
  ax.grid(axis='y',lw=.7,color='#7891a2',alpha=.22)

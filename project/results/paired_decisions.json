@@ -1,21 +1,21 @@
 {
   "resnet_platt_to_system": {
-    "n": 620,
-    "correct_before": 489,
-    "correct_after": 501,
-    "fp_fixed": 12,
-    "fn_fixed": 11,
-    "fp_added": 1,
-    "fn_added": 10
+    "n": 633,
+    "correct_before": 474,
+    "correct_after": 510,
+    "fp_fixed": 39,
+    "fn_fixed": 22,
+    "fp_added": 17,
+    "fn_added": 8
   },
   "vit_platt_to_system": {
-    "n": 620,
-    "correct_before": 492,
-    "correct_after": 501,
-    "fp_fixed": 14,
-    "fn_fixed": 6,
-    "fp_added": 2,
-    "fn_added": 9
+    "n": 633,
+    "correct_before": 489,
+    "correct_after": 510,
+    "fp_fixed": 27,
+    "fn_fixed": 25,
+    "fp_added": 24,
+    "fn_added": 7
   },
   "review": {
     "pool": 497,
@@ -26,21 +26,57 @@
     "SkinGuard": 32
   },
   "direct": {
-    "n": 550,
-    "fn": 100,
-    "correct": 450
+    "n": 411,
+    "fn": 38,
+    "correct": 346
   },
-  "exit": {
-    "n": 70,
-    "correct_before": 33,
-    "correct_after": 51,
-    "fp_fixed": 0,
-    "fn_fixed": 26,
-    "fp_added": 8,
+  "all_provisional": {
+    "n": 651,
+    "correct_before": 498,
+    "correct_after": 523,
+    "fp_fixed": 37,
+    "fn_fixed": 15,
+    "fp_added": 21,
+    "fn_added": 6
+  },
+  "entered": {
+    "n": 240,
+    "correct_before": 152,
+    "correct_after": 177,
+    "fp_fixed": 37,
+    "fn_fixed": 15,
+    "fp_added": 21,
+    "fn_added": 6
+  },
+  "auto": {
+    "n": 633,
+    "correct_before": 489,
+    "correct_after": 510,
+    "fp_fixed": 31,
+    "fn_fixed": 13,
+    "fp_added": 17,
+    "fn_added": 6
+  },
+  "handoff_provisional": {
+    "n": 18,
+    "correct_before": 9,
+    "correct_after": 13,
+    "fp_fixed": 6,
+    "fn_fixed": 2,
+    "fp_added": 4,
     "fn_added": 0
   },
+  "exit": {
+    "n": 222,
+    "correct_before": 143,
+    "correct_after": 164,
+    "fp_fixed": 31,
+    "fn_fixed": 13,
+    "fp_added": 17,
+    "fn_added": 6
+  },
   "handoff": {
-    "n": 31,
-    "positive": 19
+    "n": 18,
+    "positive": 6
   }
 }

@@ -1,6 +1,6 @@
 fold,arm,dev_n,dev_fn,dev_fp,held_n,held_fn,held_fp
-1,auc_fixed,80,20,1,131,32,0
-2,auc_fixed,80,21,0,130,31,0
-3,auc_fixed,80,15,0,130,30,1
-4,auc_fixed,80,21,1,130,29,2
-5,auc_fixed,80,19,0,130,31,1
+1,auc_fixed,80,4,10,131,16,8
+2,auc_fixed,80,10,9,130,14,22
+3,auc_fixed,80,9,11,130,15,11
+4,auc_fixed,80,7,9,130,17,19
+5,auc_fixed,80,9,7,130,18,13
