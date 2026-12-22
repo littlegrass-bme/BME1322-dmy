@@ -1,27 +1,46 @@
 {
-  "visual_faircal_common_auto": {
-    "n": 599,
-    "correct_before": 480,
-    "correct_after": 491,
-    "fp_fixed": 15,
-    "fn_fixed": 0,
-    "fp_added": 2,
-    "fn_added": 2,
-    "handoff_off": 43,
-    "handoff_on": 42,
-    "handoff_both": 33,
-    "auto_fn_off": 88,
-    "auto_fp_off": 35,
-    "auto_fn_on": 93,
-    "auto_fp_on": 21
+  "resnet_platt_to_system": {
+    "n": 605,
+    "correct_before": 462,
+    "correct_after": 487,
+    "fp_fixed": 42,
+    "fn_fixed": 6,
+    "fp_added": 9,
+    "fn_added": 14
   },
-  "primary_gray_exits": {
-    "n": 74,
-    "correct_before": 41,
-    "correct_after": 56,
-    "fp_fixed": 24,
-    "fn_fixed": 1,
-    "fp_added": 1,
-    "fn_added": 9
+  "vit_platt_to_system": {
+    "n": 605,
+    "correct_before": 471,
+    "correct_after": 487,
+    "fp_fixed": 30,
+    "fn_fixed": 7,
+    "fp_added": 9,
+    "fn_added": 12
+  },
+  "review": {
+    "pool": 497,
+    "misses": 88,
+    "slots": 98,
+    "resnet_platt": 27,
+    "vit_platt": 28,
+    "SkinGuard": 31
+  },
+  "direct": {
+    "n": 529,
+    "fn": 80,
+    "correct": 429
+  },
+  "exit": {
+    "n": 76,
+    "correct_before": 45,
+    "correct_after": 58,
+    "fp_fixed": 17,
+    "fn_fixed": 3,
+    "fp_added": 0,
+    "fn_added": 7
+  },
+  "handoff": {
+    "n": 46,
+    "positive": 25
   }
 }

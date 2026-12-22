@@ -9,7 +9,7 @@ project = Path(__file__).resolve().parents[3]
 with (project/'results/matched_malignant_stages.csv').open() as stream:
     g = next(r for r in csv.DictReader(stream) if r['group']=='56')
 n = int(g['malignant'])
-keys = ['resnet_0','vit_0','chosen_5','after1','after2']
+keys = ['resnet_platt','vit_platt','preset','after1','after2']
 counts = [int(g[k]) for k in keys]
 fig, ax = plt.subplots(figsize=(12,3.75))
 fig.subplots_adjust(left=.07, right=.98, bottom=.17, top=.80)
@@ -17,7 +17,8 @@ ax.set_axisbelow(True)
 ax.grid(axis='y', color='#7891a2', alpha=.2)
 x = [0,1,2.45,3.45,4.45]
 ax.bar(x, counts, width=.49, color=[BLUE,BLUE,GREEN,GREEN,GREEN])
-ax.set(ylim=(0,24), yticks=range(0,25,5),ylabel='检出例数')
+top=max(25, ((max(counts)+8)//5)*5)
+ax.set(ylim=(0,top), yticks=range(0,top+1,5),ylabel='检出例数')
 ax.set_xticks(x, ['ResNet50','ViT-B/16','初评','第一次补查后','第二次补查后'])
 ax.tick_params(axis='x',length=0,pad=7)
 ax.axvline(1.73, color=BLUE, linestyle='--',linewidth=1)

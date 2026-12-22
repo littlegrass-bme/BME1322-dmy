@@ -1,7 +1,6 @@
-"""Rebuild five development grids and verify the selected weights, without test labels.
+"""Profile fixed B/Q/V weights on development rows only, without changing the main model.
 
 Usage: python development_grid.py <private experiment directory> <output CSV>
-Reads visual.csv, scores.csv and locked.json. No image, network or model access.
 """
 from pathlib import Path
 from argparse import ArgumentParser
@@ -10,6 +9,7 @@ import json
 import numpy as np
 import pandas as pd
 from scipy.special import expit, logit
+from scipy.stats import rankdata
 
 
 def candidates(c, d, w, fc):
@@ -31,15 +31,11 @@ def candidates(c, d, w, fc):
     floor = np.sort(scores[:, ~y], axis=1)[:, ::-1][:, (~y).sum() // 5]
     cut = np.where(scores[:, y] > floor[:, None], scores[:, y], np.inf).min(1)
     pred = scores >= cut[:, None]
-    sens = np.stack([pred[:, y & (d.skin.values == group)].mean(1) for group in [12, 34, 56]])
-    return pd.DataFrame(dict(q=w[:, 0], v=w[:, 1], fn=(~pred[:, y]).sum(1),
-                            worst=sens.min(0), fp=pred[:, ~y].sum(1),
-                            loss=(np.logaddexp(0, scores) - scores*y).mean(1)))
-
-
-def best(t):
-    return t.sort_values(['fn','worst','fp','loss','v','q'],
-                         ascending=[True,False,True,True,True,True]).iloc[0]
+    # Rank-sum AUROC with midranks for tied probabilities.
+    npos = int(y.sum())
+    auc = (rankdata(scores, axis=1)[:,y].sum(1) - npos*(npos+1)/2)/(npos*(len(y)-npos))
+    return pd.DataFrame(dict(q=w[:,0], v=w[:,1], auc=auc, acc=(pred==y).mean(1),
+                             fn=(~pred[:,y]).sum(1), fp=pred[:,~y].sum(1)))
 
 
 def grid(path, target):
@@ -49,32 +45,36 @@ def grid(path, target):
     dev = visual.merge(scores, on=keys, validate='one_to_one')
     assert len(dev) == len(visual) == len(scores) == 800
     locks = json.loads((path/'locked.json').read_bytes())['locks']
-    scan = np.array([(q,v) for q in range(0,1001,10) for v in range(0,1001-q,10)])
-    frames = []
-    for lock in locks:
-        if lock['arm'] != 'joint':
-            continue
-        fold, fair = lock['fold'], lock['fair']
-        t = dev[dev.fold == fold].copy()
-        platt = lock['platt']
-        t['V'] = expit(t[['z']].values @ platt['weights'] + platt['intercept'])
-        c, d = t[t.role == 'C'], t[t.role == 'D']
-        assert len(c) == len(d) == 80
-        coarse = candidates(c, d, scan, fair)
-        point = best(coarse)
-        q0, v0 = int(point.q), int(point.v)
-        local = np.array([(q,v) for q in range(max(0,q0-10), q0+11)
-                          for v in range(max(0,v0-10), v0+11) if q+v<=1000])
-        chosen = best(candidates(c, d, local, fair))
-        assert all(chosen[k] == lock[k] for k in ['q','v','fn','fp'])
-        frames.append(coarse.assign(fair=fair, fold=fold))
-    data = pd.concat(frames)
-    assert len(data) == 10*5151 and not data.duplicated(['fair','fold','q','v']).any()
-    g = data.groupby(['fair','q','v'], as_index=False).agg(fn_mean=('fn','mean'), fp_mean=('fp','mean'))
-    g['Q_pct'], g['V_pct'] = g.q//10, g.v//10
-    g['B_pct'] = 100 - g.Q_pct - g.V_pct
-    g[['fair','B_pct','Q_pct','V_pct','fn_mean','fp_mean']].to_csv(target, index=False)
-    print('Verified 10 locks, wrote', len(g), 'points')
+    scan = np.array([(q,v) for q in range(0,1001,5) for v in range(0,1001-q,5)])
+    tables=[]
+    for fair in (0,1):
+        frames=[]
+        for lock in locks:
+            if lock['arm']!='preset' or lock['fair']!=fair:
+                continue
+            assert (lock['q'],lock['v'])==(25,150)
+            t=dev[dev.fold==lock['fold']].copy()
+            platt=lock['platt']
+            t['V']=expit(t[['z']].values @ platt['weights']+platt['intercept'])
+            c,d=t[t.role=='C'],t[t.role=='D']
+            assert len(c)==len(d)==80 and set(c.id).isdisjoint(d.id)
+            m=candidates(c,d,scan,fair)
+            main=m.loc[(m.q==25)&(m.v==150)].iloc[0]
+            assert (main.fn,main.fp)==(lock['fn'],lock['fp'])
+            frames.append(m.assign(fold=lock['fold']))
+        all_rows=pd.concat(frames)
+        assert all_rows.fold.nunique()==5 and not all_rows.duplicated(['fold','q','v']).any()
+        avg=all_rows.groupby(['q','v'],as_index=False).agg(
+            auc_mean=('auc','mean'),acc_mean=('acc','mean'),fn_mean=('fn','mean'),fp_mean=('fp','mean'))
+        avg['fair']=fair
+        avg['B_pct']=(1000-avg.q-avg.v)/10
+        avg['Q_pct'],avg['V_pct']=avg.q/10,avg.v/10
+        main=avg[(avg.q==25)&(avg.v==150)].iloc[0]
+        print('FairCal',fair,'preset AUROC',main.auc_mean,'accuracy',main.acc_mean,
+              'AUROC rank',1+(avg.auc_mean>main.auc_mean).sum(),'of',len(avg),
+              'grid max AUROC',avg.auc_mean.max(),'max accuracy',avg.acc_mean.max())
+        tables.append(avg.drop(columns=['q','v']))
+    pd.concat(tables).to_csv(target,index=False)
 
 
 if __name__ == '__main__':

@@ -1,66 +1,58 @@
-"""Reproduce the two paired comparisons without fitting or calling a model.
-
-Inputs: single_full/oof.csv, visual_base/oof.csv, scale_private.json, ddi_metadata.csv.
-The output contains aggregate counts only.
-"""
+"""Recompute fixed-budget screening and exit transitions from private out-of-fold scores."""
 import argparse
 import json
 from pathlib import Path
-
-import numpy as np
 import pandas as pd
 
 
-def paired(y, before, after):
-    right0 = np.asarray(before) == y
-    right1 = np.asarray(after) == y
-    return dict(n=len(y), correct_before=int(right0.sum()), correct_after=int(right1.sum()),
-                fp_fixed=int((~right0 & right1 & ~y).sum()),
-                fn_fixed=int((~right0 & right1 & y).sum()),
-                fp_added=int((right0 & ~right1 & ~y).sum()),
-                fn_added=int((right0 & ~right1 & y).sum()))
+def changes(t, before, after):
+    y = t.y.astype(bool)
+    a, b = before.astype(bool), after.astype(bool)
+    return dict(n=len(t), correct_before=int((a==y).sum()), correct_after=int((b==y).sum()),
+                fp_fixed=int((a & ~b & ~y).sum()), fn_fixed=int((~a & b & y).sum()),
+                fp_added=int((~a & b & ~y).sum()), fn_added=int((a & ~b & y).sum()))
 
 
-def compare(oof, visual, archive, metadata):
-    b = pd.read_csv(oof).query("arm == 'B'")
-    v = pd.read_csv(visual).query("arm == 'dynamic_narrow_platt'")
-    pair = b.merge(v, on=['id', 'fair'], validate='one_to_one', suffixes=('', '_visual'))
-    assert len(b) == len(v) == len(pair) == 1302
-    for field in ('pred', 'y'):
-        assert pair[field].equals(pair[field+'_visual'])
-    np.testing.assert_allclose(pair.prob, pair.prob_visual, atol=1e-12, rtol=0)
-    off, on = [b[b.fair == flag].set_index('id').sort_index() for flag in (0,1)]
-    fixed = ['fold','B','y','p1','p2','cut1','cut2']
-    assert len(off) == 651 and off[fixed].equals(on[fixed])
-    same = ~off.handoff & ~on.handoff
-    fair = paired(off.y[same].to_numpy(bool), off['last'][same], on['last'][same])
-    fair.update(handoff_off=int(off.handoff.sum()), handoff_on=int(on.handoff.sum()),
-                handoff_both=int((off.handoff & on.handoff).sum()))
-    for name, arm in [('off',off),('on',on)]:
-        auto = arm[~arm.handoff]
-        fair['auto_fn_'+name] = int(((auto.y==1) & (auto['last']==0)).sum())
-        fair['auto_fp_'+name] = int(((auto.y==0) & (auto['last']==1)).sum())
+def run(exp, visual, pool, path):
+    x = pd.read_csv(exp/'oof.csv').query("arm=='preset' and fair==1").set_index('id',verify_integrity=True).sort_index()
+    assert len(x)==651 and x.y.sum()==166
+    entries = json.loads(pool.read_bytes())['rows']
+    # Only the common initial screen flag and fold membership are used from this file.
+    screen = pd.DataFrame([(r['id'], r['neg'], r['fold']) for r in entries],
+                          columns=['id','neg','partition']).set_index('id',verify_integrity=True).sort_index()
+    assert screen.index.equals(x.index) and ('cv'+(x.fold+1).astype(str)).equals(screen.partition)
+    x['neg']=screen.neg
+    x['SkinGuard']=x.prob
+    tools=pd.read_csv(visual)
+    names=['resnet_platt','vit_platt']
+    result={}
+    auto=x[~x.handoff]
+    for k in names:
+        t=tools[(tools.arm==k)&(tools.fair==1)].set_index('id',verify_integrity=True).sort_index()
+        assert t.index.equals(x.index) and t.y.equals(x.y) and t.fold.equals(screen.partition)
+        x[k]=t.prob
+        result[k+'_to_system']=changes(auto,t.loc[auto.index,'pred'],auto['last'])
+    neg=x[x.neg].copy()
+    counts=dict(pool=len(neg),misses=int(neg.y.sum()),slots=0)
+    for key in names+['SkinGuard']:
+        ranked=[g.sort_values(key,ascending=False,kind='stable').iloc[:len(g)//5] for _,g in neg.groupby('fold')]
+        counts[key]=int(sum(g.y.sum() for g in ranked))
+        counts['slots']=sum(map(len,ranked))
+    result['review']=counts
+    direct=x[~x.p1_used]
+    exit_cases=auto[auto.p1_used]
+    result['direct']=dict(n=len(direct),fn=int(((direct.pred==0)&(direct.y==1)).sum()),
+                          correct=int((direct.pred==direct.y).sum()))
+    result['exit']=changes(exit_cases,exit_cases.pred,exit_cases['last'])
+    result['handoff']=dict(n=int(x.handoff.sum()),positive=int(x.loc[x.handoff,'y'].sum()))
+    path.write_text(json.dumps(result,indent=2)+'\n',encoding='utf8')
+    print(result)
 
-    truth = pd.read_csv(metadata).set_index('DDI_ID', verify_integrity=True).malignant
-    assert truth.dtype == bool and np.array_equal(truth.loc[off.index],off.y)
-    records = json.loads(archive.read_bytes())['rows']
-    assert len(records) == 651 and {r['id'] for r in records} == set(off.index)
-    exits = []
-    for r in records:
-        initial = last = r['arms']['chosen_5']
-        for step in r['later']['complete']:
-            if not last['gray']:
-                break
-            last = step
-        if initial['gray'] and not last['gray']:
-            exits.append((truth.at[r['id']], initial['positive'], last['positive']))
-    y, first, final = np.array(exits, dtype=bool).T
-    return {'visual_faircal_common_auto':fair, 'primary_gray_exits':paired(y, first, final)}
 
-
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    for name in ('oof','visual','archive','metadata'):
-        parser.add_argument(name,type=Path)
-    args = parser.parse_args()
-    print(json.dumps(compare(**vars(args)),indent=2))
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    for arg in ['experiment','visual','pool']:
+        p.add_argument(arg,type=Path)
+    p.add_argument('--out',type=Path,default=Path(__file__).resolve().parents[2]/'paired_decisions.json')
+    a=p.parse_args()
+    run(a.experiment,a.visual,a.pool,a.out)

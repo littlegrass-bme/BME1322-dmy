@@ -1,47 +1,143 @@
-"""Paired OOF classification changes, stratified by fold, skin group and label."""
-from pathlib import Path
+"""Fixed three-score fusion and component ablations from private, frozen predictions.
+
+Usage: python paired_weights.py EXPERIMENT_DIR
+Uses only calibration and development rows for fitting. No queries or new splits.
+"""
 import argparse
+import json
+import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
+from scipy.special import expit, logit
+from sklearn.metrics import roc_auc_score
+
+PROJECT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(PROJECT / 'src'))
+from skinguard.phase11_fit import operating_point, offsets, fair
+
+BASE = np.array([.825, .025, .15])
+WEIGHTS = {'preset': BASE}
+for i, key in enumerate(('B', 'Q', 'V')):
+    w = BASE.copy()
+    w[i] = 0
+    WEIGHTS['without_'+key] = w / w.sum()
+WEIGHTS['B'] = np.array([1., 0., 0.])
 
 
-def compare(data):
-    rows = []
-    for fair in (0, 1):
-        def arm(name):
-            t = data[(data.arm == name) & (data.fair == fair)].set_index('id', verify_integrity=True)
-            assert len(t) == 651 and t.y.sum() == 166
-            return t.sort_index()
-        ref = arm('BQ')
-        for name in ('preset', 'joint'):
-            curr = arm(name)
-            assert curr[['fold','skin','y','B','Q']].equals(ref[['fold','skin','y','B','Q']])
-            for scope in ('initial', 'common_auto'):
-                mask = ~(ref.handoff | curr.handoff) if scope == 'common_auto' else np.ones(len(ref), bool)
-                col = 'last' if scope == 'common_auto' else 'pred'
-                t = ref.loc[mask]
-                y = t.y.to_numpy(bool)
-                a, b = t[col].to_numpy(bool), curr.loc[mask, col].to_numpy(bool)
-                delta = (b == y).astype(int) - (a == y).astype(int)
-                rng = np.random.default_rng(42)
-                draws = np.zeros(5000, dtype=int)
-                for ix in t.groupby(['fold','skin','y']).indices.values():
-                    draws += rng.choice(delta[ix], (len(draws), len(ix))).sum(1)
-                lo, hi = np.percentile(draws, [2.5,97.5])
-                rows.append(dict(fair=fair, reference='BQ', compared=name, scope=scope,
-                                 n=len(t), before=int((a == y).sum()), after=int((b == y).sum()),
-                                 fixed=int((delta == 1).sum()), harmed=int((delta == -1).sum()),
-                                 net=int(delta.sum()), lo=lo, hi=hi,
-                                 fn_fixed=int((~a & b & y).sum()), fn_added=int((a & ~b & y).sum()),
-                                 fp_fixed=int((a & ~b & ~y).sum()), fp_added=int((~a & b & ~y).sum())))
-    return pd.DataFrame(rows)
+def paired(ref, test, stage):
+    mask = (~ref.handoff & ~test.handoff) if stage == 'last' else np.ones(len(ref), bool)
+    data = ref[mask]
+    y = data.y.to_numpy(bool)
+    a, b = data[stage].to_numpy(bool), test.loc[mask, stage].to_numpy(bool)
+    delta = (b == y).astype(int) - (a == y).astype(int)
+    rng = np.random.default_rng(42)
+    draws = np.zeros(5000, dtype=int)
+    for idx in data.groupby(['fold','skin','y']).indices.values():
+        draws += rng.choice(delta[idx], (len(draws),len(idx))).sum(1)
+    lo,hi = np.percentile(draws, [2.5,97.5])
+    return dict(stage=stage, n=len(data), before=int((a==y).sum()), after=int((b==y).sum()),
+                fixed=int((delta==1).sum()), harmed=int((delta==-1).sum()), net=int(delta.sum()),
+                lo=lo, hi=hi, fn_fixed=int((~a & b & y).sum()), fn_added=int((a & ~b & y).sum()),
+                fp_fixed=int((a & ~b & ~y).sum()), fp_added=int((~a & b & ~y).sum()))
+
+
+def run(d, out):
+    keys = ['id','fold','role']
+    data = pd.read_csv(d/'visual.csv').merge(pd.read_csv(d/'scores.csv'), on=keys, validate='one_to_one')
+    assert len(data)==1451 and np.isfinite(data[['B','Q','z']]).all().all()
+    locks = pd.DataFrame(json.loads((d/'locked.json').read_bytes())['locks'])
+    original = pd.read_csv(d/'oof.csv')
+    frames, params = [], []
+    for fold, part in data.groupby('fold'):
+        part = part.copy()
+        par = locks[(locks.fold==fold)&(locks.arm=='preset')&(locks.fair==1)].iloc[0].platt
+        part['V'] = expit(par['intercept'] + par['weights'][0]*part.z)
+        c, dev = part[part.role=='C'], part[part.role=='D']
+        assert len(c)==len(dev)==80 and set(c.id).isdisjoint(dev.id)
+        for name,w in WEIGHTS.items():
+            z = logit(part[['B','Q','V']].to_numpy() @ w)
+            cal = offsets(z[part.role=='C'], c.y, c.est.astype(str))
+            for fc in (0,1):
+                score = fair(z,part.est.astype(str),cal) if fc else z
+                op = operating_point(dev.y,score[part.role=='D'])
+                assert op['spec'] >= .8
+                params.append(dict(fold=fold,arm=name,fair=fc,B_pct=w[0]*100,Q_pct=w[1]*100,
+                                   V_pct=w[2]*100,specificity=op['spec'],fn=op['fn'],fp=op['fp'],
+                                   cut=op['threshold']))
+                t=part[part.role=='E'].copy()
+                assert set(t.id).isdisjoint(set(dev.id)|set(c.id))
+                val=score[part.role=='E']
+                t['prob']=expit(val)
+                t['pred']=(val>=op['threshold']).astype(int)
+                t['fair']=fc
+                t['arm']=name
+                frames.append(t)
+    # P1/P2 scores and thresholds are shared across all P0 variants.
+    later=original[(original.arm=='preset')&(original.fair==1)][['id','fold','y','skin','p1','p2','cut1','cut2']]
+    x=pd.concat(frames).merge(later,on=['id','fold','y','skin'],validate='many_to_one')
+    assert len(x)==651*2*len(WEIGHTS)
+    x['p1_used']=x.prob.between(.35,.65)
+    x['p2_used']=x.p1_used & x.p1.between(.35,.65)
+    x['handoff']=x.p2_used & x.p2.between(.35,.65)
+    x['last']=np.where(x.p2_used,x.p2>=x.cut2,np.where(x.p1_used,x.p1>=x.cut1,x.pred)).astype(int)
+    for arm in ('preset','B'):
+        a=x[x.arm==arm].set_index(['fair','id']).sort_index()
+        b=original[original.arm==arm].set_index(['fair','id']).sort_index()
+        assert a.index.equals(b.index)
+        np.testing.assert_allclose(a.prob,b.prob,rtol=0,atol=1e-12)
+        for col in ('pred','p1_used','p2_used','handoff','last'):
+            np.testing.assert_array_equal(a[col],b[col])
+    x=pd.concat([x,original[original.arm=='joint']],ignore_index=True)
+    rows=[]; pairs=[]; groups=[]; arms={}
+    for (name,fc),g in x.groupby(['arm','fair']):
+        g=g.set_index('id',verify_integrity=True).sort_index()
+        arms[name,fc]=g
+        assert len(g)==651 and g.y.sum()==166
+        y=g.y==1; h=g.pred==1; ok=h==y
+        ex=g.p1_used & ~g.handoff
+        au=~g.handoff
+        sens=[]
+        for skin,t in g.groupby('skin'):
+            hit=(t.y==t.pred)
+            tp=int((hit & (t.y==1)).sum()); positive=int(t.y.sum())
+            groups.append(dict(arm=name,fair=fc,skin=skin,n=len(t),correct=hit.sum(),positive=positive,tp=tp,
+                               fn=positive-tp,fp=int((~hit & (t.y==0)).sum()),acc=hit.mean(),sens=tp/positive))
+            sens.append(tp/positive)
+        rows.append(dict(arm=name,fair=fc,correct=ok.sum(),accuracy=ok.mean(),fn=(~h&y).sum(),fp=(h&~y).sum(),
+                         auc=roc_auc_score(y,g.prob),sensitivity=h[y].mean(),specificity=(~h[~y]).mean(),
+                         sens12=sens[0],sens34=sens[1],sens56=sens[2],gap=np.ptp(sens),worst=min(sens),
+                         p1=g.p1_used.sum(),p2=g.p2_used.sum(),handoff=g.handoff.sum(),exit_n=ex.sum(),
+                         exit_before=ok[ex].sum(),exit_after=(g['last'][ex]==g.y[ex]).sum(),
+                         auto_n=au.sum(),auto_correct=(g['last'][au]==g.y[au]).sum()))
+    for (name,fc),t in arms.items():
+        if name=='preset' and fc==1:continue
+        ref=arms['preset',1 if name=='preset' else fc]
+        assert t[['fold','skin','y']].equals(ref[['fold','skin','y']])
+        for stage in ['pred','last']:
+            pairs.append(dict(reference='preset',ref_fair=int(ref.fair.iloc[0]),compared=name,fair=fc,**paired(ref,t,stage)))
+    lock=pd.concat([pd.DataFrame(params),locks[locks.arm=='joint'].assign(
+        B_pct=lambda s:100-(s.q+s.v)/10,Q_pct=lambda s:s.q/10,V_pct=lambda s:s.v/10)[list(params[0])]])
+    fold_errors=[]
+    for row in lock[(lock.fair==1)&lock.arm.isin(['preset','joint'])].sort_values('fold').itertuples():
+        part=arms[row.arm,1]
+        held=part[part.fold==row.fold]
+        fold_errors.append(dict(fold=row.fold+1,arm=row.arm,dev_n=80,dev_fn=int(row.fn),dev_fp=int(row.fp),
+                                held_n=len(held),held_fn=int(((held.y==1)&(held.pred==0)).sum()),
+                                held_fp=int(((held.y==0)&(held.pred==1)).sum())))
+    joint=[p for p in pairs if p['compared']=='joint' and p['stage']=='pred']
+    pd.DataFrame(joint)[['fair','reference','fixed','harmed','net','lo','hi']].to_csv(
+        out/'paired.csv',index=False,lineterminator='\n')
+    pd.DataFrame(fold_errors).to_csv(out/'fold_errors.csv',index=False,lineterminator='\n')
+    for table,name in [(lock,'development_locks'),(rows,'metrics'),(groups,'module_groups'),(pairs,'paired_weights')]:
+        pd.DataFrame(table).to_csv(out/(name+'.csv'),index=False,lineterminator='\n')
+    print(pd.DataFrame(rows).query('fair==1').to_string(index=False))
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('oof', type=Path)
-    parser.add_argument('output', type=Path)
-    args = parser.parse_args()
-    table = compare(pd.read_csv(args.oof))
-    table.to_csv(args.output, index=False)
-    print(table.to_string(index=False))
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('experiment',type=Path)
+    p.add_argument('--out',type=Path,default=PROJECT/'results/single_full')
+    args=p.parse_args()
+    run(args.experiment,args.out)

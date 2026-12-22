@@ -22,11 +22,11 @@ $env:PYTHONPATH = "src"
 pytest src/tests -q --basetemp=.runtime\pytest_tmp
 ```
 
-部分测试依赖本地影像和未公开的特征缓存。DDI 五折及内部划分使用 `src/skinguard/phase11_data.py` 中的种子 42。报告的图文实验和视觉消融结果见 `results/`。[视觉消融说明](results/visual_ablation/README.md)提供依赖及命令。全量图文评估见报告附录 D 和[五折汇总](results/single_full/metrics.csv)。
+部分测试依赖本地影像和未公开的特征缓存。DDI 五折及内部划分使用 `src/skinguard/phase11_data.py` 中的种子 42。报告的三模块评估和消融结果见 `results/`。[选权和消融说明](results/visual_ablation/README.md)提供依赖及命令。全量配对评估见报告附录 D 和[五折汇总](results/single_full/metrics.csv)。
 
 访问 DDI 和 PAD-UFES-20 的方式见 [data.md](data.md)。原始病例图像及模型权重不在本项目目录中。
 
-[工作台服务](src/film6/station6.py)按病例重放初评、补查和签核，依赖本地封存的模型特征、判读回执及影像。安装依赖后可单独重绘报告图表，无需访问病例照片。
+[工作台服务](src/film6/station6.py)演示初评、补查和签核，依赖本地封存的模型特征、判读回执及影像。工作台的演示快照与报告的三模块离线评估分开保存，报告数值以五折汇总为准。安装依赖后可单独重绘报告图表，无需访问病例照片。
 
 ```powershell
 python -B src/film6/plot_report_figures.py

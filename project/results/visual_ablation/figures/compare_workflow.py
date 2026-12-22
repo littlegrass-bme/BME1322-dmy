@@ -1,64 +1,43 @@
-"""Rebuild the aggregate comparison from local, already scored DDI records.
-
-Run with arguments scale_private.json and BME1323 oof_probabilities.csv.
-No image access, fitting or requests. Only aggregate metrics are exported.
-"""
-import argparse
-import json
+"""Rebuild matched baseline and stage aggregates from locked out-of-fold predictions."""
 from pathlib import Path
-
+import argparse
+import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
+P=Path(__file__).resolve().parents[3]
+ROOT=P.parents[2]
 
-
-def compare(archive, predictions):
-    records = json.loads(archive.read_bytes())['rows']
-    rf = pd.read_csv(predictions).query("model == 'M3a'").set_index('DDI_ID', verify_integrity=True)
-    ids = {r['id'] for r in records}
-    if len(records) != 651 or len(ids) != 651 or ids != set(rf.index):
-        raise ValueError('The two sources must cover the same 651 unique DDI images')
-    rows = []
-    for r in records:
-        i = r['id']
-        end = r['arms']['chosen_5']
-        for step in r['later']['complete']:
-            if not end['gray']:
-                break
-            end = step
-        models = {
-            'M3a': {'p': rf.at[i, 'prob'], 'positive': rf.at[i, 'pred_tau80']},
-            'ResNet50': r['arms']['resnet_0'],
-            'ViT-B/16': r['arms']['vit_0'],
-            'SkinGuard': end,
-        }
-        for model, state in models.items():
-            rows.append((i, model, rf.at[i, 'malignant'], rf.at[i, 'skin_tone'],
-                         state['p'], int(state['positive']), not end['gray']))
-    frame = pd.DataFrame(rows, columns=['id', 'model', 'y', 'skin', 'score', 'pred', 'auto'])
-    summary = []
-    for model, all_cases in frame.groupby('model', sort=False):
-        for cohort, t in [('all', all_cases), ('auto', all_cases[all_cases.auto])]:
-            if cohort == 'all' and model == 'SkinGuard':
-                continue  # No automatic diagnosis for the 42 handoffs.
-            fn = int(((t.pred == 0) & (t.y == 1)).sum())
-            fp = int(((t.pred == 1) & (t.y == 0)).sum())
-            row = dict(model=model, cohort=cohort, n=len(t), correct=len(t)-fn-fp, fn=fn, fp=fp,
-                       auc=roc_auc_score(t.y, t.score))
-            for group in (12, 34, 56):
-                row[f'sens{group}'] = t.pred[(t.y == 1) & (t.skin == group)].mean()
-            summary.append(row)
-    matched = frame[frame.auto].pivot(index='id', columns='model', values='pred')
-    ok = matched.eq(rf.loc[matched.index, 'malignant'], axis=0)
-    print('SkinGuard vs ViT: corrected, harmed',
-          (ok.SkinGuard & ~ok['ViT-B/16']).sum(), (~ok.SkinGuard & ok['ViT-B/16']).sum())
-    return pd.DataFrame(summary)
-
-
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('archive', type=Path)
-    parser.add_argument('predictions', type=Path)
-    args = parser.parse_args()
-    result = compare(args.archive, args.predictions)
-    result.to_csv(Path(__file__).resolve().parents[2]/'workflow_comparison.csv',
-                  index=False, lineterminator='\n')
+def rebuild(oof, visual, rf, arm):
+    x=pd.read_csv(oof); x=x[(x.arm==arm)&(x.fair==1)].copy().set_index('id',verify_integrity=True).sort_index()
+    assert len(x)==651 and x.y.sum()==166
+    v=pd.read_csv(visual); r=pd.read_csv(rf); r=r[r.model=='M3a'].set_index('DDI_ID',verify_integrity=True).sort_index()
+    assert r.index.equals(x.index) and np.array_equal(r.malignant,x.y) and np.array_equal(r.skin_tone,x.skin)
+    models={'M3a':(r.prob,r.pred_tau80)}
+    for name,key in [('ResNet50','resnet_platt'),('ViT-B/16','vit_platt')]:
+        t=v[(v.arm==key)&(v.fair==1)].set_index('id',verify_integrity=True).sort_index()
+        assert t.index.equals(x.index) and np.array_equal(t.y,x.y) and np.array_equal(t.skin,x.skin)
+        assert np.array_equal(t.fold.str.replace('cv','',regex=False).astype(int)-1,x.fold)
+        models[name]=(t.prob,t.pred)
+    x['final_prob']=np.where(x.p2_used,x.p2,np.where(x.p1_used,x.p1,x.prob))
+    models['SkinGuard']=(x.final_prob,x['last'])
+    rows=[]; auto=~x.handoff
+    for name,(score,pred) in models.items():
+        for cohort,mask in [('all',np.ones(len(x),bool)),('auto',auto.to_numpy())]:
+            if name=='SkinGuard' and cohort=='all':continue
+            y=x.y.to_numpy()[mask]; h=np.asarray(pred)[mask]; s=np.asarray(score)[mask]; skin=x.skin.to_numpy()[mask]
+            fn=int(((h==0)&(y==1)).sum());fp=int(((h==1)&(y==0)).sum())
+            row=dict(model=name,cohort=cohort,n=len(y),correct=int((h==y).sum()),fn=fn,fp=fp,auc=roc_auc_score(y,s))
+            row.update({f'sens{g}':float(h[(y==1)&(skin==g)].mean()) for g in (12,34,56)})
+            rows.append(row)
+    stage=[]
+    for g in (12,34,56):
+        m=auto&(x.skin==g)&(x.y==1); t=x[m]; idx=t.index
+        initial=t.pred.astype(int); after1=np.where(t.p1_used,t.p1>=t.cut1,initial).astype(int); after2=np.where(t.p2_used,t.p2>=t.cut2,after1).astype(int)
+        assert np.array_equal(after2,t['last'])
+        stage.append(dict(group=g,malignant=len(t),resnet_platt=int(models['ResNet50'][1].loc[idx].sum()),vit_platt=int(models['ViT-B/16'][1].loc[idx].sum()),preset=int(initial.sum()),entered1=int(t.p1_used.sum()),gained1=int(((initial==0)&(after1==1)).sum()),lost1=int(((initial==1)&(after1==0)).sum()),after1=int(after1.sum()),entered2=int(t.p2_used.sum()),gained2=int(((after1==0)&(after2==1)).sum()),lost2=int(((after1==1)&(after2==0)).sum()),after2=int(after2.sum())))
+    pd.DataFrame(rows).to_csv(P/'results/workflow_comparison.csv',index=False)
+    pd.DataFrame(stage).to_csv(P/'results/matched_malignant_stages.csv',index=False)
+    print('arm',arm,'auto',int(auto.sum()),'handoff',int(x.handoff.sum()))
+    print(pd.DataFrame(rows).to_string(index=False));print(pd.DataFrame(stage).to_string(index=False))
+if __name__=='__main__':
+    a=argparse.ArgumentParser();a.add_argument('--arm',default='preset',choices=['B','BQ','preset','joint']);a.add_argument('--oof',type=Path,default=ROOT/'SkinGuard_latest_phase9/.runtime/experiments/expanded41/oof.csv');a.add_argument('--visual',type=Path,default=ROOT/'SkinGuard_ablation/visual_base/oof.csv');a.add_argument('--rf',type=Path,default=Path('D:/大三上/医学统计与数据分析/project/outputs/ddi/predictions/oof_probabilities.csv'));p=a.parse_args();rebuild(p.oof,p.visual,p.rf,p.arm)
