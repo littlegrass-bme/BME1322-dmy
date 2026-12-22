@@ -31,6 +31,24 @@ python -B figures/plot_subgroup_stages.py
 
 [每折阈值](../single_full/round_thresholds.csv)用概率表示，development_locks.csv 的 cut 也是概率，spec80_cut 单列补充工作点。主分析和补充对照均在原概率上判定灰区，auto 指 SkinGuard 的自动结案子集。[逐轮汇总](../single_full/round_metrics.csv)中 auto 始终以相同的自动结案病例为分母，entered 仅看进入该轮者，exit 仅看该轮退出者。provisional 包含待人工核查的暂定分类。每行 fn_added 和 fn_fixed 都相对上一轮计算。已结案者的判断不再更新。
 
+## 对称灰区扫描
+
+[扫描结果](../single_full/gray_scan.csv)和[补查率与准确率图](../single_full/gray_scan.png)单独评估按开发集分类线居中的分流方案。权重 B/Q/V 固定为 36.5% / 14.5% / 49%，开启 FairCal。每折、每轮用原概率 p 和该轮 Spec80 阈值 t 计算 `s = sigmoid(logit(p) - logit(t))`。s 为决策分，50% 表示该轮的分类线。三轮共 1,953 个潜在判定与原工作点逐一相符。
+
+灰区以 50% 为中心，包含两个端点。总宽从 0 至 100 每次增加 5 个百分点，0 表示不补查。取总宽为 10 的倍数时，两端各移动 5 个百分点。初评进入灰区才调用第一次补查，仍在灰区才调用第二次，最后仍在区间内则转交。复用已保存的逐例分数。
+
+- 按初评补查率接近 10% 选档。开发集 400 个位置（261 个不同病例）中，总宽 5 个百分点最接近目标，50 个位置进入灰区。各折已有开发集初评分和分类线，缺少同一运行环境的开发集逐例补查输出。准确率峰值仅描述 651 例折外重放，未用于选择区间。跨折开发病例有重叠，结果属于内部分析。
+- `p1` 是初评进入补查的例数，`p2` 是再次补查的例数，`handoff` 是交接数。区间 47.5% 至 52.5% 对应 68 例补查、3 例再次补查、0 例转交。初评、第一次补查后、第二次补查后分别判对 498、510、509 例。第二轮仅涉及 3 例，纠正 1 例、改错 2 例。
+- `auto_acc` 只计算自动结案病例。漏诊、误报、分组敏感度、纠正和改错均用同一档自动结案子集。45% 至 55% 的自动判对数最多，514/649。10% 至 90% 的自动结案准确率最高，108/118，另有 533 例需人工复核。
+- `provisional_acc` 以全部 651 例为分母，交接病例取最后一轮模型暂判。总宽 15 和 20 个百分点并列最高，均判对 523 例。已签核的人机联合准确率缺少医生判读数据。分母为零时相应比率留空。
+
+在本目录运行以下命令，使用配对消融生成的私有文件 `fixed50_oof.csv` 中三列 `spec80_cut*` 及各轮概率。实验目录还需包含 `visual.csv`、`scores.csv` 和 `locked.json`。
+
+```powershell
+python -B figures/scan_gray.py EXPERIMENT_DIR
+python -B figures/plot_gray.py
+```
+
 ## 环境与数据
 
 Python 3.9+，依赖 [NumPy](https://numpy.org/)、[pandas](https://pandas.pydata.org/)、[SciPy](https://scipy.org/) 和 [scikit-learn](https://scikit-learn.org/)；绘图需要 [Matplotlib](https://matplotlib.org/) 和 [Plotly](https://plotly.com/python/)。
