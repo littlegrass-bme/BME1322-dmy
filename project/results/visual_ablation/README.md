@@ -27,6 +27,8 @@ python -B figures/plot_subgroup_stages.py
 
 ## 补查核验
 
+[配对脚本](figures/paired_weights.py)同时输出[排序和误报分解](../single_full/review_diagnostics.json)。前者按一对良恶性病例中接受补查的数量统计排序变化，后者追踪仅完整模型初评误报的良性病例。
+
 [审计脚本](figures/audit_rounds.py)验证 numeric.csv 的 SHA-256，再按 fold 和 id 核对两份存档中 651 例的 P1、P2 分数和阈值。两轮补查按各折训练集上的独立逻辑回归计分。P1 使用 Numeric_Stack、全图分类分和排除首轮四张图后的参照相似度差。P2 再加中央区域分类分、PAD 分类分和 PAD 近邻差。各轮独立估计组偏移，使用本轮开发集工作点映射决策分。B、Q、V 的组合决定哪些病例进入补查，补查分类器未读取初评组合分。
 
 [每折阈值](../single_full/round_thresholds.csv)用概率表示，development_locks.csv 的 cut 也是概率，[原阈值对照](../single_full/spec80_supplement.csv)与映射分类等价。visual_fixed50.csv 单列视觉分直接按原概率 50% 分类的结果，附录 C 使用 visual_base/metrics.csv 的开发集工作点，auto 指 SkinGuard 的自动结案子集。[逐轮汇总](../single_full/round_metrics.csv)中 auto 始终以相同的自动结案病例为分母，entered 仅看进入该轮者，exit 仅看该轮退出者。provisional 包含待人工核查的暂定分类。每行 fn_added 和 fn_fixed 都相对上一轮计算。已结案者的判断不再更新。

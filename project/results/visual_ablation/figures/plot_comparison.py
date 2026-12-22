@@ -38,9 +38,9 @@ from matplotlib.patches import Patch
 references = pd.Series({'ModelDerm': .65, 'HAM10000': .67})
 categories = [('文献模型', '#9aa5b1'), ('自训随机森林', '#7c9ab0'),
               ('视觉工具', BLUE), ('SkinGuard', GREEN)]
-names = {'M3a':'自训随机森林', 'SkinGuard':'SkinGuard 全流程'}
+names = {'M3a':'自训随机森林', 'SkinGuard':'SkinGuard 末次判断'}
 for metric, values, title, filename in [
- ('auc', pd.concat([references, local.auc]), 'AUROC', 'fig2_baseline_comparison.png'),
+ ('auc', pd.concat([references, local.auc]), 'AUROC（含交接前模型判断）', 'fig2_baseline_comparison.png'),
  ('acc', 100*local.correct/local.n, '全队列模型准确率', 'fig3_workflow_accuracy.png')]:
  is_auc = metric == 'auc'
  fig, ax = plt.subplots(figsize=(14,4.5))

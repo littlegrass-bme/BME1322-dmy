@@ -54,11 +54,11 @@ def make_fig1():
     rect_box(ax, .21, .45, .18, .15, "近邻分数 Q", "折内 2 良 2 恶\n余弦相似度差", ec=TOOL_EDGE)
     rect_box(ax, .21, .16, .18, .15, "图文分数 V", "目标图与知识卡\nLLM 判读后标定", ec=TOOL_EDGE)
     rect_box(ax, .44, .45, .17, .15, "固定权重融合", fusion, fc=OUR_SOFT, ec=OUR_COL, lw=1.3, title_col=OUR_COL)
-    rect_box(ax, .66, .45, .15, .15, "FairCal 校准", "按估计肤色\n调整初评分数", fc=OUR_SOFT, ec=OUR_COL, lw=1.3, title_col=OUR_COL)
+    rect_box(ax, .66, .45, .15, .15, "FairCal 校准", "按估计肤色校准\n工作点映射至 50%", fc=OUR_SOFT, ec=OUR_COL, lw=1.3, title_col=OUR_COL)
     rect_box(ax, .85, .72, .13, .15, "自动结案", "记录分数与证据", fc=OUR_SOFT, ec=OUR_COL, title_col=OUR_COL)
     rect_box(ax, .85, .42, .13, .17, "分轮补查", "灰区内补充证据\n决策分以 50% 分类", fc="#fff0de", ec=WARN_COL, title_col=WARN_COL)
     rect_box(ax, .85, .12, .13, .15, "人工交接", "持续灰区时\n由医生复核", fc="#fff0de", ec=WARN_COL, title_col=WARN_COL)
-    rect_box(ax, .52, .13, .28, .16, "补查证据", "P1 全图与 DDI 参照\nP2 中央区域与 PAD 参照", fc="#fff0de", ec=WARN_COL, title_col=WARN_COL)
+    rect_box(ax, .52, .13, .28, .16, "补查证据", "第一次补查：全图与 DDI 参照\n第二次补查：中央区域与 PAD 参照", fc="#fff0de", ec=WARN_COL, title_col=WARN_COL)
 
     for y in (.815, .525, .235):
         ortho_arrow(ax, [(.15,.51),(.18,.51),(.18,y),(.21,y)], TOOL_EDGE)

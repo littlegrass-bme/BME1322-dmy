@@ -9,6 +9,7 @@ SkinGuard 由戴梦瑶和姚侍成为 BME1322 人工智能课程开发。系统�
 - [data.md](data.md)：数据来源、使用条件及知识卡取用规则。
 - [ai-usage.md](ai-usage.md)：AI 使用及核查纠错记录。
 - `figures/` 和 `results/`：报告图表、汇总结果及部分分析脚本。
+  [离线工作台](src/film6/interactive6.html)仍引用 `figures/fig4_case_trajectories.png`，报告图 4 采用[肤色分组校准图](figures/fig4_faircal_groups.png)。
 - `src/`：系统代码、知识库、脚本、依赖和测试。
 
 ## 环境与复现

@@ -46,6 +46,30 @@ def paired(ref, test, stage):
                 fp_fixed=int((a & ~b & ~y).sum()), fp_added=int((~a & b & ~y).sum()))
 
 
+def review_diagnostics(full, no_v):
+    """Decompose pooled AUROC and track the false positives unique to the full model."""
+    y = full.y.to_numpy(bool)
+    entered = full.p1_used.to_numpy(bool)
+    first = full.prob.to_numpy()
+    last = np.where(full.p2_used, full.p2, np.where(entered, full.p1, first))
+    def concordance(p):
+        diff = p[y, None] - p[None, ~y]
+        return (diff > 0) + 0.5 * (diff == 0)
+    a, b = concordance(first), concordance(last)
+    np.testing.assert_allclose([a.mean(), b.mean()], [roc_auc_score(y, p) for p in (first, last)])
+    count = entered[y, None].astype(int) + entered[None, ~y]
+    pairs = {}
+    for k, label in enumerate(('neither', 'one', 'both')):
+        mask = count == k
+        pairs[label] = dict(n=int(mask.sum()), initial=float(a[mask].sum()), final=float(b[mask].sum()))
+    assert full.index.equals(no_v.index) and full.y.equals(no_v.y)
+    extra = full[(full.y == 0) & (full.pred == 1) & (no_v.pred == 0)]
+    fp = dict(n=len(extra), entered=int(extra.p1_used.sum()), handed_off=int(extra.handoff.sum()),
+              corrected_auto=int((~extra.handoff & (extra['last'] == 0)).sum()),
+              persistent_auto=int((~extra.handoff & (extra['last'] == 1)).sum()))
+    return dict(auc_pairs_by_number_reviewed=pairs, initial_fp_only_in_full=fp)
+
+
 def run(d, out):
     keys = ['id','fold','role']
     data = pd.read_csv(d/'visual.csv').merge(pd.read_csv(d/'scores.csv'), on=keys, validate='one_to_one')
@@ -130,6 +154,8 @@ def run(d, out):
         assert t[['fold','skin','y']].equals(ref[['fold','skin','y']])
         for stage in ['pred','last']:
             pairs.append(dict(reference='auc_fixed',ref_fair=int(ref.fair.iloc[0]),compared=name,fair=fc,**paired(ref,t,stage)))
+    details = review_diagnostics(arms['auc_fixed',1], arms['without_V',1])
+    (out/'review_diagnostics.json').write_text(json.dumps(details, indent=2)+'\n', encoding='utf8')
     lock=pd.DataFrame(params)
     selected=lock.query("arm=='auc_fixed' and fair==1")
     np.testing.assert_allclose(selected[['fn','fp']].mean(),winner[['fn_mean','fp_mean']].iloc[0])
