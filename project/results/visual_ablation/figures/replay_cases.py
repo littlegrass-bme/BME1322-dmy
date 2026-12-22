@@ -38,11 +38,10 @@ def write_csv(path, rows):
         w.writerows(rows)
 
 
-def main(runtime, metadata, out):
+def main(runtime, metadata, predictions, out):
     exp = runtime/'experiments/expanded41'
-    records = pd.read_csv(exp/'oof.csv').query("arm=='preset' and fair==1").set_index('id',verify_integrity=True)
+    records = pd.read_csv(predictions).set_index('id',verify_integrity=True)
     initial = {r['id']:r for r in read(exp/'inputs.json') if r['role']=='E'}
-    locks = {r['fold']:r for r in read(exp/'locked.json')['locks'] if r['arm']=='preset' and r['fair']==1}
     with metadata.open(encoding='utf-8-sig') as f:
         meta = {int(r['DDI_ID']): r for r in csv.DictReader(f)}
     studio = runtime/'video/revision4'
@@ -70,7 +69,7 @@ def main(runtime, metadata, out):
     target, external = norm(full+central), norm(pf+pc)
 
     rows, references, effects = [], [], []
-    for case in [140,479,7,478]:
+    for case in [11,80,87,7]:
         rec = records.loc[case]
         fold = 'cv'+str(int(rec.fold)+1)
         v = archive['folds'][fold]
@@ -86,13 +85,11 @@ def main(runtime, metadata, out):
         third=nearest(sim2,py,np.arange(len(py)),np.arange(len(py)))
         groups_of_refs=[(first,sim0),(second,sim1),(third,sim2)]
         gaps=[float((s[k[::2]]-s[k[1::2]]).mean()) for k,s in groups_of_refs]
-        lock=locks[rec.fold]
-        delta=lock['o'+str(int(rec.est))]
-        base=.825*rec.B+.025*rec.Q+.15*rec.V
-        assert abs(expit(logit(base)-delta)-rec.prob)<1e-12
-        effects.append(dict(case=case,B=rec.B,Q=rec.Q,V=rec.V,precal=base,offset=-delta,
+        base=rec.base
+        assert abs(expit(logit(base)+rec.offset)-rec.prob)<1e-12
+        effects.append(dict(case=case,B=rec.B,Q=rec.Q,V=rec.V,precal=base,offset=rec.offset,
                             calibrated=rec.prob,est=int(rec.est),skin=int(rec.skin)))
-        path=[(rec.prob,expit(lock['cut']))]
+        path=[(rec.prob,rec.cut)]
         if rec.p1_used:path.append((rec.p1,rec.cut1))
         if rec.p2_used:path.append((rec.p2,rec.cut2))
         assert (path[-1][0]>=path[-1][1])==rec['last']
@@ -119,6 +116,7 @@ if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('runtime',type=Path)
     parser.add_argument('metadata',type=Path)
+    parser.add_argument('--predictions',type=Path,required=True)
     parser.add_argument('--out',type=Path,default=Path(__file__).resolve().parents[2])
     args=parser.parse_args()
-    main(args.runtime,args.metadata,args.out)
+    main(args.runtime,args.metadata,args.predictions,args.out)

@@ -41,6 +41,9 @@ def ortho_arrow(ax, pts, col="#374151", lw=1.1, ls="-"):
 
 
 def make_fig1():
+    with (ROOT / "results/single_full/development_grid.csv").open(encoding="utf-8-sig", newline="") as stream:
+        peak = max((r for r in csv.DictReader(stream) if int(r["fair"]) == 1), key=lambda r: float(r["auc_mean"]))
+    fusion = " + ".join(f"{float(peak[k]):g}% {label}" for k, label in (("B_pct", "B"), ("Q_pct", "Q"), ("V_pct", "V")))
     fig, ax = plt.subplots(figsize=(16, 6.8), dpi=300)
     fig.subplots_adjust(left=.01, right=.99, top=.98, bottom=.02)
     ax.set(xlim=(0, 1), ylim=(0, 1))
@@ -50,7 +53,7 @@ def make_fig1():
     rect_box(ax, .21, .74, .18, .15, "视觉分数 B", "ResNet50 / ViT-B/16\n按估计肤色调权", ec=TOOL_EDGE)
     rect_box(ax, .21, .45, .18, .15, "近邻分数 Q", "折内 2 良 2 恶\n余弦相似度差", ec=TOOL_EDGE)
     rect_box(ax, .21, .16, .18, .15, "图文分数 V", "目标图与知识卡\nLLM 判读后标定", ec=TOOL_EDGE)
-    rect_box(ax, .44, .45, .17, .15, "固定权重融合", "82.5% B + 2.5% Q + 15% V", fc=OUR_SOFT, ec=OUR_COL, lw=1.3, title_col=OUR_COL)
+    rect_box(ax, .44, .45, .17, .15, "固定权重融合", fusion, fc=OUR_SOFT, ec=OUR_COL, lw=1.3, title_col=OUR_COL)
     rect_box(ax, .66, .45, .15, .15, "FairCal 校准", "按估计肤色\n调整初评分数", fc=OUR_SOFT, ec=OUR_COL, lw=1.3, title_col=OUR_COL)
     rect_box(ax, .85, .72, .13, .15, "自动结案", "记录概率与证据", fc=OUR_SOFT, ec=OUR_COL, title_col=OUR_COL)
     rect_box(ax, .85, .42, .13, .17, "分轮补查", "灰区内补充证据\n按当轮阈值重判", fc="#fff0de", ec=WARN_COL, title_col=WARN_COL)

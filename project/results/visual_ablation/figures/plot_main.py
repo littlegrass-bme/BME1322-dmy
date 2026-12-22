@@ -93,7 +93,7 @@ plt.close(fig)
 
 # P0 comparison at fixed B/Q/V weights. P1 and P2 are held constant.
 m=pd.read_csv(project/'results/single_full/module_groups.csv')
-m=m[m.arm=='preset'].sort_values(['fair','skin'])
+m=m[m.arm=='auc_fixed'].sort_values(['fair','skin'])
 g=m[m.fair==0]
 assert g.skin.tolist()==m[m.fair==1].skin.tolist()==[12,34,56]
 fig,axes=comparison_axes()

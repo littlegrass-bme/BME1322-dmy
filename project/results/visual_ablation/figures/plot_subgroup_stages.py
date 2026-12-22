@@ -9,7 +9,7 @@ project = Path(__file__).resolve().parents[3]
 with (project/'results/matched_malignant_stages.csv').open() as stream:
     g = next(r for r in csv.DictReader(stream) if r['group']=='56')
 n = int(g['malignant'])
-keys = ['resnet_platt','vit_platt','preset','after1','after2']
+keys = ['resnet_platt','vit_platt','auc_fixed','after1','after2']
 counts = [int(g[k]) for k in keys]
 fig, ax = plt.subplots(figsize=(12,3.75))
 fig.subplots_adjust(left=.07, right=.98, bottom=.17, top=.80)

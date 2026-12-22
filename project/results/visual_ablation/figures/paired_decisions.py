@@ -14,7 +14,7 @@ def changes(t, before, after):
 
 
 def run(exp, visual, pool, path):
-    x = pd.read_csv(exp/'oof.csv').query("arm=='preset' and fair==1").set_index('id',verify_integrity=True).sort_index()
+    x = pd.read_csv(exp/'auc_fixed_oof.csv').query("arm=='auc_fixed' and fair==1").set_index('id',verify_integrity=True).sort_index()
     assert len(x)==651 and x.y.sum()==166
     entries = json.loads(pool.read_bytes())['rows']
     # Only the common initial screen flag and fold membership are used from this file.

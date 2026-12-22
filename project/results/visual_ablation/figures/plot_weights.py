@@ -30,7 +30,7 @@ assert set(['fair','B_pct','Q_pct','V_pct','fn_mean','fp_mean'])<=set(grid.colum
 assert len(grid)==2*20301
 assert all(len(t)==20301 for _,t in grid.groupby('fair'))
 assert np.allclose(grid[['B_pct','Q_pct','V_pct']].sum(axis=1),100)
-locks=pd.read_csv(args.locks).query("arm == 'preset'")
+locks=pd.read_csv(args.locks).query("arm == 'auc_fixed'")
 assert set(['fair','B_pct','Q_pct','V_pct'])<=set(locks.columns)
 assert set(locks.fair.unique())=={0,1}
 tables={int(f):grid[grid.fair==f].copy() for f in (0,1)}
@@ -48,7 +48,7 @@ for j,fair in enumerate((0,1)):
   b0,q0,v0=fixed.iloc[0]/100
   x0,y0=q0+.5*v0,h*v0
   ax.scatter(x0,y0,marker='o',facecolor=AMBER,edgecolor='white',s=110,linewidth=1.5,zorder=6)
-  ax.annotate('固定配比',xy=(x0,y0),xytext=(.34,.125),fontsize=BODY,weight='bold',ha='center',
+  ax.annotate('AUROC 最高点',xy=(x0,y0),xytext=(.53,.275),fontsize=BODY,weight='bold',ha='center',
               color=INK,va='center',bbox=dict(fc='white',ec='none',pad=2),
               arrowprops=dict(arrowstyle='-',color='white',lw=1.6,shrinkB=6),zorder=5)
  for u in np.arange(.2,1,.2):

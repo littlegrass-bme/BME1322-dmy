@@ -17,8 +17,11 @@ PROJECT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(PROJECT / 'src'))
 from skinguard.phase11_fit import operating_point, offsets, fair
 
-BASE = np.array([.825, .025, .15])
-WEIGHTS = {'preset': BASE}
+grid = pd.read_csv(PROJECT/'results/single_full/development_grid.csv').query('fair==1')
+winner = grid.loc[grid.auc_mean==grid.auc_mean.max()]
+assert len(winner)==1
+BASE = winner[['B_pct','Q_pct','V_pct']].to_numpy()[0]/100
+WEIGHTS = {'auc_fixed': BASE}
 for i, key in enumerate(('B', 'Q', 'V')):
     w = BASE.copy()
     w[i] = 0
@@ -70,6 +73,9 @@ def run(d, out):
                 assert set(t.id).isdisjoint(set(dev.id)|set(c.id))
                 val=score[part.role=='E']
                 t['prob']=expit(val)
+                t['cut']=expit(op['threshold'])
+                t['base']=expit(z[part.role=='E'])
+                t['offset']=val-z[part.role=='E']
                 t['pred']=(val>=op['threshold']).astype(int)
                 t['fair']=fc
                 t['arm']=name
@@ -82,14 +88,17 @@ def run(d, out):
     x['p2_used']=x.p1_used & x.p1.between(.35,.65)
     x['handoff']=x.p2_used & x.p2.between(.35,.65)
     x['last']=np.where(x.p2_used,x.p2>=x.cut2,np.where(x.p1_used,x.p1>=x.cut1,x.pred)).astype(int)
-    for arm in ('preset','B'):
+    for arm in ('B',):
         a=x[x.arm==arm].set_index(['fair','id']).sort_index()
         b=original[original.arm==arm].set_index(['fair','id']).sort_index()
         assert a.index.equals(b.index)
         np.testing.assert_allclose(a.prob,b.prob,rtol=0,atol=1e-12)
         for col in ('pred','p1_used','p2_used','handoff','last'):
             np.testing.assert_array_equal(a[col],b[col])
-    x=pd.concat([x,original[original.arm=='joint']],ignore_index=True)
+    # Keep individual predictions only beside the private inputs.
+    primary=x[(x.arm=='auc_fixed')&(x.fair==1)].sort_values('id')
+    assert len(primary)==primary.id.nunique()==651
+    primary.to_csv(d/'auc_fixed_oof.csv',index=False)
     rows=[]; pairs=[]; groups=[]; arms={}
     for (name,fc),g in x.groupby(['arm','fair']):
         g=g.set_index('id',verify_integrity=True).sort_index()
@@ -112,22 +121,22 @@ def run(d, out):
                          exit_before=ok[ex].sum(),exit_after=(g['last'][ex]==g.y[ex]).sum(),
                          auto_n=au.sum(),auto_correct=(g['last'][au]==g.y[au]).sum()))
     for (name,fc),t in arms.items():
-        if name=='preset' and fc==1:continue
-        ref=arms['preset',1 if name=='preset' else fc]
+        if name=='auc_fixed' and fc==1:continue
+        ref=arms['auc_fixed',1 if name=='auc_fixed' else fc]
         assert t[['fold','skin','y']].equals(ref[['fold','skin','y']])
         for stage in ['pred','last']:
-            pairs.append(dict(reference='preset',ref_fair=int(ref.fair.iloc[0]),compared=name,fair=fc,**paired(ref,t,stage)))
-    lock=pd.concat([pd.DataFrame(params),locks[locks.arm=='joint'].assign(
-        B_pct=lambda s:100-(s.q+s.v)/10,Q_pct=lambda s:s.q/10,V_pct=lambda s:s.v/10)[list(params[0])]])
+            pairs.append(dict(reference='auc_fixed',ref_fair=int(ref.fair.iloc[0]),compared=name,fair=fc,**paired(ref,t,stage)))
+    lock=pd.DataFrame(params)
+    selected=lock.query("arm=='auc_fixed' and fair==1")
+    np.testing.assert_allclose(selected[['fn','fp']].mean(),winner[['fn_mean','fp_mean']].iloc[0])
     fold_errors=[]
-    for row in lock[(lock.fair==1)&lock.arm.isin(['preset','joint'])].sort_values('fold').itertuples():
+    for row in lock[(lock.fair==1)&(lock.arm=='auc_fixed')].sort_values('fold').itertuples():
         part=arms[row.arm,1]
         held=part[part.fold==row.fold]
         fold_errors.append(dict(fold=row.fold+1,arm=row.arm,dev_n=80,dev_fn=int(row.fn),dev_fp=int(row.fp),
                                 held_n=len(held),held_fn=int(((held.y==1)&(held.pred==0)).sum()),
                                 held_fp=int(((held.y==0)&(held.pred==1)).sum())))
-    joint=[p for p in pairs if p['compared']=='joint' and p['stage']=='pred']
-    pd.DataFrame(joint)[['fair','reference','fixed','harmed','net','lo','hi']].to_csv(
+    pd.DataFrame([p for p in pairs if p['ref_fair']==1 and p['stage']=='pred']).to_csv(
         out/'paired.csv',index=False,lineterminator='\n')
     pd.DataFrame(fold_errors).to_csv(out/'fold_errors.csv',index=False,lineterminator='\n')
     for table,name in [(lock,'development_locks'),(rows,'metrics'),(groups,'module_groups'),(pairs,'paired_weights')]:

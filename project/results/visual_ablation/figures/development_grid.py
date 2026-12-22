@@ -1,4 +1,4 @@
-"""Profile fixed B/Q/V weights on development rows only, without changing the main model.
+"""Scan B/Q/V on development rows. The fixed weights maximize mean AUROC with FairCal on.
 
 Usage: python development_grid.py <private experiment directory> <output CSV>
 """
@@ -52,15 +52,12 @@ def grid(path, target):
         for lock in locks:
             if lock['arm']!='preset' or lock['fair']!=fair:
                 continue
-            assert (lock['q'],lock['v'])==(25,150)
             t=dev[dev.fold==lock['fold']].copy()
             platt=lock['platt']
             t['V']=expit(t[['z']].values @ platt['weights']+platt['intercept'])
             c,d=t[t.role=='C'],t[t.role=='D']
             assert len(c)==len(d)==80 and set(c.id).isdisjoint(d.id)
             m=candidates(c,d,scan,fair)
-            main=m.loc[(m.q==25)&(m.v==150)].iloc[0]
-            assert (main.fn,main.fp)==(lock['fn'],lock['fp'])
             frames.append(m.assign(fold=lock['fold']))
         all_rows=pd.concat(frames)
         assert all_rows.fold.nunique()==5 and not all_rows.duplicated(['fold','q','v']).any()
@@ -69,10 +66,10 @@ def grid(path, target):
         avg['fair']=fair
         avg['B_pct']=(1000-avg.q-avg.v)/10
         avg['Q_pct'],avg['V_pct']=avg.q/10,avg.v/10
-        main=avg[(avg.q==25)&(avg.v==150)].iloc[0]
-        print('FairCal',fair,'preset AUROC',main.auc_mean,'accuracy',main.acc_mean,
-              'AUROC rank',1+(avg.auc_mean>main.auc_mean).sum(),'of',len(avg),
-              'grid max AUROC',avg.auc_mean.max(),'max accuracy',avg.acc_mean.max())
+        if fair:
+            best=avg[avg.auc_mean==avg.auc_mean.max()]
+            assert len(best)==1
+            print('FairCal-on maximum mean AUROC:',best.to_dict('records'))
         tables.append(avg.drop(columns=['q','v']))
     pd.concat(tables).to_csv(target,index=False)
 
