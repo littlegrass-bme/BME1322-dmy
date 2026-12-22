@@ -4,7 +4,13 @@
 
 视觉实验在每折 F 集的内层折外预测上，以 logloss 选择融合权重。D 集在特异度不低于 80% 的阈值中，先选择真阳性数最多者，再按真阴性数和阈值从大到小依次打破平局。E 集用于评估。
 
-60 例实验的 B、Q 来自独立封存的视觉和近邻模型，V 是结合单图与知识卡所得的未标定概率，沿用各病例原折阈值。B/Q/V = 82.5%/2.5%/15% 是探索候选，未确定为最终参数。
+60 例实验的 B、Q 来自独立封存的视觉和近邻模型，V 是结合单图与知识卡所得的未标定概率，沿用各病例原折阈值。B/Q/V = 82.5%/2.5%/15% 是该子集提出的固定候选。全量检验结果见[配对统计](../single_full/paired_weights.csv)中的 preset。
+
+## 三模块五折扫描
+
+报告图 4 使用[全量实验开发集网格](../single_full/development_grid.csv)和[各折锁定配比](../single_full/development_locks.csv)。每折在开发集特异度至少 80% 的条件下，依次优先减少漏诊、提高最差组敏感度、减少误报和降低对数损失。颜色表示五折开发集平均漏诊数，空心圆为各折细扫后选定的组合。可在本目录运行 `python -B figures/plot_weights.py` 重绘。添加 `--interactive` 可生成本地交互图。
+
+[核验网格](figures/development_grid.py)需要私有的 visual.csv、scores.csv 和 locked.json。[配对分析](figures/paired_weights.py)读取私有的 oof.csv。表内 BQ 是图文实验的固定视觉加近邻对照，preset 是 60 例提出的配比，joint 是逐折选权。三者使用同一视觉底座，另见[实验汇总](../single_full/metrics.csv)。
 
 ## 环境与数据
 

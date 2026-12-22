@@ -126,9 +126,10 @@ def main(root):
     for case in PANELS:
         draw(case, *load_panel(case, [r for r in rows if int(r["case"]) == case], ddi, pad))
         link = f"![目标图及各轮新增参照，图下为参照编号和余弦相似度](figures/case_{case}_panel.png)"
-        report = report.replace(f"<!-- local-panel-{case} -->", link)
-        if link not in report:
-            raise ValueError(f"Missing report anchor for {case}")
+        title = rf"^#### DDI_{case}\s+[^\n]+$"
+        report, count = re.subn(title, lambda m: m.group() + "\n\n" + link, report, flags=re.M)
+        if count != 1:
+            raise ValueError(f"Expected one case heading for {case}")
     (PROJECT/"report.local.md").write_text(report, encoding="utf8")
 
 

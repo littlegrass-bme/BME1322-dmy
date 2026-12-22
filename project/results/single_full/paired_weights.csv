@@ -1,0 +1,9 @@
+fair,reference,compared,scope,n,before,after,fixed,harmed,net,lo,hi,fn_fixed,fn_added,fp_fixed,fp_added
+0,BQ,preset,initial,651,487,494,12,5,7,-1.0,15.0,2,2,10,3
+0,BQ,preset,common_auto,606,480,481,10,9,1,-7.0,9.0,4,2,6,7
+0,BQ,joint,initial,651,487,481,40,46,-6,-24.0,12.0,12,12,28,34
+0,BQ,joint,common_auto,604,479,460,28,47,-19,-35.0,-3.0,13,6,15,41
+1,BQ,preset,initial,651,505,502,8,11,-3,-11.0,5.0,3,4,5,7
+1,BQ,preset,common_auto,602,490,485,4,9,-5,-12.0,2.0,3,1,1,8
+1,BQ,joint,initial,651,505,478,38,65,-27,-46.0,-8.0,15,13,23,52
+1,BQ,joint,common_auto,602,491,455,23,59,-36,-53.0,-19.0,13,8,10,51
