@@ -127,7 +127,7 @@ def run(d, out):
     primary=x[(x.arm=='auc_fixed')&(x.fair==1)].sort_values('id')
     assert len(primary)==primary.id.nunique()==651
     primary.to_csv(d/'centered15_oof.csv',index=False)
-    rows=[]; pairs=[]; groups=[]; arms={}
+    rows=[]; pairs=[]; groups=[]; arms={}; terminal=[]
     for (name,fc),g in x.groupby(['arm','fair']):
         g=g.set_index('id',verify_integrity=True).sort_index()
         arms[name,fc]=g
@@ -142,6 +142,19 @@ def run(d, out):
             groups.append(dict(arm=name,fair=fc,skin=skin,n=len(t),correct=hit.sum(),positive=positive,tp=tp,
                                fn=positive-tp,fp=int((~hit & (t.y==0)).sum()),acc=hit.mean(),sens=tp/positive))
             sens.append(tp/positive)
+        last=g['last'].to_numpy(bool)
+        truth=g.y.to_numpy(bool)
+        final_prob=np.where(g.p2_used,g.p2,np.where(g.p1_used,g.p1,g.prob))
+        final_sens=[last[truth & (g.skin.to_numpy()==k)].mean() for k in (12,34,56)]
+        terminal.append(dict(arm=name,fair=fc,n=len(g),correct=int((last==truth).sum()),
+            accuracy=float((last==truth).mean()),auc=roc_auc_score(truth,final_prob),
+            fn=int((~last & truth).sum()),fp=int((last & ~truth).sum()),
+            sensitivity=float(last[truth].mean()),specificity=float((~last[~truth]).mean()),
+            sens12=final_sens[0],sens34=final_sens[1],sens56=final_sens[2],
+            worst=min(final_sens),gap=np.ptp(final_sens),p1=int(g.p1_used.sum()),
+            p2=int(g.p2_used.sum()),handoff=int(g.handoff.sum()),auto_n=int(au.sum()),
+            auto_correct=int((g.loc[au,'last']==g.loc[au,'y']).sum()),
+            auto_accuracy=float((g.loc[au,'last']==g.loc[au,'y']).mean())))
         rows.append(dict(arm=name,fair=fc,correct=ok.sum(),accuracy=ok.mean(),fn=(~h&y).sum(),fp=(h&~y).sum(),
                          auc=roc_auc_score(y,g.prob),sensitivity=h[y].mean(),specificity=(~h[~y]).mean(),
                          sens12=sens[0],sens34=sens[1],sens56=sens[2],gap=np.ptp(sens),worst=min(sens),
@@ -169,7 +182,8 @@ def run(d, out):
     pd.DataFrame([p for p in pairs if p['ref_fair']==1 and p['stage']=='pred']).to_csv(
         out/'paired.csv',index=False,lineterminator='\n')
     pd.DataFrame(fold_errors).to_csv(out/'fold_errors.csv',index=False,lineterminator='\n')
-    for table,name in [(lock,'development_locks'),(rows,'metrics'),(groups,'module_groups'),(pairs,'paired_weights')]:
+    terminal_selected=[r for r in terminal if (r['arm']=='auc_fixed' and r['fair'] in (0,1)) or (r['arm'] in ('without_Q','without_V') and r['fair']==1)]
+    for table,name in [(terminal_selected,'terminal_ablation'),(lock,'development_locks'),(rows,'metrics'),(groups,'module_groups'),(pairs,'paired_weights')]:
         pd.DataFrame(table).to_csv(out/(name+'.csv'),index=False,lineterminator='\n')
     print(pd.DataFrame(rows).query('fair==1').to_string(index=False))
 
