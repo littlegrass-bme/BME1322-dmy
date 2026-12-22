@@ -1,21 +1,21 @@
 {
   "resnet_platt_to_system": {
     "n": 620,
-    "correct_before": 468,
-    "correct_after": 485,
-    "fp_fixed": 44,
-    "fn_fixed": 12,
-    "fp_added": 23,
-    "fn_added": 16
+    "correct_before": 489,
+    "correct_after": 501,
+    "fp_fixed": 12,
+    "fn_fixed": 11,
+    "fp_added": 1,
+    "fn_added": 10
   },
   "vit_platt_to_system": {
     "n": 620,
-    "correct_before": 479,
-    "correct_after": 485,
-    "fp_fixed": 32,
-    "fn_fixed": 14,
-    "fp_added": 24,
-    "fn_added": 16
+    "correct_before": 492,
+    "correct_after": 501,
+    "fp_fixed": 14,
+    "fn_fixed": 6,
+    "fp_added": 2,
+    "fn_added": 9
   },
   "review": {
     "pool": 497,
@@ -27,17 +27,17 @@
   },
   "direct": {
     "n": 550,
-    "fn": 80,
-    "correct": 433
+    "fn": 100,
+    "correct": 450
   },
   "exit": {
     "n": 70,
-    "correct_before": 46,
-    "correct_after": 52,
-    "fp_fixed": 13,
-    "fn_fixed": 0,
-    "fp_added": 0,
-    "fn_added": 7
+    "correct_before": 33,
+    "correct_after": 51,
+    "fp_fixed": 0,
+    "fn_fixed": 26,
+    "fp_added": 8,
+    "fn_added": 0
   },
   "handoff": {
     "n": 31,

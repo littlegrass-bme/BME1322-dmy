@@ -74,6 +74,8 @@ ax.set(xlim=(0,13.8),ylim=(2.5,5.65))
 ax.axis('off')
 def tag(x,y,label,ink=INK):
  ax.text(x,y,label,ha='center',va='center',fontsize=BODY,color=ink,weight='bold')
+tag(12.33,5.12,'各轮均以 50% 分类')
+tag(12.33,4.68,'灰区 35%–65%（含端点）',AMBER)
 node(1.45,3.32,2.72,'初评','目标图 + 首批参照')
 node(5.04,3.32,2.82,'第一次补查','全图 + 新 DDI 参照')
 node(8.74,3.32,2.90,'第二次补查','中央区域 + PAD 参照')
@@ -98,8 +100,8 @@ g=m[m.fair==0]
 assert g.skin.tolist()==m[m.fair==1].skin.tolist()==[12,34,56]
 fig,axes=comparison_axes()
 for ax,prefix,title,den,lo,hi,step in [
- (axes[0],'acc','(a)  组内准确率',g.n.to_numpy(),68,84,4),
- (axes[1],'sens','(b)  恶性敏感度',g.positive.to_numpy(),30,70,10)]:
+ (axes[0],'acc','(a)  组内准确率',g.n.to_numpy(),64,84,4),
+ (axes[1],'sens','(b)  恶性敏感度',g.positive.to_numpy(),2,12,2)]:
  axis_break(ax)
  ax.set_axisbelow(True)
  ax.grid(axis='y',lw=.7,color='#7891a2',alpha=.22)
@@ -110,7 +112,7 @@ for ax,prefix,title,den,lo,hi,step in [
   pos=np.arange(3)+(fc-.5)*.407
   ax.bar(pos,100*rates-lo,bottom=lo,width=BAR_WIDTH,color=col,label=label)
   for xx,r,h,n in zip(pos,rates,hits,den):
-   ax.annotate(f'{r:.1%}',(xx,r*100),xytext=(0,5),textcoords='offset points',ha='center',va='bottom',fontsize=BODY,weight='bold',color=INK if fc==0 else GREEN)
+   ax.annotate(f'{r:.2%}',(xx,r*100),xytext=(0,5),textcoords='offset points',ha='center',va='bottom',fontsize=BODY,weight='bold',color=INK if fc==0 else GREEN)
    ax.annotate(f'{h}/{n}',(xx,r*100),xytext=(0,-8),textcoords='offset points',ha='center',va='top',fontsize=LABEL,weight='bold',color='white')
  ax.set(xlim=BAR_XLIM,ylim=(lo,hi))
  ax.set_yticks(np.arange(lo,hi+1,step),[f'{v}%' for v in range(lo,hi+1,step)])

@@ -41,6 +41,7 @@ def write_csv(path, rows):
 def main(runtime, metadata, predictions, out):
     exp = runtime/'experiments/expanded41'
     records = pd.read_csv(predictions).set_index('id',verify_integrity=True)
+    assert (records[['cut','cut1','cut2']].to_numpy() == .5).all()
     initial = {r['id']:r for r in read(exp/'inputs.json') if r['role']=='E'}
     with metadata.open(encoding='utf-8-sig') as f:
         meta = {int(r['DDI_ID']): r for r in csv.DictReader(f)}
@@ -69,7 +70,7 @@ def main(runtime, metadata, predictions, out):
     target, external = norm(full+central), norm(pf+pc)
 
     rows, references, effects = [], [], []
-    for case in [11,80,87,7]:
+    for case in [27,87,7]:
         rec = records.loc[case]
         fold = 'cv'+str(int(rec.fold)+1)
         v = archive['folds'][fold]

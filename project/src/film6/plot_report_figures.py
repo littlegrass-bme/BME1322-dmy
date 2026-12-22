@@ -56,7 +56,7 @@ def make_fig1():
     rect_box(ax, .44, .45, .17, .15, "固定权重融合", fusion, fc=OUR_SOFT, ec=OUR_COL, lw=1.3, title_col=OUR_COL)
     rect_box(ax, .66, .45, .15, .15, "FairCal 校准", "按估计肤色\n调整初评分数", fc=OUR_SOFT, ec=OUR_COL, lw=1.3, title_col=OUR_COL)
     rect_box(ax, .85, .72, .13, .15, "自动结案", "记录概率与证据", fc=OUR_SOFT, ec=OUR_COL, title_col=OUR_COL)
-    rect_box(ax, .85, .42, .13, .17, "分轮补查", "灰区内补充证据\n按当轮阈值重判", fc="#fff0de", ec=WARN_COL, title_col=WARN_COL)
+    rect_box(ax, .85, .42, .13, .17, "分轮补查", "灰区内补充证据\n按 50% 阈值重判", fc="#fff0de", ec=WARN_COL, title_col=WARN_COL)
     rect_box(ax, .85, .12, .13, .15, "人工交接", "持续灰区时\n由医生复核", fc="#fff0de", ec=WARN_COL, title_col=WARN_COL)
     rect_box(ax, .52, .13, .28, .16, "补查证据", "P1 全图与 DDI 参照\nP2 中央区域与 PAD 参照", fc="#fff0de", ec=WARN_COL, title_col=WARN_COL)
 

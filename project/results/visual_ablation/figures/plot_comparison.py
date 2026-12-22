@@ -40,11 +40,11 @@ categories = [('文献模型', '#9aa5b1'), ('自训随机森林', '#7c9ab0'),
 names = {'M3a':'自训随机森林', 'SkinGuard':'SkinGuard 全流程'}
 for metric, values, title, filename in [
  ('auc', pd.concat([references, local.auc]), 'AUROC', 'fig2_baseline_comparison.png'),
- ('acc', 100*local.correct/local.n, '分类准确率', 'fig3_workflow_accuracy.png')]:
+ ('acc', 100*local.correct/local.n, '分类准确率（阈值 50%）', 'fig3_workflow_accuracy.png')]:
  is_auc = metric == 'auc'
  fig, ax = plt.subplots(figsize=(14,4.5))
  fig.subplots_adjust(left=.065, right=.985, top=.793, bottom=.13)
- ticks = np.arange(.55,.801,.05) if is_auc else np.arange(60,86,5)
+ ticks = np.arange(.55,.801,.05) if is_auc else np.arange(70,85,2)
  lo, hi = ticks[[0,-1]]
  x = np.array([.51,1.44,2.65,3.6,4.55,5.5]) if is_auc else np.arange(4)*1.5+.75
  groups = ([0,0] if is_auc else []) + [1,2,2,3]

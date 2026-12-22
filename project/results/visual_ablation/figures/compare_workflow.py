@@ -12,23 +12,53 @@ def rebuild(oof, visual, rf):
     assert len(x)==651 and x.y.sum()==166
     v=pd.read_csv(visual); r=pd.read_csv(rf); r=r[r.model=='M3a'].set_index('DDI_ID',verify_integrity=True).sort_index()
     assert r.index.equals(x.index) and np.array_equal(r.malignant,x.y) and np.array_equal(r.skin_tone,x.skin)
-    models={'M3a':(r.prob,r.pred_tau80)}
+    assert x[['cut','cut1','cut2']].eq(.5).all().all()
+    models={'M3a':(r.prob,r.prob>=.5)}
+    supplement={}
+    visual_rows=[]
+    for (key,fc),g in v.groupby(['arm','fair']):
+        h=g.prob>=.5
+        y=g.y==1
+        groups=[h[y & (g.skin==skin)].mean() for skin in [12,34,56]]
+        visual_rows.append(dict(arm=key,fair=fc,n=len(g),accuracy=(h==y).mean(),auc=roc_auc_score(y,g.prob),
+                                fn=(~h & y).sum(),fp=(h & ~y).sum(),sens12=groups[0],sens34=groups[1],
+                                sens56=groups[2],worst=min(groups),gap=np.ptp(groups)))
+    pd.DataFrame(visual_rows).to_csv(P/'results/single_full/visual_fixed50.csv',index=False)
     for name,key in [('ResNet50','resnet_platt'),('ViT-B/16','vit_platt')]:
         t=v[(v.arm==key)&(v.fair==1)].set_index('id',verify_integrity=True).sort_index()
         assert t.index.equals(x.index) and np.array_equal(t.y,x.y) and np.array_equal(t.skin,x.skin)
         assert np.array_equal(t.fold.str.replace('cv','',regex=False).astype(int)-1,x.fold)
-        models[name]=(t.prob,t.pred)
+        models[name]=(t.prob,t.prob>=.5)
+        supplement[name]=t.pred.astype(bool)
     x['final_prob']=np.where(x.p2_used,x.p2,np.where(x.p1_used,x.p1,x.prob))
-    models['SkinGuard']=(x.final_prob,x['last'])
-    rows=[]; auto=~x.handoff
+    auto=~x.handoff
+    rows=[]
+    def record(model,cohort,mask,score,pred):
+        y=x.y.to_numpy()[mask].astype(bool)
+        h=np.asarray(pred)[mask].astype(bool)
+        s=np.asarray(score)[mask]
+        skin=x.skin.to_numpy()[mask]
+        row=dict(model=model,cohort=cohort,n=len(y),correct=int((h==y).sum()),fn=int((~h&y).sum()),
+                 fp=int((h&~y).sum()),accuracy=(h==y).mean(),auc=roc_auc_score(y,s),
+                 sensitivity=h[y].mean(),specificity=(~h[~y]).mean())
+        row.update({f'sens{g}':float(h[y&(skin==g)].mean()) for g in (12,34,56)})
+        return row
+    all_cases=np.ones(len(x),bool)
+    models['SkinGuard']=(x.prob,x.pred)
+    supplement['SkinGuard']=x.prob>=x.spec80_cut
+    spec=[]
     for name,(score,pred) in models.items():
-        for cohort,mask in [('all',np.ones(len(x),bool)),('auto',auto.to_numpy())]:
-            if name=='SkinGuard' and cohort=='all':continue
-            y=x.y.to_numpy()[mask]; h=np.asarray(pred)[mask]; s=np.asarray(score)[mask]; skin=x.skin.to_numpy()[mask]
-            fn=int(((h==0)&(y==1)).sum());fp=int(((h==1)&(y==0)).sum())
-            row=dict(model=name,cohort=cohort,n=len(y),correct=int((h==y).sum()),fn=fn,fp=fp,auc=roc_auc_score(y,s))
-            row.update({f'sens{g}':float(h[(y==1)&(skin==g)].mean()) for g in (12,34,56)})
-            rows.append(row)
+        rows.append(record(name,'all',all_cases,score,pred))
+        if name in supplement:
+            spec.append(record(name,'all',all_cases,score,supplement[name]))
+        if name=='SkinGuard':
+            score,pred=x.final_prob,x['last']
+            alt=np.where(x.p2_used,x.p2>=x.spec80_cut2,np.where(x.p1_used,x.p1>=x.spec80_cut1,supplement[name]))
+            spec.append(record(name,'auto',auto,score,alt))
+        elif name in supplement:
+            spec.append(record(name,'auto',auto,score,supplement[name]))
+        rows.append(record(name,'auto',auto,score,pred))
+    pd.DataFrame(spec).to_csv(P/'results/single_full/spec80_supplement.csv',index=False)
     stage=[]
     for g in (12,34,56):
         m=auto&(x.skin==g)&(x.y==1); t=x[m]; idx=t.index
@@ -40,4 +70,4 @@ def rebuild(oof, visual, rf):
     print('auto',int(auto.sum()),'handoff',int(x.handoff.sum()))
     print(pd.DataFrame(rows).to_string(index=False));print(pd.DataFrame(stage).to_string(index=False))
 if __name__=='__main__':
-    a=argparse.ArgumentParser();a.add_argument('--oof',type=Path,default=ROOT/'SkinGuard_latest_phase9/.runtime/experiments/expanded41/auc_fixed_oof.csv');a.add_argument('--visual',type=Path,default=ROOT/'SkinGuard_ablation/visual_base/oof.csv');a.add_argument('--rf',type=Path,default=Path('D:/大三上/医学统计与数据分析/project/outputs/ddi/predictions/oof_probabilities.csv'));p=a.parse_args();rebuild(p.oof,p.visual,p.rf)
+    a=argparse.ArgumentParser();a.add_argument('--oof',type=Path,default=ROOT/'SkinGuard_latest_phase9/.runtime/experiments/expanded41/fixed50_oof.csv');a.add_argument('--visual',type=Path,default=ROOT/'SkinGuard_ablation/visual_base/oof.csv');a.add_argument('--rf',type=Path,default=Path('D:/大三上/医学统计与数据分析/project/outputs/ddi/predictions/oof_probabilities.csv'));p=a.parse_args();rebuild(p.oof,p.visual,p.rf)

@@ -14,7 +14,7 @@ def changes(t, before, after):
 
 
 def run(exp, visual, pool, path):
-    x = pd.read_csv(exp/'auc_fixed_oof.csv').query("arm=='auc_fixed' and fair==1").set_index('id',verify_integrity=True).sort_index()
+    x = pd.read_csv(exp/'fixed50_oof.csv').query("arm=='auc_fixed' and fair==1").set_index('id',verify_integrity=True).sort_index()
     assert len(x)==651 and x.y.sum()==166
     entries = json.loads(pool.read_bytes())['rows']
     # Only the common initial screen flag and fold membership are used from this file.
@@ -31,7 +31,7 @@ def run(exp, visual, pool, path):
         t=tools[(tools.arm==k)&(tools.fair==1)].set_index('id',verify_integrity=True).sort_index()
         assert t.index.equals(x.index) and t.y.equals(x.y) and t.fold.equals(screen.partition)
         x[k]=t.prob
-        result[k+'_to_system']=changes(auto,t.loc[auto.index,'pred'],auto['last'])
+        result[k+'_to_system']=changes(auto,t.loc[auto.index,'prob']>=.5,auto['last'])
     neg=x[x.neg].copy()
     counts=dict(pool=len(neg),misses=int(neg.y.sum()),slots=0)
     for key in names+['SkinGuard']:

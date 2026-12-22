@@ -66,17 +66,21 @@ def run(d, out):
                 score = fair(z,part.est.astype(str),cal) if fc else z
                 op = operating_point(dev.y,score[part.role=='D'])
                 assert op['spec'] >= .8
+                dev_pred=score[part.role=='D']>=0
                 params.append(dict(fold=fold,arm=name,fair=fc,B_pct=w[0]*100,Q_pct=w[1]*100,
-                                   V_pct=w[2]*100,specificity=op['spec'],fn=op['fn'],fp=op['fp'],
-                                   cut=op['threshold']))
+                                   V_pct=w[2]*100,cut=.5,fn=int((~dev_pred & (dev.y==1)).sum()),
+                                   fp=int((dev_pred & (dev.y==0)).sum()),specificity=(~dev_pred[dev.y==0]).mean(),
+                                   spec80_cut=expit(op['threshold']),spec80_specificity=op['spec'],
+                                   spec80_fn=op['fn'],spec80_fp=op['fp']))
                 t=part[part.role=='E'].copy()
                 assert set(t.id).isdisjoint(set(dev.id)|set(c.id))
                 val=score[part.role=='E']
                 t['prob']=expit(val)
-                t['cut']=expit(op['threshold'])
+                t['spec80_cut']=expit(op['threshold'])
+                t['cut']=.5
                 t['base']=expit(z[part.role=='E'])
                 t['offset']=val-z[part.role=='E']
-                t['pred']=(val>=op['threshold']).astype(int)
+                t['pred']=(t.prob>=t.cut).astype(int)
                 t['fair']=fc
                 t['arm']=name
                 frames.append(t)
@@ -84,6 +88,8 @@ def run(d, out):
     later=original[(original.arm=='preset')&(original.fair==1)][['id','fold','y','skin','p1','p2','cut1','cut2']]
     x=pd.concat(frames).merge(later,on=['id','fold','y','skin'],validate='many_to_one')
     assert len(x)==651*2*len(WEIGHTS)
+    x=x.rename(columns={'cut1':'spec80_cut1','cut2':'spec80_cut2'})
+    x['cut1']=x['cut2']=.5
     x['p1_used']=x.prob.between(.35,.65)
     x['p2_used']=x.p1_used & x.p1.between(.35,.65)
     x['handoff']=x.p2_used & x.p2.between(.35,.65)
@@ -93,12 +99,12 @@ def run(d, out):
         b=original[original.arm==arm].set_index(['fair','id']).sort_index()
         assert a.index.equals(b.index)
         np.testing.assert_allclose(a.prob,b.prob,rtol=0,atol=1e-12)
-        for col in ('pred','p1_used','p2_used','handoff','last'):
+        for col in ('p1_used','p2_used','handoff'):
             np.testing.assert_array_equal(a[col],b[col])
     # Keep individual predictions only beside the private inputs.
     primary=x[(x.arm=='auc_fixed')&(x.fair==1)].sort_values('id')
     assert len(primary)==primary.id.nunique()==651
-    primary.to_csv(d/'auc_fixed_oof.csv',index=False)
+    primary.to_csv(d/'fixed50_oof.csv',index=False)
     rows=[]; pairs=[]; groups=[]; arms={}
     for (name,fc),g in x.groupby(['arm','fair']):
         g=g.set_index('id',verify_integrity=True).sort_index()

@@ -1,5 +1,5 @@
 """Audit fixed-score routing, preserving the actual stopping stage for each case.
-Usage: python audit_rounds.py PRIVATE/auc_fixed_oof.csv ORIGINAL_REPLAY_DIRECTORY
+Usage: python audit_rounds.py PRIVATE/fixed50_oof.csv ORIGINAL_REPLAY_DIRECTORY
 """
 import argparse
 import hashlib
@@ -18,11 +18,14 @@ def audit(predictions, archive, out):
                 if row.split()[-1]=='m2/numeric.csv')
     assert hashlib.sha256((archive/'numeric.csv').read_bytes()).hexdigest()==digest
     fields=['p1','cut1','p2','cut2']
+    assert (x[['cut','cut1','cut2']]==.5).all().all()
+    stored=x[['p1','spec80_cut1','p2','spec80_cut2']].copy()
+    stored.columns=fields
     for file in ['numeric.csv','calibrated.csv']:
         source=pd.read_csv(archive/file).query("role=='E'").set_index(['fold','id'],verify_integrity=True).sort_index()
         assert x.index.equals(source.index)
-        np.testing.assert_allclose(source[fields],x[fields],rtol=0,atol=1e-12)
-        print(file,'max absolute errors:',(source[fields]-x[fields]).abs().max().to_dict())
+        np.testing.assert_allclose(source[fields],stored,rtol=0,atol=1e-12)
+        print(file,'max absolute errors:',(source[fields]-stored).abs().max().to_dict())
 
     used1=x.prob.between(.35,.65)
     used2=used1 & x.p1.between(.35,.65)
@@ -53,12 +56,9 @@ def audit(predictions, archive, out):
     results.to_csv(out/'round_metrics.csv',index=False,lineterminator='\n')
     print(results.round(4).to_string(index=False))
     assert x.groupby(level='fold')[['cut','cut1','cut2']].nunique().eq(1).all().all()
-    thresholds=x.groupby(level='fold')[['cut','cut1','cut2']].first()
+    thresholds=x.groupby(level='fold')[['cut','cut1','cut2','spec80_cut','spec80_cut1','spec80_cut2']].first()
     thresholds.index+=1
     thresholds.to_csv(out/'round_thresholds.csv',lineterminator='\n')
-    miss=(x.y==1)&~refer&pred[0]&~pred[2]
-    print('Malignant downgrades below initial cut:',int((probs[2][miss]<x.cut[miss]).sum()),'of',miss.sum())
-    print('Malignant downgrades by stage of exit:',int((miss&~used2).sum()),int((miss&used2).sum()))
 
 
 if __name__=='__main__':
