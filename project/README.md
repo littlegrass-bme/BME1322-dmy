@@ -9,7 +9,7 @@ SkinGuard 由戴梦瑶和姚侍成为 BME1322 人工智能课程开发。系统�
 - [data.md](data.md)：数据来源、使用条件及知识卡取用规则。
 - [ai-usage.md](ai-usage.md)：AI 使用及核查纠错记录。
 - `figures/` 和 `results/`：报告图表、汇总结果及部分分析脚本。
-  `src/film6/` 为旧版演示程序，使用早期病例与参数；最终实验结果以报告和 `results/single_full/` 为准。
+  `src/film6/plot_report_figures.py` 用于重绘报告图表；最终实验结果以报告和 `results/single_full/` 为准。
 - `src/`：系统代码、知识库、脚本、依赖和测试。
 
 ## 环境与复现
@@ -29,7 +29,7 @@ pytest src/tests -q --basetemp=.runtime\pytest_tmp
 
 访问 DDI 和 PAD-UFES-20 的方式见 [data.md](data.md)。原始病例图像及模型权重不在本项目目录中。
 
-[旧版工作台服务](src/film6/station6.py)依赖原运行环境中的模型特征、判读回执及影像，仓库中的代码和缓存不足以单独启动该服务。最终实验结果以报告和五折汇总为准。以下命令重绘已提供汇总数据对应的报告图表，无需访问病例照片。命令会覆盖对应图表，建议先备份。
+最终实验结果以报告和五折汇总为准。以下命令重绘已提供汇总数据对应的报告图表，无需访问病例照片。命令会覆盖对应图表，建议先备份。
 
 ```powershell
 python -B src/film6/plot_report_figures.py
