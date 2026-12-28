@@ -54,8 +54,9 @@ NATURE_BLUE = "#89B2F4"
 NATURE_PINK = "#EBB9BC"
 NATURE_PINK_LINE = "#B86B73"
 NATURE_GRAY = "#7F7F7F"
+NATURE_MLP_BAR = "#C4C9CE"
 NATURE_TEAL_CMAP = LinearSegmentedColormap.from_list(
-    "nature_teal", ["#FFFFFF", "#E3F2F3", "#8CCAD0", "#018C94", "#01555B"]
+    "nature_teal", ["#FFFFFF", "#E3F2F3", "#7CC3C9", "#018C94", "#003438"]
 )
 
 MODEL_COLORS = {"mlp": NATURE_GRAY, "cnn": NATURE_TEAL, "vit": NATURE_PURPLE}
@@ -73,46 +74,68 @@ def plot_eda(data_path: Optional[str], figures_dir: Path) -> dict[str, Any]:
         y = arrays[f"{sp}_y"]
         counts[sp] = [int((y == c).sum()) for c in range(len(CLASSES))]
 
-    # 1. Class distribution
+    # 1. Class distribution (broken y-axis bar chart)
     x = np.arange(len(CLASSES))
     w = 0.27
-    fig, ax = plt.subplots(figsize=(8.6, 4.4), constrained_layout=True)
-    b1 = ax.bar(x - w, counts["train"], width=w, label="训练集 (7007)", color=NATURE_TEAL, edgecolor="white", linewidth=0.6)
-    b2 = ax.bar(x, counts["val"], width=w, label="验证集 (1003)", color=NATURE_PURPLE, edgecolor="white", linewidth=0.6)
-    b3 = ax.bar(x + w, counts["test"], width=w, label="测试集 (2005)", color=NATURE_BLUE, edgecolor="white", linewidth=0.6)
-    for bars in (b1, b2, b3):
-        for rect in bars:
-            h = rect.get_height()
-            ax.text(rect.get_x() + rect.get_width() / 2, h + 45, f"{int(h)}", ha="center", va="bottom", fontsize=7)
-    ax.set_xticks(x)
-    ax.set_xticklabels([f"{c}\n{CLASS_NAMES_ZH[c]}" for c in CLASSES], fontsize=9)
-    ax.set_ylabel("样本数量", fontsize=10)
-    ax.set_title("DermaMNIST 官方划分各类别样本分布", fontsize=11.5, fontweight="bold")
-    ax.legend(frameon=False, fontsize=9)
-    ax.grid(axis="y", linestyle="--", alpha=0.3)
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    fig.savefig(figures_dir / "eda_class_dist.png", dpi=180)
+    fig, (ax_top, ax_bot) = plt.subplots(
+        2, 1, sharex=True, figsize=(8.8, 4.9),
+        gridspec_kw={"height_ratios": [1, 2.3], "hspace": 0.09},
+    )
+    fig.subplots_adjust(left=0.10, right=0.98, top=0.90, bottom=0.13)
+    for ax in (ax_top, ax_bot):
+        b1 = ax.bar(x - w, counts["train"], width=w, label="训练集 (7007)", color=NATURE_TEAL, edgecolor="white", linewidth=0.6)
+        b2 = ax.bar(x, counts["val"], width=w, label="验证集 (1003)", color=NATURE_PURPLE, edgecolor="white", linewidth=0.6)
+        b3 = ax.bar(x + w, counts["test"], width=w, label="测试集 (2005)", color=NATURE_BLUE, edgecolor="white", linewidth=0.6)
+        ax.grid(axis="y", linestyle="--", alpha=0.32)
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        for bars in (b1, b2, b3):
+            for rect in bars:
+                h = rect.get_height()
+                if ax is ax_top and h > 1150:
+                    ax.text(rect.get_x() + rect.get_width() / 2, h + 110, f"{int(h)}", ha="center", va="bottom", fontsize=7.5, color="#222222")
+                elif ax is ax_bot and h <= 920:
+                    ax.text(rect.get_x() + rect.get_width() / 2, h + 18, f"{int(h)}", ha="center", va="bottom", fontsize=7.3, color="#222222")
+
+    ax_top.set_ylim(1150, 5250)
+    ax_top.set_yticks([1500, 3000, 4500])
+    ax_top.spines["bottom"].set_visible(False)
+    ax_top.tick_params(axis="x", which="both", bottom=False, labelbottom=False)
+    ax_top.legend(frameon=False, fontsize=9, loc="upper left", ncol=3)
+
+    ax_bot.set_ylim(0, 920)
+    ax_bot.set_yticks([0, 200, 400, 600, 800])
+    ax_bot.set_xticks(x)
+    ax_bot.set_xticklabels([f"{c}\n{CLASS_NAMES_ZH[c]}" for c in CLASSES], fontsize=9)
+
+    # Diagonal break slashes on left y-axis spine
+    d = 0.012
+    kw_top = dict(transform=ax_top.transAxes, color="#333333", clip_on=False, lw=1.1)
+    ax_top.plot((-d, +d), (-d * 2.2, +d * 2.2), **kw_top)
+    kw_bot = dict(transform=ax_bot.transAxes, color="#333333", clip_on=False, lw=1.1)
+    ax_bot.plot((-d, +d), (1 - d, 1 + d), **kw_bot)
+
+    fig.supylabel("样本数量", fontsize=10, x=0.025)
+    fig.suptitle("DermaMNIST 官方划分各类别样本分布（断轴）", fontsize=11.5, fontweight="bold", y=0.965)
+    fig.savefig(figures_dir / "eda_class_dist.png", dpi=180, bbox_inches="tight")
     plt.close(fig)
 
-    # 2. 3 samples per class (from training set)
+    # 2. 3 samples per class (transposed: 3 rows x 7 cols, from training set)
     rng = np.random.RandomState(42)
     tx, ty = arrays["train_x"], arrays["train_y"]
-    fig, axes = plt.subplots(len(CLASSES), 3, figsize=(5.8, 10.6), constrained_layout=True)
-    for r, c in enumerate(CLASSES):
-        idxs = np.where(ty == r)[0]
+    fig, axes = plt.subplots(3, len(CLASSES), figsize=(11.2, 5.0), constrained_layout=True)
+    for col, c in enumerate(CLASSES):
+        idxs = np.where(ty == col)[0]
         picked = rng.choice(idxs, size=3, replace=False)
-        for j, idx in enumerate(picked):
-            axes[r, j].imshow(tx[idx])
-            axes[r, j].set_xticks([])
-            axes[r, j].set_yticks([])
-            if r == 0:
-                axes[r, j].set_title(f"样本 {j+1}", fontsize=9.5)
-            axes[r, j].set_xlabel(f"train[{int(idx)}]", fontsize=7, color="#555555")
-        axes[r, 0].set_ylabel(
-            f"{c}\n{CLASS_NAMES_ZH[c]}\n(n={len(idxs)})",
-            fontsize=8.5, rotation=0, ha="right", va="center", labelpad=8,
-        )
+        for row, idx in enumerate(picked):
+            axes[row, col].imshow(tx[idx])
+            axes[row, col].set_xticks([])
+            axes[row, col].set_yticks([])
+            if row == 0:
+                axes[row, col].set_title(f"{c}\n{CLASS_NAMES_ZH[c]} ({len(idxs)})", fontsize=9, fontweight="bold")
+            axes[row, col].set_xlabel(f"train[{int(idx)}]", fontsize=7, color="#555555")
+            if col == 0:
+                axes[row, col].set_ylabel(f"样本 {row + 1}", fontsize=9, rotation=0, ha="right", va="center", labelpad=10)
     fig.suptitle("DermaMNIST 各类别 28×28 原始样图（每类 3 张，取自训练集）", fontsize=11, fontweight="bold")
     fig.savefig(figures_dir / "eda_samples.png", dpi=180, bbox_inches="tight")
     plt.close(fig)
@@ -192,7 +215,7 @@ def plot_confusion_and_recalls(main_infer: dict[str, dict[int, dict[str, Any]]],
         for i in range(len(CLASSES)):
             for j in range(len(CLASSES)):
                 val = int(cm[i, j])
-                txt_color = "white" if cm_norm[i, j] > 0.48 else "#222222"
+                txt_color = "white" if cm_norm[i, j] > 0.45 else "#222222"
                 ax.text(j, i, f"{val}", ha="center", va="center", fontsize=7.5, color=txt_color)
         ax.set_xticks(range(len(CLASSES)))
         ax.set_yticks(range(len(CLASSES)))
@@ -208,32 +231,92 @@ def plot_confusion_and_recalls(main_infer: dict[str, dict[int, dict[str, Any]]],
     fig.savefig(figures_dir / "confusion_matrices.png", dpi=180, bbox_inches="tight")
     plt.close(fig)
 
-    # 2. True per-class recall vs per-class F1 (3-seed mean ± std).
-    fig, axes = plt.subplots(1, 2, figsize=(12.2, 4.5), constrained_layout=True)
+    # 2. True per-class recall vs per-class F1 (vertical 2x1, value labels, high-contrast error bars).
+    fig, axes = plt.subplots(2, 1, figsize=(9.8, 6.8), sharex=True, constrained_layout=True)
     x = np.arange(len(CLASSES))
     w = 0.26
+    bar_colors = {"mlp": NATURE_MLP_BAR, "cnn": NATURE_TEAL, "vit": NATURE_PURPLE}
+    bar_edges = {"mlp": "#8E949A", "cnn": "white", "vit": "white"}
     for idx_m, m in enumerate(("mlp", "cnn", "vit")):
         recs = np.asarray([main_infer[m][s]["per_class_recall"] for s in (0, 1, 2)])
         f1s = np.asarray([main_infer[m][s]["per_class_f1"] for s in (0, 1, 2)])
         offset = (idx_m - 1) * w
-        axes[0].bar(x + offset, recs.mean(0), width=w, yerr=recs.std(0), capsize=2.5,
-                    color=MODEL_COLORS[m], edgecolor="white", linewidth=0.5, label=MODEL_LABELS[m],
-                    error_kw={"lw": 0.9, "ecolor": "#444444"})
-        axes[1].bar(x + offset, f1s.mean(0), width=w, yerr=f1s.std(0), capsize=2.5,
-                    color=MODEL_COLORS[m], edgecolor="white", linewidth=0.5, label=MODEL_LABELS[m],
-                    error_kw={"lw": 0.9, "ecolor": "#444444"})
-    axes[0].set_title("逐类召回率 Recall（均值 = balanced acc）", fontsize=10.5)
-    axes[1].set_title("逐类 F1（均值 = macro-F1，原讲义 2.4 误称召回）", fontsize=10.5)
+        for ax, mat in ((axes[0], recs), (axes[1], f1s)):
+            means = mat.mean(0)
+            stds = mat.std(0)
+            pos = x + offset
+            ax.bar(
+                pos, means, width=w,
+                color=bar_colors[m], edgecolor=bar_edges[m], linewidth=0.6,
+                label=MODEL_LABELS[m], zorder=2,
+            )
+            # Crisp white halo + dark inner stroke so error bars stay readable on dark purple & teal.
+            ax.errorbar(
+                pos, means, yerr=stds, fmt="none", ecolor="white",
+                elinewidth=2.6, capsize=3.2, capthick=2.2, zorder=4,
+            )
+            ax.errorbar(
+                pos, means, yerr=stds, fmt="none", ecolor="#1A1A1A",
+                elinewidth=1.2, capsize=2.8, capthick=1.1, zorder=5,
+            )
+            for xi, mu, sd in zip(pos, means, stds):
+                ax.text(
+                    xi, mu + sd + 0.016, f"{mu:.3f}",
+                    ha="center", va="bottom", fontsize=7.2, color="#222222", zorder=6,
+                )
+    axes[0].set_title("逐类召回率 Recall（均值 = balanced acc）", fontsize=10.5, fontweight="bold")
+    axes[1].set_title("逐类 F1（均值 = macro-F1，原讲义 2.4 误称召回）", fontsize=10.5, fontweight="bold")
     for ax in axes:
         ax.set_xticks(x)
-        ax.set_xticklabels(CLASSES, fontsize=9)
-        ax.set_ylim(0, 1.05)
-        ax.legend(frameon=False, fontsize=8.5)
-        ax.grid(axis="y", linestyle="--", alpha=0.3)
+        ax.set_xticklabels(CLASSES, fontsize=9.5)
+        ax.set_ylim(0, 1.12)
+        ax.set_yticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
+        ax.legend(frameon=False, fontsize=9, ncol=3, loc="upper left")
+        ax.grid(axis="y", linestyle="--", alpha=0.32, zorder=0)
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
     fig.suptitle("测试集逐类指标对比（3 种子均值 ± 标准差；勘误 #1 双口径区分）", fontsize=11.5, fontweight="bold")
-    fig.savefig(figures_dir / "per_class_recall.png", dpi=180)
+    fig.savefig(figures_dir / "per_class_recall.png", dpi=180, bbox_inches="tight")
+    plt.close(fig)
+
+
+def plot_mel_binary_heatmap(main_infer: dict[str, dict[int, dict[str, Any]]], figures_dir: Path) -> None:
+    """Plot 1x3 melanoma binary metric heatmaps: Sensitivity, Specificity, and Binary F1."""
+    _cfg_mpl()
+    models = ["mlp", "cnn", "vit"]
+    row_labels = ["MLP", "CNN", "ViT"]
+    rules = [("argmax", None), ("p ≥ 0.5", "0.5"), ("p ≥ 0.3", "0.3"), ("p ≥ 0.2", "0.2")]
+    col_labels = [r[0] for r in rules]
+    metrics_spec = [("敏感度 (Sensitivity)", "sensitivity"), ("特异度 (Specificity)", "specificity"), ("二分类 F1", "f1")]
+
+    fig, axes = plt.subplots(1, 3, figsize=(11.8, 3.55), constrained_layout=True)
+    im_ref = None
+    for ax, (title, key) in zip(axes, metrics_spec):
+        mat = np.zeros((len(models), len(rules)), dtype=np.float64)
+        for i, m in enumerate(models):
+            for j, (_, thr) in enumerate(rules):
+                vals = []
+                for s in (0, 1, 2):
+                    mb = main_infer[m][s]["mel_binary"]
+                    stats = mb["argmax"] if thr is None else mb["thresholds"][thr]
+                    vals.append(stats[key])
+                mat[i, j] = float(np.mean(vals))
+        im_ref = ax.imshow(mat, cmap=NATURE_TEAL_CMAP, vmin=0.0, vmax=1.0, aspect="auto")
+        for i in range(len(models)):
+            for j in range(len(rules)):
+                v = mat[i, j]
+                txt_color = "white" if v > 0.48 else "#222222"
+                ax.text(j, i, f"{v:.3f}", ha="center", va="center", fontsize=9.0, fontweight="medium", color=txt_color)
+        ax.set_xticks(range(len(rules)))
+        ax.set_xticklabels(col_labels, fontsize=9)
+        ax.set_yticks(range(len(models)))
+        ax.set_yticklabels(row_labels if ax is axes[0] else [], fontsize=9.5, fontweight="bold")
+        ax.set_title(title, fontsize=10.5, fontweight="bold")
+    if im_ref is not None:
+        cb = fig.colorbar(im_ref, ax=axes, fraction=0.022, pad=0.02)
+        cb.set_label("3 种子均值", fontsize=9)
+    fig.suptitle("派生黑色素瘤二分类指标热力图（模型 × 判定规则，3 种子均值）", fontsize=11.5, fontweight="bold")
+    fig.savefig(figures_dir / "mel_binary_heatmap.png", dpi=180, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -469,6 +552,7 @@ def run_stage_infer_and_figures(
                 rc_reports[m] = compute_risk_coverage(probs, y)
 
     plot_confusion_and_recalls(main_infer, figures_dir)
+    plot_mel_binary_heatmap(main_infer, figures_dir)
     plot_calibration(cal_reports, figures_dir)
     plot_risk_coverage(rc_reports, figures_dir)
 
