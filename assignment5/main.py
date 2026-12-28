@@ -74,49 +74,27 @@ def plot_eda(data_path: Optional[str], figures_dir: Path) -> dict[str, Any]:
         y = arrays[f"{sp}_y"]
         counts[sp] = [int((y == c).sum()) for c in range(len(CLASSES))]
 
-    # 1. Class distribution (broken y-axis bar chart)
+    # 1. Class distribution (log-scale bar chart)
     x = np.arange(len(CLASSES))
     w = 0.27
-    fig, (ax_top, ax_bot) = plt.subplots(
-        2, 1, sharex=True, figsize=(8.8, 4.9),
-        gridspec_kw={"height_ratios": [1, 2.3], "hspace": 0.09},
-    )
-    fig.subplots_adjust(left=0.10, right=0.98, top=0.90, bottom=0.13)
-    for ax in (ax_top, ax_bot):
-        b1 = ax.bar(x - w, counts["train"], width=w, label="训练集 (7007)", color=NATURE_TEAL, edgecolor="white", linewidth=0.6)
-        b2 = ax.bar(x, counts["val"], width=w, label="验证集 (1003)", color=NATURE_PURPLE, edgecolor="white", linewidth=0.6)
-        b3 = ax.bar(x + w, counts["test"], width=w, label="测试集 (2005)", color=NATURE_BLUE, edgecolor="white", linewidth=0.6)
-        ax.grid(axis="y", linestyle="--", alpha=0.32)
-        ax.spines["top"].set_visible(False)
-        ax.spines["right"].set_visible(False)
-        for bars in (b1, b2, b3):
-            for rect in bars:
-                h = rect.get_height()
-                if ax is ax_top and h > 1150:
-                    ax.text(rect.get_x() + rect.get_width() / 2, h + 110, f"{int(h)}", ha="center", va="bottom", fontsize=7.5, color="#222222")
-                elif ax is ax_bot and h <= 920:
-                    ax.text(rect.get_x() + rect.get_width() / 2, h + 18, f"{int(h)}", ha="center", va="bottom", fontsize=7.3, color="#222222")
-
-    ax_top.set_ylim(1150, 5250)
-    ax_top.set_yticks([1500, 3000, 4500])
-    ax_top.spines["bottom"].set_visible(False)
-    ax_top.tick_params(axis="x", which="both", bottom=False, labelbottom=False)
-    ax_top.legend(frameon=False, fontsize=9, loc="upper left", ncol=3)
-
-    ax_bot.set_ylim(0, 920)
-    ax_bot.set_yticks([0, 200, 400, 600, 800])
-    ax_bot.set_xticks(x)
-    ax_bot.set_xticklabels([f"{c}\n{CLASS_NAMES_ZH[c]}" for c in CLASSES], fontsize=9)
-
-    # Diagonal break slashes on left y-axis spine
-    d = 0.012
-    kw_top = dict(transform=ax_top.transAxes, color="#333333", clip_on=False, lw=1.1)
-    ax_top.plot((-d, +d), (-d * 2.2, +d * 2.2), **kw_top)
-    kw_bot = dict(transform=ax_bot.transAxes, color="#333333", clip_on=False, lw=1.1)
-    ax_bot.plot((-d, +d), (1 - d, 1 + d), **kw_bot)
-
-    fig.supylabel("样本数量", fontsize=10, x=0.025)
-    fig.suptitle("DermaMNIST 官方划分各类别样本分布（断轴）", fontsize=11.5, fontweight="bold", y=0.965)
+    fig, ax = plt.subplots(figsize=(8.8, 4.6), constrained_layout=True)
+    b1 = ax.bar(x - w, counts["train"], width=w, label="训练集 (7007)", color=NATURE_TEAL, edgecolor="white", linewidth=0.6)
+    b2 = ax.bar(x, counts["val"], width=w, label="验证集 (1003)", color=NATURE_PURPLE, edgecolor="white", linewidth=0.6)
+    b3 = ax.bar(x + w, counts["test"], width=w, label="测试集 (2005)", color=NATURE_BLUE, edgecolor="white", linewidth=0.6)
+    ax.set_yscale("log")
+    ax.set_ylim(5, 11000)
+    for bars in (b1, b2, b3):
+        for rect in bars:
+            h = rect.get_height()
+            ax.text(rect.get_x() + rect.get_width() / 2, h * 1.12, f"{int(h)}", ha="center", va="bottom", fontsize=7.5, color="#222222")
+    ax.set_xticks(x)
+    ax.set_xticklabels([f"{c}\n{CLASS_NAMES_ZH[c]}" for c in CLASSES], fontsize=9)
+    ax.set_ylabel("样本数量（对数坐标）", fontsize=10)
+    ax.set_title("DermaMNIST 官方划分各类别样本分布（对数坐标）", fontsize=11.5, fontweight="bold")
+    ax.legend(frameon=False, fontsize=9, loc="upper left", ncol=3)
+    ax.grid(axis="y", which="major", linestyle="--", alpha=0.35)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
     fig.savefig(figures_dir / "eda_class_dist.png", dpi=180, bbox_inches="tight")
     plt.close(fig)
 
