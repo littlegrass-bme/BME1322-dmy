@@ -338,17 +338,17 @@ def plot_calibration(cal_reports: dict[str, dict[str, Any]], figures_dir: Path) 
             if 0 < b["count"] < 10:
                 ax.annotate(
                     f"n={b['count']}", (b["conf"], b["acc"]),
-                    textcoords="offset points", xytext=(7, 2),
+                    textcoords="offset points", xytext=(-20, 2),
                     fontsize=7.2, color=NATURE_PURPLE, fontweight="medium",
                 )
         for b in rep["bins_after"]:
             if 0 < b["count"] < 10:
                 if b["acc"] > 0.85:
-                    offset = (-20, -4)
+                    offset = (8, -4)
                 elif b["acc"] < 0.05:
-                    offset = (7, 6)
+                    offset = (8, 4)
                 else:
-                    offset = (7, 6)
+                    offset = (8, 4)
                 ax.annotate(
                     f"n={b['count']}", (b["conf"], b["acc"]),
                     textcoords="offset points", xytext=offset,
@@ -358,10 +358,10 @@ def plot_calibration(cal_reports: dict[str, dict[str, Any]], figures_dir: Path) 
         ax.set_xlabel("分箱平均置信度")
         if m == "mlp":
             ax.set_ylabel("分箱实际准确率")
-        ax.set_xlim(0.2, 1.02)
-        ax.set_ylim(0.0, 1.02)
+        ax.set_xlim(0.18, 1.02)
+        ax.set_ylim(0.0, 1.04)
         ax.grid(linestyle="--", alpha=0.3)
-        ax.legend(frameon=False, fontsize=8, loc="upper left")
+        ax.legend(frameon=False, fontsize=8, loc="lower right")
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
     fig.suptitle("测试集 15-bin 可靠性图与温度缩放（T 仅在验证集拟合）", fontsize=11.5, fontweight="bold")
@@ -390,9 +390,9 @@ def plot_risk_coverage(rc_reports: dict[str, dict[str, Any]], figures_dir: Path)
     ax.set_ylabel("选择性错误率 Risk (1 - Accuracy)", fontsize=10)
     ax.set_title("选择性预测风险—覆盖率曲线（seed 0，测试集；AURC 越低越好）", fontsize=11.0, fontweight="bold")
     ax.set_xlim(0.05, 1.0)
-    ax.set_ylim(0.0, 0.30)
+    ax.set_ylim(0.0, 0.34)
     ax.grid(linestyle="--", alpha=0.3)
-    ax.legend(frameon=False, fontsize=8.5, loc="upper left")
+    ax.legend(frameon=True, facecolor="white", framealpha=0.92, edgecolor="none", fontsize=8.3, loc="upper left")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     fig.savefig(figures_dir / "risk_coverage.png", dpi=180)
@@ -567,6 +567,8 @@ def run_stage_infer_and_figures(
     plot_training_curves(runs_root, figures_dir)
 
     main_infer: dict[str, dict[int, dict[str, Any]]] = {"mlp": {}, "cnn": {}, "vit": {}}
+    s0_preds: dict[str, np.ndarray] = {}
+    test_y_ref: Optional[np.ndarray] = None
     contracts: list[dict[str, Any]] = []
     cal_reports: dict[str, dict[str, Any]] = {}
     rc_reports: dict[str, dict[str, Any]] = {}
@@ -581,6 +583,8 @@ def run_stage_infer_and_figures(
             _, probs, y, met = run_inference(ckpt, split="test", out_csv=csv_out, metrics_out=met_out, data_path=data_path)
             main_infer[m][s] = met
             if s == 0:
+                s0_preds[m] = probs.argmax(axis=1)
+                test_y_ref = y
                 contracts.append(verify_inference_contract(ckpt, split="test", data_path=data_path, tmp_dir=runs_root / "contract_check"))
                 cal_reports[m] = compute_calibration_report(ckpt, data_path=data_path)
                 rc_reports[m] = compute_risk_coverage(probs, y)
@@ -667,10 +671,94 @@ def run_stage_infer_and_figures(
         mel_miss[m] = {CLASSES[j]: int(row[j]) for j in range(len(CLASSES))}
         mel_miss[m]["total"] = int(row.sum())
 
+    # Reproducible biostatistical checks (paired t, Welch t, 2000x bootstrap, Wilson 95% CI, malignant-to-benign miss, pi=1% PPV).
+    from scipy import stats as _scipy_stats
+    from sklearn.metrics import f1_score as _sk_f1
+
+    cnn_f1_3 = [main_infer["cnn"][s]["macro_f1"] for s in (0, 1, 2)]
+    vit_f1_3 = [main_infer["vit"][s]["macro_f1"] for s in (0, 1, 2)]
+    t_rel, p_rel = _scipy_stats.ttest_rel(cnn_f1_3, vit_f1_3)
+    t_ind, p_ind = _scipy_stats.ttest_ind(cnn_f1_3, vit_f1_3, equal_var=False)
+
+    def _wilson_ci(p: float, n: int, z: float = 1.959963984540054) -> list[float]:
+        denom = 1.0 + z * z / n
+        center = (p + z * z / (2.0 * n)) / denom
+        half = z * float(np.sqrt((p * (1.0 - p) + z * z / (4.0 * n)) / n)) / denom
+        return [float(center - half), float(center + half)]
+
+    boot_summary: dict[str, Any] = {}
+    if test_y_ref is not None and "cnn" in s0_preds and "vit" in s0_preds:
+        rng = np.random.default_rng(42)
+        n_te = len(test_y_ref)
+        lbls = list(range(len(CLASSES)))
+        diffs = []
+        cp, vp = s0_preds["cnn"], s0_preds["vit"]
+        for _ in range(2000):
+            idx = rng.integers(0, n_te, size=n_te)
+            fc = _sk_f1(test_y_ref[idx], cp[idx], average="macro", labels=lbls, zero_division=0)
+            fv = _sk_f1(test_y_ref[idx], vp[idx], average="macro", labels=lbls, zero_division=0)
+            diffs.append(float(fc - fv))
+        lo, hi = np.percentile(diffs, [2.5, 97.5])
+        boot_summary = {
+            "n_resamples": 2000,
+            "seed": 42,
+            "mean_diff": float(np.mean(diffs)),
+            "ci95_lo": float(lo),
+            "ci95_hi": float(hi),
+        }
+
+    benign_idx = [CLASSES.index(c) for c in ("bkl", "df", "nv", "vasc")]
+    mal_to_benign: dict[str, Any] = {}
+    for m in ("cnn", "vit"):
+        cm = np.asarray(main_infer[m][0]["confusion"])
+        mal_to_benign[m] = {}
+        for cls_name in ("akiec", "bcc"):
+            ci = CLASSES.index(cls_name)
+            miss = int(cm[ci, benign_idx].sum())
+            tot = int(cm[ci].sum())
+            mal_to_benign[m][cls_name] = {"benign_miss": miss, "total": tot, "rate": float(miss / max(tot, 1))}
+
+    cnn_p02 = main_infer["cnn"][0]["mel_binary"]["thresholds"]["0.2"]
+    sens02, fpr02 = float(cnn_p02["sensitivity"]), float(1.0 - cnn_p02["specificity"])
+    pi_comm = 0.01
+    r_ref_comm = pi_comm * sens02 + (1.0 - pi_comm) * fpr02
+    ppv_comm = (pi_comm * sens02) / max(r_ref_comm, 1e-12)
+
+    df_idx, vasc_idx = CLASSES.index("df"), CLASSES.index("vasc")
+    df_rec_mean = float(np.mean([main_infer["cnn"][s]["per_class_recall"][df_idx] for s in (0, 1, 2)]))
+    vasc_rec_mean = float(np.mean([main_infer["cnn"][s]["per_class_recall"][vasc_idx] for s in (0, 1, 2)]))
+    cm_cnn0 = np.asarray(main_infer["cnn"][0]["confusion"])
+    biostatistics = {
+        "cnn_vs_vit_macro_f1_3seed": {
+            "cnn_ddof0": float(np.std(cnn_f1_3, ddof=0)),
+            "cnn_ddof1": float(np.std(cnn_f1_3, ddof=1)),
+            "vit_ddof0": float(np.std(vit_f1_3, ddof=0)),
+            "vit_ddof1": float(np.std(vit_f1_3, ddof=1)),
+            "paired_t": float(t_rel),
+            "paired_p": float(p_rel),
+            "welch_t": float(t_ind),
+            "welch_p": float(p_ind),
+        },
+        "cnn_vs_vit_macro_f1_s0_bootstrap_2000": boot_summary,
+        "wilson_95ci": {
+            "cnn_df_recall": {"mean": df_rec_mean, "n": int(cm_cnn0[df_idx].sum()), "ci95": _wilson_ci(df_rec_mean, int(cm_cnn0[df_idx].sum()))},
+            "cnn_vasc_recall": {"mean": vasc_rec_mean, "n": int(cm_cnn0[vasc_idx].sum()), "ci95": _wilson_ci(vasc_rec_mean, int(cm_cnn0[vasc_idx].sum()))},
+        },
+        "malignant_to_benign_s0": mal_to_benign,
+        "community_pi_1pct_cnn_s0_p02": {
+            "pi": pi_comm,
+            "sensitivity": sens02,
+            "fpr": fpr02,
+            "r_refer": float(r_ref_comm),
+            "ppv": float(ppv_comm),
+        },
+    }
+
     full_summary = {
         "eda": eda_summary,
         "reproduction": repro,
         "main_models": main_summary,
+        "biostatistics": biostatistics,
         "mel_confusion_row_s0": mel_miss,
         "inference_contracts": contracts,
         "calibration_s0": cal_json,

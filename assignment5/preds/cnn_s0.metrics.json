@@ -142,13 +142,13 @@
       23
     ]
   ],
-  "ckpt": "D:\\大三上\\人工智能\\hw5\\assignment5\\runs\\cnn_s0\\best.pt",
+  "ckpt": "runs/cnn_s0/best.pt",
   "model": "cnn",
   "seed": 0,
   "params": 646807,
   "split": "test",
   "batch_size": 256,
   "device": "cuda",
-  "throughput_img_per_sec": 6890.185902899429,
+  "throughput_img_per_sec": 7744.162236166853,
   "max_row_sum_err": 2.384185791015625e-07
 }
