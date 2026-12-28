@@ -30,7 +30,7 @@ python main.py --stage infer
 
 ![官方划分各类别样本分布](figures/eda_class_dist.png)
 
-*图 1：DermaMNIST 官方划分样本分布（断轴）。*
+*图 1：DermaMNIST 官方划分样本分布（对数坐标）。*
 
 ![各类别 28×28 原始样图](figures/eda_samples.png)
 
