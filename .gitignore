@@ -90,7 +90,8 @@ baseline.json
 
 # Assignment 5 local data, checkpoints, and scratch outputs
 assignment5-data/
-dermamnist_28.npz
+*.npz
+!assignment2/models/latest12-gated-v1/model.npz
 assignment5/runs/
 runs/
 **/log.csv

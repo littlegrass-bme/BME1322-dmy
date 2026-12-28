@@ -178,9 +178,9 @@ def run_gradcam_self_checks(
             "symmetry_diff_ud": symmetry_diff_ud,
             "normalized_std": zero_norm_std,
             "note": (
-                "With padding=1 zero-padding on Conv2d layers, BatchNorm biases create a uniform "
-                "interior plateau and slight symmetric border effect; interior_3x3_std and "
-                "left-right/up-down symmetry confirm no asymmetric lesion structure."
+                "Trained Conv2d kernels are not spatially symmetric; combined with padding=1 "
+                "zero-padding and BatchNorm biases, this creates a uniform interior plateau and "
+                "slight (~0.007) border asymmetry, without any lesion-like structure."
             ),
             "real_post_relu_range": float(post.max() - post.min()),
             "real_post_relu_std": float(post.std()),
