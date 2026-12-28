@@ -6,8 +6,13 @@ Does NOT use pytorch-grad-cam, captum, or timm.
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from typing import Any, Optional, Sequence, Tuple
+
+BASE_DIR = Path(__file__).resolve().parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
 
 import matplotlib
 matplotlib.use("Agg")
@@ -23,7 +28,10 @@ from infer import load_checkpoint_model, load_split_arrays
 
 
 def _configure_matplotlib() -> None:
-    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
+    plt.rcParams["font.sans-serif"] = [
+        "Microsoft YaHei", "SimHei", "Noto Sans CJK SC",
+        "WenQuanYi Micro Hei", "PingFang SC", "DejaVu Sans",
+    ]
     plt.rcParams["axes.unicode_minus"] = False
 
 
@@ -75,6 +83,7 @@ class GradCAM:
         self, x: torch.Tensor, target_class: Optional[int] = None
     ) -> dict[str, Any]:
         """Compute Grad-CAM on a single input tensor (1, 3, 28, 28)."""
+        assert x.ndim == 4 and x.size(0) == 1, f"Expected input shape (1, C, H, W), got {tuple(x.shape)}"
         self.model.eval()
         self.model.zero_grad(set_to_none=True)
         self.activations = None
@@ -196,6 +205,7 @@ def run_gradcam_self_checks(
 @torch.no_grad()
 def compute_attention_rollout(model: nn.Module, x: torch.Tensor) -> dict[str, Any]:
     """Compute Abnar & Zuidema (2020) attention rollout on SmallViT."""
+    assert x.ndim == 4 and x.size(0) == 1, f"Expected input shape (1, C, H, W), got {tuple(x.shape)}"
     model.eval()
     logits, attns = model(x, return_attention=True)
     probs = F.softmax(logits.float(), dim=1)[0]
@@ -426,7 +436,11 @@ def plot_cnn_vs_vit_grid(
     if im_ref is not None:
         cb = fig.colorbar(im_ref, ax=axes[:, -1], fraction=0.04, pad=0.03)
         cb.set_label("逐图 min-max 归一化 [0, 1]", fontsize=8.5)
-    fig.suptitle("CNN Grad-CAM 与 ViT Attention Rollout 7×7 逐格对比（统一逐图 min-max 归一化）", fontsize=11.5, fontweight="bold")
+    fig.suptitle(
+        "CNN Grad-CAM 与 ViT Attention Rollout 7×7 逐格对比（统一逐图 min-max 归一化）\n"
+        "C=CNN预测，V=ViT预测；r=Pearson相关，IoU=Top-25%交并比（随机基线 0.14）",
+        fontsize=10.5, fontweight="bold",
+    )
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=180, bbox_inches="tight")
@@ -563,6 +577,7 @@ def generate_all_attributions(
 
         # Aggregate grid agreement across first 200 test images for statistical rigor.
         corrs_p, corrs_s, ious = [], [], []
+        same_p, same_iou = [], []
         for i in range(min(200, len(test_x))):
             x_t = normalize_image_tensor(test_x[i], cnn_ck["mean"], cnn_ck["std"]).to(device)
             c_res = cam.compute(x_t)
@@ -571,6 +586,9 @@ def generate_all_attributions(
             corrs_p.append(cmp["pearson"])
             corrs_s.append(cmp["spearman"])
             ious.append(cmp["top25_iou"])
+            if c_res["pred"] == v_res["pred"]:
+                same_p.append(cmp["pearson"])
+                same_iou.append(cmp["top25_iou"])
     finally:
         cam.remove()
 
@@ -589,6 +607,10 @@ def generate_all_attributions(
             "spearman_std": float(np.std(corrs_s)),
             "top25_iou_mean": float(np.mean(ious)),
             "top25_iou_std": float(np.std(ious)),
+            "same_pred_n": int(len(same_p)),
+            "same_pred_pearson_mean": float(np.mean(same_p)) if same_p else float("nan"),
+            "same_pred_pearson_std": float(np.std(same_p)) if same_p else float("nan"),
+            "same_pred_top25_iou_mean": float(np.mean(same_iou)) if same_iou else float("nan"),
         },
     }
 
@@ -654,7 +676,11 @@ def plot_pos_embed_rollout_comparison(
     if im_ref is not None:
         cb = fig.colorbar(im_ref, ax=axes[:, -1], fraction=0.04, pad=0.03)
         cb.set_label("逐图 min-max 归一化 [0, 1]", fontsize=8.5)
-    fig.suptitle("位置编码消融：正常 ViT vs pos_embed 置零冻结的 Rollout 对比（log 49 ≈ 3.892）", fontsize=11, fontweight="bold")
+    fig.suptitle(
+        "位置编码消融：正常 ViT vs pos_embed 置零冻结的 Rollout 对比\n"
+        "V=正常ViT，N=无pos_embed；H=注意力香农熵（越大越均匀，上限 ln 49 ≈ 3.892）",
+        fontsize=10.5, fontweight="bold",
+    )
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=180, bbox_inches="tight")
@@ -685,5 +711,9 @@ def plot_pos_embed_rollout_comparison(
 
 
 if __name__ == "__main__":
-    out = generate_all_attributions("runs/cnn_s0/best.pt", "runs/vit_s0/best.pt", figures_dir="figures")
+    out = generate_all_attributions(
+        BASE_DIR / "runs" / "cnn_s0" / "best.pt",
+        BASE_DIR / "runs" / "vit_s0" / "best.pt",
+        figures_dir=BASE_DIR / "figures",
+    )
     print(json.dumps(out["self_checks"], indent=2, ensure_ascii=False))

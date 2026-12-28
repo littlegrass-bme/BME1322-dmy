@@ -9,8 +9,13 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from typing import Any, Optional
+
+BASE_DIR = Path(__file__).resolve().parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
 
 from train import run_training
 
@@ -27,7 +32,7 @@ def _load_or_train(run_dir: Path, **kwargs) -> dict[str, Any]:
 
 
 def run_all_ablations(
-    runs_root: str | Path = "runs",
+    runs_root: str | Path = BASE_DIR / "runs",
     data_path: Optional[str] = None,
     num_workers: int = 4,
     epochs: int = 40,
@@ -119,7 +124,7 @@ def run_all_ablations(
 
 if __name__ == "__main__":
     res = run_all_ablations()
-    out_path = Path("runs/ablations_summary.json")
+    out_path = BASE_DIR / "runs" / "ablations_summary.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(res, f, indent=2, ensure_ascii=False)

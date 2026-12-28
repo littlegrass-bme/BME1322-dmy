@@ -15,7 +15,7 @@ from torchvision import transforms
 
 CLASSES = ["akiec", "bcc", "bkl", "df", "mel", "nv", "vasc"]
 CLASS_NAMES_ZH = {
-    "akiec": "光化性角化病",
+    "akiec": "光化性角化病",  # 含原位鳞癌（Bowen 病）；图表横轴保留简称避免拥挤
     "bcc": "基底细胞癌",
     "bkl": "良性角化病",
     "df": "皮肤纤维瘤",
@@ -84,8 +84,9 @@ def load_arrays(path: Optional[str | os.PathLike] = None) -> dict[str, np.ndarra
 def apply_spatial_mask(tensor: torch.Tensor, mask_mode: Optional[str]) -> torch.Tensor:
     """Apply post-augmentation mask in normalized space (0.0 = training channel mean).
 
-    Applying the mask after RandomResizedCrop prevents cropped pixels from leaking
-    across the 4-pixel border / 20x20 center boundary.
+    Masking after augmentation avoids interpolating mask zeros into kept regions;
+    however, training-time RandomResizedCrop can still stretch inner lesion pixels
+    into the outer 4-pixel border (val/test splits do not apply cropping).
     """
     if mask_mode is None or mask_mode == "none":
         return tensor

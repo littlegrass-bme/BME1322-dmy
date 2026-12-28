@@ -10,9 +10,14 @@ import argparse
 import csv
 import hashlib
 import json
+import sys
 import time
 from pathlib import Path
 from typing import Any, Optional, Sequence, Tuple
+
+BASE_DIR = Path(__file__).resolve().parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
 
 import numpy as np
 import torch
@@ -147,8 +152,8 @@ def compute_eval_metrics(probs: np.ndarray, y: np.ndarray, classes: Sequence[str
     mel_idx = list(classes).index("mel")
     y_mel = (y == mel_idx).astype(np.int64)
     p_mel = probs[:, mel_idx]
-    auc_mel = float(roc_auc_score(y_mel, p_mel))
-    auc_ovr = float(roc_auc_score(y, probs, multi_class="ovr", average="macro"))
+    auc_mel = float(roc_auc_score(y_mel, p_mel)) if len(np.unique(y_mel)) == 2 else float("nan")
+    auc_ovr = float(roc_auc_score(y, probs, multi_class="ovr", average="macro")) if len(np.unique(y)) == len(classes) else float("nan")
 
     def _bin_stats(yp: np.ndarray) -> dict[str, float]:
         tp = int(((y_mel == 1) & (yp == 1)).sum())
@@ -265,7 +270,7 @@ def run_inference(
     metrics.update({
         "ckpt": str(ckpt_path),
         "model": ckpt["model_name"],
-        "seed": int(ckpt["seed"]),
+        "seed": int(ckpt.get("seed", -1)),
         "params": int(ckpt.get("params", count_params(model))),
         "split": split,
         "batch_size": int(batch_size),
@@ -291,12 +296,12 @@ def verify_inference_contract(
     ckpt_path: str | Path,
     split: str = "test",
     data_path: Optional[str | Path] = None,
-    tmp_dir: str | Path = "runs/contract_check",
+    tmp_dir: str | Path = BASE_DIR / "runs" / "contract_check",
 ) -> dict[str, Any]:
     """Verify row-sum < 1e-5, batch-size invariance < 1e-6, and two-run MD5 equality."""
     tmp_dir = Path(tmp_dir)
     tmp_dir.mkdir(parents=True, exist_ok=True)
-    stem = Path(ckpt_path).parent.name
+    stem = f"{Path(ckpt_path).parent.name}_{Path(ckpt_path).stem}".strip("_") or "ckpt"
     csv1 = tmp_dir / f"{stem}_run1.csv"
     csv2 = tmp_dir / f"{stem}_run2.csv"
 
