@@ -194,6 +194,10 @@ def infer_logits_and_probs(
     """Return (logits, probs, labels, throughput_img_per_sec) in strict eval + no_grad mode."""
     model.eval()
     ds = EvalDataset(images, labels, mean=mean, std=std)
+    if device.type == "cuda" and len(ds) > 0:
+        warm_x = ds[0][0].unsqueeze(0).to(device)
+        _ = model(warm_x)
+        torch.cuda.synchronize()
     loader = DataLoader(ds, batch_size=batch_size, shuffle=False, num_workers=num_workers)
     logits_list, probs_list, ys_list = [], [], []
     t0 = time.perf_counter()
@@ -203,6 +207,8 @@ def infer_logits_and_probs(
         logits_list.append(logits.cpu())
         probs_list.append(probs.cpu())
         ys_list.append(y)
+    if device.type == "cuda":
+        torch.cuda.synchronize()
     dt = max(time.perf_counter() - t0, 1e-9)
     all_logits = torch.cat(logits_list).numpy()
     all_probs = torch.cat(probs_list).numpy()

@@ -149,6 +149,6 @@
   "split": "test",
   "batch_size": 256,
   "device": "cuda",
-  "throughput_img_per_sec": 6504.688568237937,
+  "throughput_img_per_sec": 7329.968495955193,
   "max_row_sum_err": 1.7881393432617188e-07
 }
