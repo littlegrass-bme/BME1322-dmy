@@ -142,13 +142,13 @@
       21
     ]
   ],
-  "ckpt": "runs\\vit_s1\\best.pt",
+  "ckpt": "D:\\大三上\\人工智能\\hw5\\assignment5\\runs\\vit_s1\\best.pt",
   "model": "vit",
   "seed": 1,
   "params": 543879,
   "split": "test",
   "batch_size": 256,
   "device": "cuda",
-  "throughput_img_per_sec": 9142.660153486617,
+  "throughput_img_per_sec": 12968.583038060724,
   "max_row_sum_err": 2.384185791015625e-07
 }

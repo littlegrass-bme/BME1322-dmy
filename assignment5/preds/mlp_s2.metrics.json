@@ -142,13 +142,13 @@
       12
     ]
   ],
-  "ckpt": "runs\\mlp_s2\\best.pt",
+  "ckpt": "D:\\大三上\\人工智能\\hw5\\assignment5\\runs\\mlp_s2\\best.pt",
   "model": "mlp",
   "seed": 2,
   "params": 670983,
   "split": "test",
   "batch_size": 256,
   "device": "cuda",
-  "throughput_img_per_sec": 11946.050318139365,
+  "throughput_img_per_sec": 8749.494333021496,
   "max_row_sum_err": 1.7881393432617188e-07
 }

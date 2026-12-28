@@ -10,8 +10,13 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import sys
 from pathlib import Path
 from typing import Any, Optional
+
+BASE_DIR = Path(__file__).resolve().parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
 
 import matplotlib
 matplotlib.use("Agg")
@@ -37,7 +42,10 @@ from train import run_training
 
 
 def _cfg_mpl() -> None:
-    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
+    plt.rcParams["font.sans-serif"] = [
+        "Microsoft YaHei", "SimHei", "Noto Sans CJK SC",
+        "WenQuanYi Micro Hei", "PingFang SC", "DejaVu Sans",
+    ]
     plt.rcParams["axes.unicode_minus"] = False
     plt.rcParams["figure.facecolor"] = "white"
     plt.rcParams["axes.facecolor"] = "white"
@@ -147,6 +155,7 @@ def _read_log_csv(path: Path) -> dict[str, list[float]]:
 def plot_training_curves(runs_root: Path, figures_dir: Path) -> None:
     _cfg_mpl()
     fig, axes = plt.subplots(1, 2, figsize=(10.8, 4.2), constrained_layout=True)
+    plotted = False
     for m in ("mlp", "cnn", "vit"):
         losses, f1s, epochs = [], [], None
         for s in (0, 1, 2):
@@ -158,6 +167,7 @@ def plot_training_curves(runs_root: Path, figures_dir: Path) -> None:
                 f1s.append(d["val_macro_f1"])
         if not losses:
             continue
+        plotted = True
         la = np.asarray(losses)
         fa = np.asarray(f1s)
         c = MODEL_COLORS[m]
@@ -166,6 +176,10 @@ def plot_training_curves(runs_root: Path, figures_dir: Path) -> None:
         axes[0].fill_between(epochs, la.mean(0) - la.std(0), la.mean(0) + la.std(0), color=c, alpha=0.16)
         axes[1].plot(epochs, fa.mean(0), color=c, lw=2, label=lbl)
         axes[1].fill_between(epochs, fa.mean(0) - fa.std(0), fa.mean(0) + fa.std(0), color=c, alpha=0.16)
+    if not plotted:
+        plt.close(fig)
+        print("[SKIP] No log.csv files found; keeping existing train_curves.png.", flush=True)
+        return
     axes[0].set_title("训练损失 (CrossEntropy, label_smoothing=0.1)", fontsize=10.5)
     axes[0].set_xlabel("Epoch")
     axes[0].set_ylabel("Train Loss")
@@ -242,18 +256,21 @@ def plot_confusion_and_recalls(main_infer: dict[str, dict[int, dict[str, Any]]],
                     xi, mu + sd + 0.016, f"{mu:.3f}",
                     ha="center", va="bottom", fontsize=7.2, color="#222222", zorder=6,
                 )
-    axes[0].set_title("逐类召回率 Recall（均值 = balanced acc）", fontsize=10.5, fontweight="bold")
-    axes[1].set_title("逐类 F1（均值 = macro-F1，原讲义 2.4 误称召回）", fontsize=10.5, fontweight="bold")
+    axes[0].set_title("逐类召回率 Recall（均值 = BAcc）", fontsize=10.5, fontweight="bold")
+    axes[1].set_title("逐类 F1（均值 = macro-F1）", fontsize=10.5, fontweight="bold")
+    cm0 = np.asarray(main_infer["cnn"][0]["confusion"])
+    cls_n = [int(cm0[i].sum()) for i in range(len(CLASSES))]
+    x_labels = [f"{c}\n(n={n})" for c, n in zip(CLASSES, cls_n)]
     for ax in axes:
         ax.set_xticks(x)
-        ax.set_xticklabels(CLASSES, fontsize=9.5)
+        ax.set_xticklabels(x_labels, fontsize=9.2)
         ax.set_ylim(0, 1.12)
         ax.set_yticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
         ax.legend(frameon=False, fontsize=9, ncol=3, loc="upper left")
         ax.grid(axis="y", linestyle="--", alpha=0.32, zorder=0)
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
-    fig.suptitle("测试集逐类指标对比（3 种子均值 ± 标准差；勘误 #1 双口径区分）", fontsize=11.5, fontweight="bold")
+    fig.suptitle("测试集逐类召回率与 F1 对比（3 种子优化均值 ± 标准差，不含抽样误差）", fontsize=11.0, fontweight="bold")
     fig.savefig(figures_dir / "per_class_recall.png", dpi=180, bbox_inches="tight")
     plt.close(fig)
 
@@ -263,7 +280,7 @@ def plot_mel_binary_heatmap(main_infer: dict[str, dict[int, dict[str, Any]]], fi
     _cfg_mpl()
     models = ["mlp", "cnn", "vit"]
     row_labels = ["MLP", "CNN", "ViT"]
-    rules = [("argmax", None), ("p ≥ 0.5", "0.5"), ("p ≥ 0.3", "0.3"), ("p ≥ 0.2", "0.2")]
+    rules = [("argmax", None), ("p_mel ≥ 0.5", "0.5"), ("p_mel ≥ 0.3", "0.3"), ("p_mel ≥ 0.2", "0.2")]
     col_labels = [r[0] for r in rules]
     metrics_spec = [("敏感度 (Sensitivity)", "sensitivity"), ("特异度 (Specificity)", "specificity"), ("二分类 F1", "f1")]
 
@@ -293,7 +310,7 @@ def plot_mel_binary_heatmap(main_infer: dict[str, dict[int, dict[str, Any]]], fi
     if im_ref is not None:
         cb = fig.colorbar(im_ref, ax=axes, fraction=0.022, pad=0.02)
         cb.set_label("3 种子均值", fontsize=9)
-    fig.suptitle("派生黑色素瘤二分类指标热力图（模型 × 判定规则，3 种子均值）", fontsize=11.5, fontweight="bold")
+    fig.suptitle("派生黑色素瘤二分类指标热力图（测试集 n_mel=223/2005, 11.1%；3 种子均值）", fontsize=11.0, fontweight="bold")
     fig.savefig(figures_dir / "mel_binary_heatmap.png", dpi=180, bbox_inches="tight")
     plt.close(fig)
 
@@ -317,6 +334,26 @@ def plot_calibration(cal_reports: dict[str, dict[str, Any]], figures_dir: Path) 
         ax.fill_between(
             confs_a, confs_a, accs_a, color=NATURE_PINK, alpha=0.22, label="校准残差"
         )
+        for b in rep["bins_before"]:
+            if 0 < b["count"] < 10:
+                ax.annotate(
+                    f"n={b['count']}", (b["conf"], b["acc"]),
+                    textcoords="offset points", xytext=(7, 2),
+                    fontsize=7.2, color=NATURE_PURPLE, fontweight="medium",
+                )
+        for b in rep["bins_after"]:
+            if 0 < b["count"] < 10:
+                if b["acc"] > 0.85:
+                    offset = (-20, -4)
+                elif b["acc"] < 0.05:
+                    offset = (7, 6)
+                else:
+                    offset = (7, 6)
+                ax.annotate(
+                    f"n={b['count']}", (b["conf"], b["acc"]),
+                    textcoords="offset points", xytext=offset,
+                    fontsize=7.2, color=NATURE_TEAL, fontweight="medium",
+                )
         ax.set_title(f"{m.upper()} (seed 0)", fontsize=10.5, fontweight="bold")
         ax.set_xlabel("分箱平均置信度")
         if m == "mlp":
@@ -344,12 +381,14 @@ def plot_risk_coverage(rc_reports: dict[str, dict[str, Any]], figures_dir: Path)
                 f"err@80%={rc['err_at_80pct_cov']:.3f}, AURC={rc['aurc']:.3f})"
             ),
         )
+    cnn_no_rank = rc_reports["cnn"]["err_at_100pct_cov"]
+    ax.axhline(cnn_no_rank, color="#555555", linestyle="-.", lw=1.05, alpha=0.8, label=f"CNN 无排序基线 Risk={cnn_no_rank:.3f}")
     ax.axhspan(0.0, 0.10, color=NATURE_PINK, alpha=0.20, label="10% 错误率安全区")
     ax.axhline(0.10, color=NATURE_PINK_LINE, linestyle="--", lw=1.15, alpha=0.9, label="10% 错误率参考线")
     ax.axvline(0.80, color=NATURE_BLUE, linestyle=":", lw=1.35, alpha=0.95, label="80% 覆盖率参考线")
     ax.set_xlabel("覆盖率 Coverage（按置信度从高到低保留）", fontsize=10)
     ax.set_ylabel("选择性错误率 Risk (1 - Accuracy)", fontsize=10)
-    ax.set_title("选择性预测风险—覆盖率曲线（seed 0，测试集）", fontsize=11.5, fontweight="bold")
+    ax.set_title("选择性预测风险—覆盖率曲线（seed 0，测试集；AURC 越低越好）", fontsize=11.0, fontweight="bold")
     ax.set_xlim(0.05, 1.0)
     ax.set_ylim(0.0, 0.30)
     ax.grid(linestyle="--", alpha=0.3)
@@ -360,17 +399,21 @@ def plot_risk_coverage(rc_reports: dict[str, dict[str, Any]], figures_dir: Path)
     plt.close(fig)
 
 
-def plot_ablation_data_curve(data_curve: dict[str, dict[str, Any]], figures_dir: Path) -> None:
+def plot_ablation_data_curve(
+    data_curve: dict[str, dict[str, Any]],
+    figures_dir: Path,
+    main_infer: Optional[dict[str, dict[int, dict[str, Any]]]] = None,
+) -> None:
     _cfg_mpl()
     fracs = [0.10, 0.25, 0.50, 1.00]
     tags = ["10pct", "25pct", "50pct", "100pct"]
     # Explicit per-point offsets so overlapping labels at 10% and 100% stay crisp.
     label_offsets = {
-        "mlp": [(-14, 10), (0, -13), (0, 8), (0, 8)],
-        "cnn": [(0, 8), (0, 8), (0, 8), (-20, 8)],
-        "vit": [(12, -13), (15, -12), (0, -13), (12, -13)],
+        "mlp": [(-14, 10), (0, -13), (0, 8), (-16, 12)],
+        "cnn": [(0, 8), (0, 8), (0, 8), (-24, 12)],
+        "vit": [(12, -13), (15, -12), (0, -13), (-2, -18)],
     }
-    fig, ax = plt.subplots(figsize=(7.4, 4.5), constrained_layout=True)
+    fig, ax = plt.subplots(figsize=(7.6, 4.6), constrained_layout=True)
     for m in ("mlp", "cnn", "vit"):
         ys = [data_curve[m][t]["macro_f1"] for t in tags]
         ax.plot([f * 100 for f in fracs], ys, "o-", color=MODEL_COLORS[m], lw=2.1, ms=6.8,
@@ -380,13 +423,22 @@ def plot_ablation_data_curve(data_curve: dict[str, dict[str, Any]], figures_dir:
                 f"{y:.3f}", (f * 100, y), textcoords="offset points", xytext=(dx, dy),
                 ha="center", fontsize=7.8, color=MODEL_COLORS[m], fontweight="medium",
             )
+    if main_infer is not None:
+        x_offsets = {"mlp": 102.0, "cnn": 102.8, "vit": 103.6}
+        for m in ("mlp", "cnn", "vit"):
+            vals = [main_infer[m][s]["macro_f1"] for s in (0, 1, 2)]
+            mu, sd = float(np.mean(vals)), float(np.std(vals, ddof=0))
+            ax.errorbar(
+                x_offsets[m], mu, yerr=sd, fmt="s", ms=4.0, color=MODEL_COLORS[m],
+                elinewidth=1.4, capsize=2.8, alpha=0.85, zorder=5,
+            )
     ax.set_xticks([10, 25, 50, 100])
     ax.set_xticklabels(["10%\n(701)", "25%\n(1752)", "50%\n(3504)", "100%\n(7007)"])
-    ax.set_xlim(4, 106)
-    ax.set_ylim(0.295, 0.61)
-    ax.set_xlabel("训练集比例（括号内为嵌套子集样本数）", fontsize=10)
+    ax.set_xlim(4, 108)
+    ax.set_ylim(0.295, 0.615)
+    ax.set_xlabel("训练集比例（括号内为嵌套子集样本数；右侧方块为 3 种子均值±标准差）", fontsize=9.3)
     ax.set_ylabel("测试集 macro-F1 (seed 0)", fontsize=10)
-    ax.set_title("消融 1：嵌套数据量学习曲线（seed 0）", fontsize=11.5, fontweight="bold")
+    ax.set_title("消融 1：嵌套数据量学习曲线（单种子探索，100% 处附 3 种子均值±标准差）", fontsize=10.5, fontweight="bold")
     ax.grid(linestyle="--", alpha=0.35)
     ax.legend(frameon=False, fontsize=9, loc="lower right")
     ax.spines["top"].set_visible(False)
@@ -420,7 +472,7 @@ def plot_ablation_mask_probe(mask_probe: dict[str, dict[str, Any]], majority_acc
     ax.set_xticklabels(labels, fontsize=9.5)
     ax.set_ylim(0, 1.08)
     ax.set_ylabel("测试集指标 (seed 0)", fontsize=10)
-    ax.set_title("消融 3：CNN 输入掩码探针（空间增强后掩码，防裁剪泄漏）", fontsize=11.5, fontweight="bold")
+    ax.set_title("消融 3：CNN 输入掩码探针（测试期严格掩码，训练期含随机裁剪）", fontsize=11.0, fontweight="bold")
     ax.legend(frameon=False, fontsize=8.3, loc="upper right")
     ax.grid(axis="y", linestyle="--", alpha=0.3)
     ax.spines["top"].set_visible(False)
@@ -502,7 +554,11 @@ def summarize_main_models(main_infer: dict[str, dict[int, dict[str, Any]]], runs
 
 
 def run_stage_infer_and_figures(
-    runs_root: Path, preds_dir: Path, figures_dir: Path, data_path: Optional[str]
+    runs_root: Path,
+    preds_dir: Path,
+    figures_dir: Path,
+    data_path: Optional[str],
+    summary_out: Optional[Path] = None,
 ) -> dict[str, Any]:
     preds_dir.mkdir(parents=True, exist_ok=True)
     figures_dir.mkdir(parents=True, exist_ok=True)
@@ -560,7 +616,7 @@ def run_stage_infer_and_figures(
         with open(abl_path, "r", encoding="utf-8") as f:
             abl_summary = json.load(f)
     if "data_curve" in abl_summary:
-        plot_ablation_data_curve(abl_summary["data_curve"], figures_dir)
+        plot_ablation_data_curve(abl_summary["data_curve"], figures_dir, main_infer=main_infer)
     if "mask_probe" in abl_summary:
         plot_ablation_mask_probe(abl_summary["mask_probe"], eda_summary["majority_baseline"]["acc"], figures_dir)
 
@@ -623,7 +679,8 @@ def run_stage_infer_and_figures(
         "ablations": abl_compact,
         "pos_embed_rollout_comparison": pos_embed_vis,
     }
-    summary_path = Path("results_summary.json")
+    summary_path = summary_out if summary_out is not None else (runs_root.parent / "results_summary.json")
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
     with open(summary_path, "w", encoding="utf-8") as f:
         json.dump(full_summary, f, indent=2, ensure_ascii=False)
     print(f"[SUMMARY] Saved {summary_path} | repro_all_pass={repro['all_pass']}", flush=True)
@@ -634,9 +691,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="BME1322 Assignment 5 pipeline.")
     ap.add_argument("--stage", choices=["all", "eda", "train", "ablations", "infer"], default="all")
     ap.add_argument("--data", default=None)
-    ap.add_argument("--runs-dir", default="runs")
-    ap.add_argument("--preds-dir", default="preds")
-    ap.add_argument("--figures-dir", default="figures")
+    ap.add_argument("--runs-dir", default=str(BASE_DIR / "runs"))
+    ap.add_argument("--preds-dir", default=str(BASE_DIR / "preds"))
+    ap.add_argument("--figures-dir", default=str(BASE_DIR / "figures"))
+    ap.add_argument("--summary-out", default=None)
     ap.add_argument("--num-workers", type=int, default=4)
     ap.add_argument("--epochs", type=int, default=40)
     args = ap.parse_args()
@@ -644,6 +702,7 @@ def main() -> None:
     runs_root = Path(args.runs_dir)
     preds_dir = Path(args.preds_dir)
     figures_dir = Path(args.figures_dir)
+    summary_out = Path(args.summary_out) if args.summary_out else None
 
     if args.stage in ("all", "eda"):
         plot_eda(args.data, figures_dir)
@@ -667,7 +726,7 @@ def main() -> None:
             json.dump(abl, f, indent=2, ensure_ascii=False)
 
     if args.stage in ("all", "infer"):
-        run_stage_infer_and_figures(runs_root, preds_dir, figures_dir, args.data)
+        run_stage_infer_and_figures(runs_root, preds_dir, figures_dir, args.data, summary_out=summary_out)
 
 
 if __name__ == "__main__":

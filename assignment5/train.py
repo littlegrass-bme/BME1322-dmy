@@ -12,15 +12,21 @@ Protocol matches handout §2.3 / baselines.py strictly:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import copy
 import csv
 import json
 import math
 import os
+import sys
 import time
 import tracemalloc
 from pathlib import Path
 from typing import Any, Optional
+
+BASE_DIR = Path(__file__).resolve().parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
 
 import numpy as np
 import torch
@@ -179,6 +185,8 @@ def run_training(
     quiet: bool = False,
 ) -> dict[str, Any]:
     """Execute one full training run and persist best.pt, log.csv, and metrics.json."""
+    if model_name in ("mlp", "cnn") and batch_size < 2:
+        raise ValueError("BatchNorm models (mlp, cnn) require batch_size >= 2 during training.")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     set_seed(seed)
 
@@ -209,7 +217,7 @@ def run_training(
     n_param = count_params(model)
 
     if run_dir is None:
-        run_dir = Path("runs") / f"{model_name}_s{seed}"
+        run_dir = BASE_DIR / "runs" / f"{model_name}_s{seed}"
     else:
         run_dir = Path(run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -227,7 +235,7 @@ def run_training(
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lr_at)
     crit = nn.CrossEntropyLoss(label_smoothing=label_smoothing)
     use_amp = device.type == "cuda"
-    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
+    scaler = torch.amp.GradScaler("cuda", enabled=True) if use_amp else None
 
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
@@ -255,63 +263,71 @@ def run_training(
     )
 
     t_start = time.time()
-    for ep in range(epochs):
-        ep_t0 = time.time()
-        model.train()
-        running_loss = 0.0
-        n_samples = 0
-        for x, y in tr_loader:
-            x = x.to(device, non_blocking=True)
-            y = y.to(device, non_blocking=True)
-            opt.zero_grad(set_to_none=True)
-            with torch.amp.autocast("cuda", enabled=use_amp):
-                logits = model(x)
-                loss = crit(logits, y)
-            old_scale = scaler.get_scale() if use_amp else 1.0
-            scaler.scale(loss).backward()
-            scaler.step(opt)
-            scaler.update()
-            if (not use_amp) or (scaler.get_scale() >= old_scale):
-                sched.step()
-            running_loss += float(loss.item()) * y.size(0)
-            n_samples += int(y.size(0))
+    try:
+        for ep in range(epochs):
+            ep_t0 = time.time()
+            model.train()
+            running_loss = 0.0
+            n_samples = 0
+            for x, y in tr_loader:
+                x = x.to(device, non_blocking=True)
+                y = y.to(device, non_blocking=True)
+                opt.zero_grad(set_to_none=True)
+                amp_ctx = torch.amp.autocast("cuda") if use_amp else contextlib.nullcontext()
+                with amp_ctx:
+                    logits = model(x)
+                    loss = crit(logits, y)
+                if scaler is not None:
+                    old_scale = scaler.get_scale()
+                    scaler.scale(loss).backward()
+                    scaler.step(opt)
+                    scaler.update()
+                    if scaler.get_scale() >= old_scale:
+                        sched.step()
+                else:
+                    loss.backward()
+                    opt.step()
+                    sched.step()
+                running_loss += float(loss.item()) * y.size(0)
+                n_samples += int(y.size(0))
 
-        train_loss = running_loss / max(n_samples, 1)
-        vp, vy = predict_loader(model, va_loader, device)
-        v_pred = vp.argmax(axis=1)
-        val_acc = float((v_pred == vy).mean())
-        val_f1 = float(f1_score(vy, v_pred, average="macro", labels=list(range(len(CLASSES))), zero_division=0))
-        cur_lr = float(opt.param_groups[0]["lr"])
-        ep_sec = time.time() - ep_t0
-        epoch_times.append(ep_sec)
+            train_loss = running_loss / max(n_samples, 1)
+            vp, vy = predict_loader(model, va_loader, device)
+            v_pred = vp.argmax(axis=1)
+            val_acc = float((v_pred == vy).mean())
+            val_f1 = float(f1_score(vy, v_pred, average="macro", labels=list(range(len(CLASSES))), zero_division=0))
+            cur_lr = float(opt.param_groups[0]["lr"])
+            ep_sec = time.time() - ep_t0
+            epoch_times.append(ep_sec)
 
-        if val_f1 > best_val_f1:
-            best_val_f1 = val_f1
-            best_epoch = ep + 1
-            best_state = copy.deepcopy({k: v.cpu() for k, v in model.state_dict().items()})
-            best_val_metrics = compute_metrics(vp, vy)
+            if val_f1 > best_val_f1:
+                best_val_f1 = val_f1
+                best_epoch = ep + 1
+                best_state = copy.deepcopy({k: v.cpu() for k, v in model.state_dict().items()})
+                best_val_metrics = compute_metrics(vp, vy)
 
-        log_rows.append({
-            "epoch": ep + 1,
-            "train_loss": f"{train_loss:.6f}",
-            "val_acc": f"{val_acc:.6f}",
-            "val_macro_f1": f"{val_f1:.6f}",
-            "lr": f"{cur_lr:.8e}",
-            "seconds": f"{ep_sec:.3f}",
-        })
-        if not quiet and ((ep + 1) % 5 == 0 or ep == 0 or ep + 1 == epochs):
-            print(
-                f"  ep {ep+1:02d}/{epochs}  loss={train_loss:.4f}  "
-                f"val_acc={val_acc:.4f}  val_f1={val_f1:.4f}  "
-                f"lr={cur_lr:.2e}  ({time.time()-t_start:.1f}s)",
-                flush=True,
-            )
+            log_rows.append({
+                "epoch": ep + 1,
+                "train_loss": f"{train_loss:.6f}",
+                "val_acc": f"{val_acc:.6f}",
+                "val_macro_f1": f"{val_f1:.6f}",
+                "lr": f"{cur_lr:.8e}",
+                "seconds": f"{ep_sec:.3f}",
+            })
+            if not quiet and ((ep + 1) % 5 == 0 or ep == 0 or ep + 1 == epochs):
+                print(
+                    f"  ep {ep+1:02d}/{epochs}  loss={train_loss:.4f}  "
+                    f"val_acc={val_acc:.4f}  val_f1={val_f1:.4f}  "
+                    f"lr={cur_lr:.2e}  ({time.time()-t_start:.1f}s)",
+                    flush=True,
+                )
 
-    total_seconds = time.time() - t_start
-    avg_epoch_seconds = float(np.mean(epoch_times))
-    peak_py_mem_mb = _get_peak_memory_mb(device, tm_started)
-    if tm_started:
-        tracemalloc.stop()
+        total_seconds = time.time() - t_start
+        avg_epoch_seconds = float(np.mean(epoch_times))
+        peak_py_mem_mb = _get_peak_memory_mb(device, tm_started)
+    finally:
+        if tm_started:
+            tracemalloc.stop()
 
     rss_mb = -1.0
     try:
