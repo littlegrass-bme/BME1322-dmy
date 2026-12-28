@@ -246,6 +246,15 @@ def file_md5(path: str | Path) -> str:
     return h.hexdigest()
 
 
+def _rel_ckpt_str(ckpt_path: str | Path) -> str:
+    """Return portable POSIX path relative to BASE_DIR when inside the assignment folder."""
+    p = Path(ckpt_path).resolve()
+    try:
+        return p.relative_to(BASE_DIR).as_posix()
+    except ValueError:
+        return str(ckpt_path)
+
+
 def run_inference(
     ckpt_path: str | Path,
     split: str = "test",
@@ -268,7 +277,7 @@ def run_inference(
     metrics = compute_eval_metrics(probs, y, classes)
     max_row_sum_err = float(np.max(np.abs(probs.sum(axis=1) - 1.0)))
     metrics.update({
-        "ckpt": str(ckpt_path),
+        "ckpt": _rel_ckpt_str(ckpt_path),
         "model": ckpt["model_name"],
         "seed": int(ckpt.get("seed", -1)),
         "params": int(ckpt.get("params", count_params(model))),
@@ -315,7 +324,7 @@ def verify_inference_contract(
     md5_1 = file_md5(csv1)
     md5_2 = file_md5(csv2)
     return {
-        "ckpt": str(ckpt_path),
+        "ckpt": _rel_ckpt_str(ckpt_path),
         "model": met_a["model"],
         "seed": met_a["seed"],
         "device": met_a["device"],
