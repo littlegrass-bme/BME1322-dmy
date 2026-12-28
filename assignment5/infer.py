@@ -403,7 +403,8 @@ def compute_risk_coverage(probs: np.ndarray, y: np.ndarray) -> dict[str, Any]:
     # Error rate at 50% coverage.
     idx_50 = min(n - 1, max(0, int(round(0.50 * n)) - 1))
     err_at_50 = float(risks[idx_50])
-    aurc = float(np.trapezoid(risks, coverages))
+    _trapz = getattr(np, "trapezoid", None) or getattr(np, "trapz")
+    aurc = float(_trapz(risks, coverages))
     return {
         "coverages": coverages,
         "risks": risks,

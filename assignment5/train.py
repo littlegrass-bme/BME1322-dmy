@@ -267,10 +267,12 @@ def run_training(
             with torch.amp.autocast("cuda", enabled=use_amp):
                 logits = model(x)
                 loss = crit(logits, y)
+            old_scale = scaler.get_scale() if use_amp else 1.0
             scaler.scale(loss).backward()
             scaler.step(opt)
             scaler.update()
-            sched.step()
+            if (not use_amp) or (scaler.get_scale() >= old_scale):
+                sched.step()
             running_loss += float(loss.item()) * y.size(0)
             n_samples += int(y.size(0))
 

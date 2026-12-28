@@ -366,9 +366,9 @@ def plot_ablation_data_curve(data_curve: dict[str, dict[str, Any]], figures_dir:
     tags = ["10pct", "25pct", "50pct", "100pct"]
     # Explicit per-point offsets so overlapping labels at 10% and 100% stay crisp.
     label_offsets = {
-        "mlp": [(0, 8), (0, -13), (0, 8), (0, 8)],
+        "mlp": [(-14, 10), (0, -13), (0, 8), (0, 8)],
         "cnn": [(0, 8), (0, 8), (0, 8), (-20, 8)],
-        "vit": [(12, -13), (0, -13), (0, -13), (12, -13)],
+        "vit": [(12, -13), (15, -12), (0, -13), (12, -13)],
     }
     fig, ax = plt.subplots(figsize=(7.4, 4.5), constrained_layout=True)
     for m in ("mlp", "cnn", "vit"):
@@ -534,8 +534,15 @@ def run_stage_infer_and_figures(
     plot_calibration(cal_reports, figures_dir)
     plot_risk_coverage(rc_reports, figures_dir)
 
-    baseline_path = resolve_baseline_scores_path()
-    repro = build_repro_comparison(main_infer, baseline_path)
+    repro = {"all_pass": None, "note": "baseline_scores.json not found; skipped comparison"}
+    candidate_baseline = (Path(data_path).parent / "baseline_scores.json") if data_path else None
+    try:
+        baseline_path = resolve_baseline_scores_path(
+            candidate_baseline if (candidate_baseline and candidate_baseline.is_file()) else None
+        )
+        repro = build_repro_comparison(main_infer, baseline_path)
+    except FileNotFoundError as exc:
+        print(f"[WARN] {exc}; skipping baseline reproduction comparison.", flush=True)
     main_summary = summarize_main_models(main_infer, runs_root)
 
     # Attribution figures + Grad-CAM self-checks.
